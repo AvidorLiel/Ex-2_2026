@@ -1,0 +1,106 @@
+"""Builds the lecturer's Excel report (the main deliverable of the feature)."""
+import io
+
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
+
+from .trust import GREEN, RED, UNKNOWN, YELLOW
+
+FILL = {
+    GREEN: PatternFill("solid", fgColor="C6EFCE"),
+    YELLOW: PatternFill("solid", fgColor="FFEB9C"),
+    RED: PatternFill("solid", fgColor="FFC7CE"),
+    UNKNOWN: PatternFill("solid", fgColor="E7E6E6"),
+}
+LEVEL_HE = {GREEN: "תקין", YELLOW: "יש נוכחים שלא סרקו", RED: "חשד לזיוף נוכחות", UNKNOWN: "לא נבדק (אין תמונה)"}
+HEADER_FILL = PatternFill("solid", fgColor="1F4E78")
+HEADER_FONT = Font(bold=True, color="FFFFFF")
+PRESENT_FILL = PatternFill("solid", fgColor="C6EFCE")
+ABSENT_FILL = PatternFill("solid", fgColor="F2F2F2")
+
+
+class ReportGenerator:
+    def build(self, session, registrations, flags, roster, trust) -> bytes:
+        wb = Workbook()
+        self._summary(wb.active, session, registrations, flags, roster, trust)
+        self._attendance(wb.create_sheet("נוכחות"), registrations, roster)
+        self._flags(wb.create_sheet("התראות"), flags)
+        for ws in wb.worksheets:  # print each sheet on one page width
+            ws.sheet_properties.pageSetUpPr.fitToPage = True
+            ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
+        buf = io.BytesIO()
+        wb.save(buf)
+        return buf.getvalue()
+
+    # ---------- sheets ----------
+    def _summary(self, ws, session, registrations, flags, roster, trust):
+        ws.title = "סיכום"
+        ws.sheet_view.rightToLeft = True
+        ws["A1"] = "דוח נוכחות"
+        ws["A1"].font = Font(bold=True, size=16)
+        rows = [
+            ("קורס / הרצאה", session.course),
+            ("מזהה הרצאה", session.id),
+            ("נפתחה ב-", session.created_at),
+            ("סטודנטים ברשימת הקורס", len(roster.names) if not roster.is_empty() else "—"),
+            ("סריקות QR", trust.scans),
+            ("ספירת ראשים מהתמונה", trust.headcount if trust.headcount is not None else "—"),
+            ("שיטת הספירה", session.headcount_method or "—"),
+            ("טולרנס", f"±{trust.tolerance}" if trust.headcount is not None else "—"),
+            ("ציון אמון (0-100)", trust.score if trust.score is not None else "—"),
+            ("סטטוס", LEVEL_HE[trust.level]),
+            ("הסבר", trust.message),
+            ("התראות חשודות", len(flags)),
+        ]
+        for i, (k, v) in enumerate(rows, start=3):
+            ws.cell(row=i, column=1, value=k).font = Font(bold=True)
+            ws.cell(row=i, column=2, value=v)
+        status_row = 3 + [r[0] for r in rows].index("סטטוס")
+        for col in (1, 2):
+            ws.cell(row=status_row, column=col).fill = FILL[trust.level]
+        ws.column_dimensions["A"].width = 26
+        ws.column_dimensions["B"].width = 70
+        for r in range(3, 3 + len(rows)):
+            ws.cell(row=r, column=2).alignment = Alignment(wrap_text=True, vertical="top", horizontal="right")
+
+    def _attendance(self, ws, registrations, roster):
+        ws.sheet_view.rightToLeft = True
+        by_name = {r.student_name: r for r in registrations}
+        self._header(ws, ["#", "שם הסטודנט", "סטטוס", "שעת סריקה", "הערה"])
+        names = list(roster.names)
+        extra = [n for n in by_name if n not in roster.names]
+        row = 2
+        for i, name in enumerate(names + extra, start=1):
+            reg = by_name.get(name)
+            note = "לא ברשימת הקורס" if name in extra and not roster.is_empty() else ""
+            values = [i, name, "נוכח/ת" if reg else "נעדר/ת", reg.created_at if reg else "", note]
+            for c, v in enumerate(values, start=1):
+                cell = ws.cell(row=row, column=c, value=v)
+                cell.fill = PRESENT_FILL if reg else ABSENT_FILL
+            row += 1
+        self._widths(ws, [6, 30, 12, 22, 22])
+        ws.freeze_panes = "A2"
+        ws.auto_filter.ref = f"A1:E{max(row - 1, 1)}"
+
+    def _flags(self, ws, flags):
+        ws.sheet_view.rightToLeft = True
+        self._header(ws, ["זמן", "סוג", "פירוט"])
+        for r, f in enumerate(flags, start=2):
+            for c, v in enumerate([f.created_at, f.kind, f.detail], start=1):
+                ws.cell(row=r, column=c, value=v).fill = FILL[RED]
+        if not flags:
+            ws.cell(row=2, column=1, value="אין התראות ✔")
+        self._widths(ws, [22, 26, 70])
+
+    # ---------- helpers ----------
+    @staticmethod
+    def _header(ws, titles):
+        for c, t in enumerate(titles, start=1):
+            cell = ws.cell(row=1, column=c, value=t)
+            cell.fill, cell.font = HEADER_FILL, HEADER_FONT
+
+    @staticmethod
+    def _widths(ws, widths):
+        for i, w in enumerate(widths, start=1):
+            ws.column_dimensions[get_column_letter(i)].width = w

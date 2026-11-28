@@ -1,0 +1,7 @@
+.env
+attendance.db
+__pycache__/
+.pytest_cache/
+*.pt
+
+roster/students.csv

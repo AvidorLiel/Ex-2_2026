@@ -1,0 +1,89 @@
+# CLAUDE.md — Project context for Claude Code
+
+## Who I am working with
+- **Liel Avidor** (owner of this machine). Partner: **Sagi Azuz**.
+- **Always answer Liel in Hebrew.** She asked for explanations that are very detailed,
+  precise and simple: explain *what* we are doing and *why*, then give numbered
+  step-by-step instructions (exact file names, exact buttons, exact commands, where to click
+  in VS Code / Windows). After each step, say how to check it worked. Never assume she knows
+  a term — explain it in one simple sentence.
+- Work one stage at a time. After finishing a stage, stop, summarize in Hebrew what changed,
+  and ask before moving on.
+- Liel has an exam on 30/11, so she wants to **finish everything today**. Keep focus; no
+  extra features.
+
+## The assignment
+- Course: Introduction to Software Engineering (OOP / OOD), Ariel University. Ex2.
+- Spec: `I2SE_Exe2.docx.pdf` (in Liel's Downloads folder, not in the repo). **Deadline: 30/11/2026** (extended).
+- It is mainly a **design** assignment. Deliverables (the "To Do" list in the PDF):
+  1. Repo + README (problem + scope)  2. Submit form  3. Tools report (tested in real life)
+  4. SoW  5. SRS  6. Use cases  7. Main software components
+  8. Class diagrams + sequence diagrams  9. Testing strategy (per class)
+  10. KISS demo web app  11. 10-minute demo in class  12. Conclusion
+- Main feature (most important): attendance — students check in simply; lecturer verifies by
+  photographing the class with automatic people count; lecturer gets a spreadsheet.
+- Other features (2–5: comments, polls, video ML summary, LLM homework review):
+  **designed in the documents only, not implemented.**
+- Guidelines: KISS, smartphone web app, no Moodle/Zoom integration, no personal data,
+  "design only what can be implemented".
+
+## Decisions already made (do not reopen)
+- **Sagi's platform is NOT in this repo** and we do not wait for it. `backend/`, `frontend/`,
+  `docs/` contain only `.gitkeep`; there is no `docker-compose.yml` or `IMPLEMENTATION_STATUS.md`.
+- In the docs, Sagi's Docker/Postgres/React platform is presented as **"an alternative
+  architecture we considered and rejected because of KISS"**: heavy (6 Docker services,
+  Postgres, Redis, MinIO) and over-scoped (GPS, Moodle sync, 500 ms QR). Do not invent any
+  details beyond that.
+- **The demo is the `attendance/` module** (read `attendance/README.md`):
+  Flask + SQLite (no Docker), Python only.
+  - `core/token_manager.py` TokenManager — HMAC time-window QR token, 10 s, previous window
+    accepted. QR text is `ATT:<session>:<token>` (not a URL).
+  - `core/registry.py` AttendanceRegistry — sessions, check-ins, flags. One check-in per
+    student and per device per lecture; suspicious attempts become flags.
+  - `core/roster.py` Roster — names from `roster/students.csv` (column `name`).
+  - `core/headcount.py` HeadcountService (Strategy): GeminiCounter / YoloCounter /
+    OpenCVFaceCounter + manual entry fallback. Photos processed in memory, never saved.
+  - `core/trust.py` TrustEvaluator — tolerance = max(2, 10% of headcount);
+    scans > heads + tol → RED, heads > scans + tol → YELLOW, else GREEN.
+  - `core/report.py` ReportGenerator — Excel (Hebrew, RTL): Summary / Attendance / Flags.
+  - `app.py` Flask routes; `static/` lecturer.html, projector.html, scan.html.
+  - `tests/` — 27 pytest tests (must stay green).
+- Phones need HTTPS for the camera → use cloudflared everywhere (not ngrok):
+  `winget install --id Cloudflare.cloudflared`, then `cloudflared tunnel --url http://localhost:5000`.
+
+## Privacy rules
+- `attendance/roster/students.csv` holds **real student names** → must be in
+  `attendance/.gitignore` and never committed/pushed.
+- `Intro2SE_Ex1 inks (Responses) - Form Responses 1.csv` — do not open or use.
+- `attendance/.env` holds `SECRET_KEY` and `GEMINI_API_KEY` → never commit, never print the key.
+
+## Git rules
+- Remote: `origin` → https://github.com/AvidorLiel/Ex-2_2026 (branch `main`).
+- Never `git push` without Liel's explicit OK (Sagi may have work too).
+- Commit in small steps with clear messages.
+
+## Status checklist (update this list as work is done)
+- [x] `attendance/` exists in the repo, venv created, `pip install -r requirements.txt`
+- [x] `python -m pytest` in `attendance/` → 27 passed
+- [x] Server runs: `python app.py` → http://localhost:5000
+- [x] Real roster placed in `attendance/roster/students.csv` (104 names) + git-ignored
+      (fake sample list committed as `roster/students.example.csv`)
+- [ ] `GEMINI_API_KEY` set in `attendance/.env`; photo count works (or manual fallback)
+- [ ] Phone test through cloudflared HTTPS (scan works on Android + iPhone)
+- [ ] docs/SoW.md
+- [ ] docs/SRS.md (numbered FR/NFR, threats & mitigations, features 2–5 "designed only")
+- [ ] docs/use-cases.md
+- [ ] docs/components.md
+- [ ] docs/diagrams.md (Mermaid: class diagram of core/ classes; sequence: student
+      check-in, photo headcount + report)
+- [ ] docs/testing-strategy.md (map each FR → tests in attendance/tests)
+- [ ] docs/tools-report.md (html5-qrcode, qrcode.js, Flask, SQLite, openpyxl,
+      Gemini vs YOLO vs OpenCV, cloudflared — real results filled in by Liel, never invented)
+- [ ] docs/demo-script.md (10 minutes + backup plan: recorded video)
+- [ ] docs/conclusion.md
+- [ ] Root README.md rewritten (problem, scope, how to run, links to docs)
+- [ ] Final commit + push (with Liel's OK) + submission
+
+## How to start a new session
+1. Check the real state (files, `git status`, run the tests) and update the checklist above.
+2. Tell Liel in Hebrew: what is done, what is next, and the exact steps for the next item.

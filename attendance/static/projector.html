@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>מסך מקרן - נוכחות</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body class="projector">
+<div class="proj">
+  <div class="side">
+    <div>1. פתחו את אפליקציית הנוכחות</div>
+    <div id="join"></div>
+    <div class="url" id="url"></div>
+    <div style="margin-top:3vw">נרשמו עד עכשיו</div>
+    <div class="count" id="count">0</div>
+  </div>
+  <div class="main">
+    <div class="title">2. סרקו את הקוד <b>מתוך האפליקציה</b></div>
+    <div id="qr"></div>
+    <div class="bar"><div id="bar" style="width:100%"></div></div>
+    <div id="status" style="margin-top:14px;font-size:1.3vw"></div>
+  </div>
+</div>
+<script>
+  const p = new URLSearchParams(location.hash.slice(1));
+  const sid = p.get("sid"), key = p.get("key");
+  const joinUrl = location.origin + "/scan";
+  document.getElementById("url").textContent = joinUrl;
+  // "join" QR = a normal URL (opens the web app). The attendance QR below is NOT a URL.
+  new QRCode(document.getElementById("join"), { text: joinUrl, width: 180, height: 180 });
+
+  const size = Math.min(window.innerHeight * 0.62, window.innerWidth * 0.45);
+  const qr = new QRCode(document.getElementById("qr"),
+    { text: "loading", width: size, height: size, correctLevel: QRCode.CorrectLevel.M });
+  let last = "";
+
+  async function tick() {
+    try {
+      const r = await fetch(`/api/sessions/${sid}/qr`, { headers: { "X-Admin-Key": key } });
+      if (!r.ok) { document.getElementById("status").textContent = "אין הרשאה / ההרצאה לא נמצאה"; return; }
+      const d = await r.json();
+      if (d.closed) {
+        document.getElementById("qr").style.opacity = .15;
+        document.getElementById("status").textContent = "הרישום נסגר";
+      } else if (d.payload !== last) {
+        last = d.payload; qr.clear(); qr.makeCode(d.payload);
+      }
+      document.getElementById("bar").style.width = (100 * d.seconds_left / d.period) + "%";
+      document.getElementById("count").textContent = d.scans;
+    } catch (e) {
+      document.getElementById("status").textContent = "אין חיבור לשרת...";
+    }
+  }
+  tick(); setInterval(tick, 1000);
+</script>
+</body>
+</html>

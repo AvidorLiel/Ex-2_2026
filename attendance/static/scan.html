@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>רישום נוכחות</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <h1>📱 רישום נוכחות</h1>
+  <p class="sub">בחר/י את שמך פעם אחת, ואז סרוק/י את הקוד שעל הלוח.</p>
+
+  <div class="card">
+    <label for="name">השם שלי</label>
+    <input id="name" list="names" type="text" placeholder="התחל/י להקליד את שמך..." autocomplete="off">
+    <datalist id="names"></datalist>
+    <p class="muted" id="rosterHint"></p>
+  </div>
+
+  <button id="scanBtn" class="big">📷 סרוק את הקוד שעל הלוח</button>
+  <button id="stopBtn" class="big secondary hidden">ביטול</button>
+  <div id="reader"></div>
+  <div id="msg" class="msg"></div>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+  };
+
+  // One stable id per browser: lets the server allow one check-in per device per lecture.
+  function deviceId() {
+    let id = store.get("att_device_id");
+    if (!id) {
+      id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+           : "d-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+      store.set("att_device_id", id);
+    }
+    return id;
+  }
+
+  let roster = [];
+  fetch("/api/roster").then(r => r.json()).then(d => {
+    roster = d.names || [];
+    $("names").innerHTML = roster.map(n => `<option value="${n.replace(/"/g, "&quot;")}">`).join("");
+    $("rosterHint").textContent = roster.length ? "יש לבחור שם מתוך רשימת הקורס." : "";
+  });
+  $("name").value = store.get("att_name") || "";
+
+  function show(text, ok) {
+    const m = $("msg");
+    m.textContent = text;
+    m.className = "msg " + (ok ? "ok" : "bad");
+  }
+
+  let scanner = null;
+  async function stopScanner() {
+    if (scanner) { try { await scanner.stop(); } catch {} scanner.clear(); scanner = null; }
+    $("scanBtn").classList.remove("hidden");
+    $("stopBtn").classList.add("hidden");
+  }
+
+  async function onScan(text) {
+    await stopScanner();
+    if (navigator.vibrate) navigator.vibrate(80);
+    show("שולח...", true);
+    try {
+      const r = await fetch("/api/attend", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ qr: text, student_name: $("name").value.trim(), device_id: deviceId() }),
+      });
+      const d = await r.json();
+      show(d.ok ? d.message : d.error, d.ok);
+    } catch (e) {
+      show("אין חיבור לשרת. נסו שוב.", false);
+    }
+  }
+
+  $("scanBtn").onclick = async () => {
+    const name = $("name").value.trim();
+    if (!name) return show("קודם בחר/י את שמך.", false);
+    if (roster.length && !roster.includes(name)) return show("בחר/י שם מתוך הרשימה.", false);
+    store.set("att_name", name);
+    $("msg").className = "msg";
+    $("scanBtn").classList.add("hidden");
+    $("stopBtn").classList.remove("hidden");
+    scanner = new Html5Qrcode("reader");
+    try {
+      await scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: 250 }, onScan, () => {});
+    } catch (e) {
+      await stopScanner();
+      const insecure = !window.isSecureContext;
+      show(insecure ? "המצלמה חסומה: האתר חייב לרוץ ב-https (ראו הוראות cloudflared)."
+                    : "לא הצלחנו לפתוח את המצלמה. אשרו גישה למצלמה ונסו שוב.", false);
+    }
+  };
+  $("stopBtn").onclick = stopScanner;
+</script>
+</body>
+</html>

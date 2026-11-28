@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>נוכחות חכמה - מרצה</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+  <h1>🎓 נוכחות חכמה - מסך מרצה</h1>
+  <p class="sub">QR מתחלף + ספירת ראשים מתמונה = נוכחות שאפשר לסמוך עליה.</p>
+
+  <!-- step 0: open a lecture -->
+  <div id="start" class="card">
+    <h2>פתיחת הרצאה</h2>
+    <label for="course">שם הקורס / ההרצאה</label>
+    <input id="course" type="text" placeholder="למשל: מבוא להנדסת תוכנה - הרצאה 6">
+    <button id="openBtn" class="big" style="margin-top:12px">פתח הרצאה</button>
+  </div>
+
+  <div id="live" class="hidden">
+    <div class="card">
+      <h2 id="courseTitle"></h2>
+      <p class="muted">מזהה הרצאה: <b id="sid"></b></p>
+      <a id="projLink" class="btn" target="_blank">🖥️ פתח מסך מקרן</a>
+      <button id="closeBtn" class="secondary">⏹ סגור רישום</button>
+    </div>
+
+    <div class="card">
+      <h2>1. סריקות בזמן אמת</h2>
+      <div class="stats">
+        <div class="stat"><b id="scans">0</b><span>סרקו QR</span></div>
+        <div class="stat"><b id="heads">—</b><span>ספירת ראשים</span></div>
+        <div class="stat"><b id="roster">—</b><span>ברשימת הקורס</span></div>
+      </div>
+      <p class="muted">אחרונים שנרשמו:</p>
+      <ul class="recent" id="recent"></ul>
+    </div>
+
+    <div class="card">
+      <h2>2. צילום הכיתה וספירת ראשים</h2>
+      <p class="muted">התמונה נספרת בזיכרון ולא נשמרת. אין זיהוי פנים - רק מספר.</p>
+      <input id="photo" type="file" accept="image/*" capture="environment">
+      <button id="countBtn">ספור אנשים בתמונה</button>
+      <div class="row" style="margin-top:10px">
+        <input id="manual" type="number" min="0" placeholder="או הזנה ידנית" style="max-width:180px">
+        <button id="manualBtn" class="secondary">שמור מספר</button>
+      </div>
+      <p id="countMsg" class="muted"></p>
+    </div>
+
+    <div class="card">
+      <h2>3. בדיקת אמינות</h2>
+      <div id="trust" class="trust UNKNOWN">עדיין אין תמונה</div>
+      <p class="muted" id="flags"></p>
+    </div>
+
+    <div class="card">
+      <h2>4. דוח למרצה</h2>
+      <a id="reportLink" class="btn big" style="text-align:center">⬇️ הורד דוח אקסל</a>
+      <button id="newBtn" class="secondary">הרצאה חדשה</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+    set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+    del: (k) => { try { localStorage.removeItem(k); } catch {} },
+  };
+  let S = store.get("att_lecture");   // {sid, key, course}
+  const TRUST_TEXT = { GREEN: "✅ תקין", YELLOW: "⚠️ יש נוכחים שלא סרקו", RED: "🚨 חשד לזיוף נוכחות", UNKNOWN: "עדיין אין תמונה" };
+  const api = (path, opts = {}) =>
+    fetch(`/api/sessions/${S.sid}${path}`, { ...opts, headers: { ...(opts.headers || {}), "X-Admin-Key": S.key } });
+
+  function showLive() {
+    $("start").classList.add("hidden");
+    $("live").classList.remove("hidden");
+    $("courseTitle").textContent = S.course;
+    $("sid").textContent = S.sid;
+    $("projLink").href = `/projector#sid=${S.sid}&key=${encodeURIComponent(S.key)}`;
+    $("reportLink").href = `/api/sessions/${S.sid}/report.xlsx?key=${encodeURIComponent(S.key)}`;
+    refresh();
+  }
+
+  async function refresh() {
+    if (!S) return;
+    const r = await api("/status");
+    if (!r.ok) return;
+    const d = await r.json();
+    $("scans").textContent = d.scans;
+    $("heads").textContent = d.headcount ?? "—";
+    $("roster").textContent = d.roster_size || "—";
+    $("recent").innerHTML = d.recent.map(n => `<li>${n.replace(/</g, "&lt;")}</li>`).join("");
+    const t = d.trust;
+    $("trust").className = "trust " + t.level;
+    $("trust").innerHTML = `${TRUST_TEXT[t.level]}` +
+      (t.score !== null ? ` · ציון אמון ${t.score}/100` : "") + `<br><small>${t.message}</small>`;
+    $("flags").textContent = d.flags ? `🚩 ${d.flags} ניסיונות רישום חשודים (מפורטים בדוח)` : "";
+    $("closeBtn").disabled = d.closed;
+    $("closeBtn").textContent = d.closed ? "הרישום סגור" : "⏹ סגור רישום";
+  }
+
+  $("openBtn").onclick = async () => {
+    const r = await fetch("/api/sessions", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ course: $("course").value || "הרצאה" }) });
+    const d = await r.json();
+    S = { sid: d.session_id, key: d.admin_key, course: d.course };
+    store.set("att_lecture", S);
+    showLive();
+  };
+
+  $("countBtn").onclick = async () => {
+    const f = $("photo").files[0];
+    if (!f) return ($("countMsg").textContent = "בחר/י תמונה קודם.");
+    $("countMsg").textContent = "סופר... (יכול לקחת כמה שניות)";
+    const fd = new FormData(); fd.append("photo", f);
+    const r = await api("/headcount", { method: "POST", body: fd });
+    const d = await r.json();
+    $("countMsg").textContent = d.ok ? `נספרו ${d.headcount} אנשים (שיטה: ${d.method})` : d.error;
+    refresh();
+  };
+
+  $("manualBtn").onclick = async () => {
+    const fd = new FormData(); fd.append("count", $("manual").value);
+    const r = await api("/headcount", { method: "POST", body: fd });
+    const d = await r.json();
+    $("countMsg").textContent = d.ok ? `נשמר: ${d.headcount} (ידני)` : d.error;
+    refresh();
+  };
+
+  $("closeBtn").onclick = async () => { await api("/close", { method: "POST" }); refresh(); };
+  $("newBtn").onclick = () => { store.del("att_lecture"); S = null; location.reload(); };
+
+  if (S) showLive();
+  setInterval(refresh, 2000);
+</script>
+</body>
+</html>
