@@ -173,7 +173,7 @@ classDiagram
         +PROMPT str
         -_key str
         -_model str
-        +GeminiCounter(api_key, model=gemini-2.5-flash)
+        +GeminiCounter(api_key, model=gemini-3.5-flash)
         +count(image_bytes) int
     }
 

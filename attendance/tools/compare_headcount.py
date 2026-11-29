@@ -69,18 +69,19 @@ def trust_level_if_honest(true, pred):
 
 # ---------------- the real run ----------------
 def _mask(text):
+    """Error text safe for a one-line table cell: API key masked, whitespace collapsed."""
     key = os.getenv("GEMINI_API_KEY", "")
-    text = str(text)
+    text = " ".join(str(text).split()).replace("|", "/")
     return text.replace(key, "***") if key else text
 
 
 def _build_counters(use_yolo=True):
     """Return {name: counter or error string}. Building errors are kept, not raised."""
-    from core.headcount import GeminiCounter, OpenCVFaceCounter, YoloCounter
+    from core.headcount import DEFAULT_GEMINI_MODEL, GeminiCounter, OpenCVFaceCounter, YoloCounter
     counters = {}
     for name, factory in (
         ("gemini", lambda: GeminiCounter(os.getenv("GEMINI_API_KEY", ""),
-                                         os.getenv("GEMINI_MODEL", "gemini-2.5-flash"))),
+                                         os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL)),
         ("opencv", OpenCVFaceCounter),
         ("yolo", YoloCounter if use_yolo else None),
     ):

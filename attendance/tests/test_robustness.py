@@ -130,3 +130,20 @@ def test_odd_admin_keys_are_rejected_not_crashing(client, key):
     sid, _ = open_lecture(client)
     r = client.get(f"/api/sessions/{sid}/status", query_string={"key": key})
     assert r.status_code == 403
+
+
+# 6 ------------------------------------------------------------------
+# Found in the real-photo evaluation (docs/headcount-results.md): Google retired
+# gemini-2.5-flash for this key (HTTP 404 "no longer available"); gemini-3.5-flash works.
+def test_default_gemini_model_is_the_working_one(monkeypatch):
+    assert hc.DEFAULT_GEMINI_MODEL == "gemini-3.5-flash"
+    assert hc.GeminiCounter("fake-key")._model == hc.DEFAULT_GEMINI_MODEL
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    assert build_counter("gemini")._model == hc.DEFAULT_GEMINI_MODEL
+
+
+def test_env_example_uses_the_default_model():
+    text = (ROOT / ".env.example").read_text(encoding="utf-8")
+    assert "GEMINI_MODEL=gemini-3.5-flash" in text
+    assert "gemini-2.5-flash" not in text
