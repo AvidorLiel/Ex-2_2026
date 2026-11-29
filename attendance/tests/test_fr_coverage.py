@@ -385,21 +385,13 @@ def test_yolo_counter_with_fake_ultralytics(monkeypatch):
     assert seen == {"weights": "yolov8n.pt", "classes": [0], "conf": 0.25, "size": (40, 30)}
 
 
-_OPENCV_BUG = ("BUG: requirements.txt allows opencv-python>=4.8, and pip installs 5.x, which has no "
-               "cv2.CascadeClassifier and no Haar cascade files -> OpenCVFaceCounter() raises "
-               "AttributeError, so the OpenCV fallback of FR-10/NFR-12 is unavailable "
-               "(the app still answers 502 and manual entry works). Fix: pin opencv-python<5.")
-_opencv_broken = pytest.mark.xfail(not hasattr(cv2, "CascadeClassifier"), strict=True,
-                                   reason=_OPENCV_BUG)
-
-
-@_opencv_broken
+# Fixed bug (was strict xfail): opencv-python 5.x has no cv2.CascadeClassifier.
+# requirements.txt now pins opencv-python>=4.8,<5, so these run as normal tests.
 def test_fr10_build_counter_real_opencv():
     """FR-10 / NFR-12: the real offline fallback can be built by the factory."""
     assert build_counter("opencv").name == "opencv"
 
 
-@_opencv_broken
 def test_opencv_counter_offline():
     """FR-10: OpenCV baseline finds 0 faces in a blank image; unreadable bytes -> HeadcountError."""
     cv = OpenCVFaceCounter()
