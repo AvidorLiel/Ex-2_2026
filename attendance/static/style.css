@@ -10,7 +10,7 @@ h1 { font-size: 1.6rem; margin: 8px 0 4px; }
         box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .card h2 { font-size: 1.1rem; margin: 0 0 12px; }
 label { display: block; font-weight: 600; margin-bottom: 6px; }
-input[type=text], input[type=number], input[list] {
+input[type=text], input[type=number] {
   width: 100%; padding: 12px; font-size: 1rem; border: 1px solid #c9cfdb; border-radius: 10px;
 }
 button, .btn {
@@ -40,6 +40,14 @@ button:disabled { opacity: .5; cursor: default; }
 ul.recent { margin: 8px 0 0; padding-inline-start: 18px; }
 #reader { width: 100%; margin-top: 12px; border-radius: 12px; overflow: hidden; }
 .hidden { display: none !important; }
+
+/* name picker (scan page): big tappable names, right-to-left */
+.picks { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.pick { display: block; width: 100%; min-height: 48px; margin: 0; padding: 12px 14px;
+        text-align: right; direction: rtl; font-size: 1.1rem; background: #e6eaf3; color: #1d2433; }
+.pick:active { background: #c9d6f5; }
+.remembered { font-size: 1.15rem; margin: 0; }
+.remembered button { margin-inline-start: 8px; min-height: 44px; }
 
 /* projector */
 body.projector { background: #0f172a; color: #fff; }
