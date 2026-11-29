@@ -17,7 +17,7 @@ This document specifies the requirements of the Smart Classroom Tools.
 This document follows the scope in the [SoW](SoW.md) §2:
 - MVP = attendance.
 - Designed only = comments, polls, video summary, homework review.
-- Out of scope = Moodle/Zoom/Classroom integration, personal ID data, face recognition, storing photos, GPS.
+- Out of scope = integration with Moodle/Zoom/Classroom/"מידע אישי" (Ariel University's student portal), ID numbers (names only), face recognition, storing photos, GPS.
 
 ### 1.3 Actors
 | Actor | Description | Interface |
