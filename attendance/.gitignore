@@ -5,3 +5,4 @@ __pycache__/
 *.pt
 
 roster/students.csv
+sample_photos/
