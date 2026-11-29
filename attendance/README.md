@@ -72,8 +72,8 @@ If the file is empty/missing, students may type any name.
 ```bash
 python -m pytest
 ```
-27 tests: token expiry/forgery, trust thresholds, device/name duplication, Excel content,
-full API flow, admin-key protection.
+117 tests: token expiry/forgery, trust thresholds, device/name duplication, Excel content,
+full API flow, admin-key protection, headcount fallbacks, and docs traceability (SRS ↔ tests ↔ diagrams).
 
 ## Structure
 ```

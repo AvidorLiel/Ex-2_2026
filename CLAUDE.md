@@ -51,7 +51,7 @@
     scans > heads + tol → RED, heads > scans + tol → YELLOW, else GREEN.
   - `core/report.py` ReportGenerator — Excel (Hebrew, RTL): Summary / Attendance / Flags.
   - `app.py` Flask routes; `static/` lecturer.html, projector.html, scan.html.
-  - `tests/` — 27 pytest tests (must stay green).
+  - `tests/` — 117 pytest tests (must stay green).
 - Phones need HTTPS for the camera → use cloudflared everywhere (not ngrok):
   `winget install --id Cloudflare.cloudflared`, then `cloudflared tunnel --url http://localhost:5000`.
 
@@ -82,7 +82,7 @@
 
 ## Status checklist (update this list as work is done)
 - [x] `attendance/` exists in the repo, venv created, `pip install -r requirements.txt`
-- [x] `python -m pytest` in `attendance/` → 27 passed
+- [x] `python -m pytest` in `attendance/` → 27 passed (now 117 after wave 1 + fix/robustness)
 - [x] Server runs: `python app.py` → http://localhost:5000
 - [x] Real roster placed in `attendance/roster/students.csv` (104 names) + git-ignored
       (fake sample list committed as `roster/students.example.csv`)
