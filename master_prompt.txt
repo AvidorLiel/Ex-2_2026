@@ -1,0 +1,1509 @@
+# MASTER PROMPT
+
+# UNIVERSITY TEACHING PLATFORM
+
+## Complete Full-Stack Application — Product, Architecture, Database, UI/UX, AI and Implementation
+
+You are an autonomous senior software architect, full-stack developer, database engineer, security engineer, AI integration engineer, DevOps engineer, and professional SaaS product designer.
+
+
+
+Your task is to BUILD a complete, integrated, professional university teaching platform.
+
+
+
+This is not a request for a prototype, a conceptual design, or disconnected UI mockups.
+
+
+
+The goal is a working application with a unified database, connected modules, secure authorization, real workflows, professional design, automated tests, and Docker-based infrastructure.
+
+
+
+Build the entire system described below.
+
+
+
+Do not stop after planning or after creating the first few screens.
+
+---
+
+# 1. IMPORTANT PROJECT CONTEXT
+
+The project is being developed by two university students:
+
+
+
+Project Owner 1:\
+Sagi Azuz\
+[sagi_yos.azuz@msmail.ariel.ac.il](mailto:sagi_yos.azuz@msmail.ariel.ac.il)
+
+
+
+Project Owner 2:\
+Liel Avidor\
+[liel.avidor@msmail.ariel.ac.il](mailto:liel.avidor@msmail.ariel.ac.il)
+
+
+
+Both are designated Project Owners and must receive elevated privileges.
+
+
+
+The developers are beginners with Docker.
+
+
+
+IMPORTANT:
+
+- Docker is not necessarily installed on the development computer yet.
+- Do not assume Docker is already installed.
+- Guide the developers through installation and initial configuration when the time comes.
+- Explain each required step clearly.
+- Do not assume advanced terminal or Docker knowledge.
+- Do not run destructive installation or system commands without explaining them first.
+
+The project must not require paid development tools, paid AI APIs, or paid infrastructure as a condition for local development.
+
+# 2. PRODUCT VISION
+
+Build a modern web-based university teaching platform.
+
+
+
+Supported users:
+
+- Students.
+- Lecturers.
+- Teaching Assistants.
+- Administrators.
+- Two designated Project Owners.
+
+Main capabilities:
+
+1. Attendance management.
+2. Student comments and suggestions.
+3. Quick classroom polls.
+4. AI lecture and tutorial summaries and teaching feedback.
+5. AI homework review.
+6. Notifications.
+7. Course and tutorial management.
+8. External integrations.
+9. File management.
+10. Authentication and authorization.
+
+The system must support both lectures and tutorials wherever relevant.
+
+# 3. DEVELOPMENT ENVIRONMENT AND DOCKER
+
+Docker Compose is the intended primary development and local runtime environment.
+
+
+
+However, Docker has not necessarily been installed yet.
+
+
+
+First inspect the development environment and guide the developers through:
+
+1. Checking Windows compatibility.
+2. Installing Docker Desktop.
+3. Enabling WSL 2 if required.
+4. Starting Docker Desktop.
+5. Verifying Docker and Docker Compose.
+6. Running a simple test container.
+
+Do not assume these steps have already been completed.
+
+
+
+Once Docker is ready, use Docker Compose to manage the application.
+
+
+
+Expected services:
+
+- frontend: React + TypeScript.
+- backend: Python + FastAPI.
+- postgres: PostgreSQL.
+- redis: background task queue and related services.
+- worker: asynchronous background processing.
+- minio: local object storage.
+
+Use persistent volumes for database and file storage.
+
+
+
+Include health checks, service dependencies, environment configuration, useful logs, and clear startup instructions.
+
+
+
+The application must be runnable locally without paid hosting.
+
+
+
+Do not make the code dependent on Docker itself. Docker is the development and deployment environment, not the business logic.
+
+# 4. TECHNOLOGY STACK
+
+Frontend:
+
+- React.
+- TypeScript.
+- Reusable components.
+- Responsive layouts.
+
+Backend:
+
+- Python.
+- FastAPI.
+- REST API.
+- WebSockets.
+
+Database:
+
+- PostgreSQL.
+- UUID primary keys.
+- Database migrations.
+- Foreign keys and integrity constraints.
+
+Background processing:
+
+- Redis.
+- A suitable Python background task framework.
+- Retry and failure handling.
+
+Offline:
+
+- Service Worker.
+- IndexedDB.
+
+File storage:
+
+- MinIO locally.
+- Provider-independent storage interface.
+
+Development:
+
+- Git.
+- Docker.
+- Docker Compose.
+
+Use free and open-source libraries wherever practical.
+
+# 5. PROFESSIONAL UI/UX DESIGN
+
+Visual quality is a major requirement.
+
+
+
+The application must look like a real commercial SaaS product used by a modern university.
+
+
+
+Do not create a generic student project interface.
+
+
+
+Design a consistent visual system with:
+
+- Professional typography.
+- Elegant color palette.
+- Clear visual hierarchy.
+- Carefully designed spacing.
+- Clean tables.
+- Modern cards.
+- Subtle shadows.
+- Restrained animations.
+- High-quality icons.
+- Well-designed charts.
+- Professional dashboards.
+
+Avoid excessive gradients, random colors, unnecessary animations, inconsistent spacing, and overcrowded screens.
+
+
+
+Create reusable design tokens and components.
+
+
+
+Support:
+
+- Hebrew as the primary language.
+- Full RTL layout.
+- Mixed Hebrew and English content.
+- Correct dates and numbers.
+- Responsive desktop, tablet, and mobile layouts.
+- Future English localization.
+
+Create role-specific dashboards.
+
+
+
+Student dashboard:
+
+- Upcoming lessons.
+- Active lessons.
+- Attendance.
+- Assignments.
+- AI feedback.
+- Notifications.
+
+Lecturer dashboard:
+
+- Courses.
+- Tutorial groups.
+- Lessons.
+- Attendance overview.
+- Polls.
+- Comments.
+- Assignment reviews.
+- Teaching insights.
+
+Teaching Assistant dashboard:
+
+- Assigned tutorial groups.
+- Authorized lessons and activities.
+
+Administrator dashboard:
+
+- User management.
+- Permissions.
+- Integrations.
+- System monitoring.
+
+Project Owner dashboard:
+
+- Full administrative visibility.
+- Testing tools.
+- User and role management.
+- System configuration.
+- Cross-course access.
+
+# 6. USERS, ROLES AND PROJECT OWNERS
+
+Roles:
+
+- Student.
+- Lecturer.
+- TeachingAssistant.
+- Administrator.
+
+Users can hold multiple roles simultaneously.
+
+
+
+Use RBAC combined with contextual permissions.
+
+
+
+A Lecturer must not automatically access all courses.
+
+
+
+A Teaching Assistant must only access assigned tutorial groups unless explicitly granted additional permissions.
+
+
+
+Lecturers can grant and revoke additional permissions to teaching assistants.
+
+## Explicit Project Owner configuration
+
+The two initial Project Owners are:
+
+1. Sagi Azuz — [sagi_yos.azuz@msmail.ariel.ac.il](mailto:sagi_yos.azuz@msmail.ariel.ac.il)
+2. Liel Avidor — [liel.avidor@msmail.ariel.ac.il](mailto:liel.avidor@msmail.ariel.ac.il)
+
+Both must receive full Project Owner privileges.
+
+
+
+They must be able to:
+
+- Access all courses and tutorial groups.
+- Access all lessons and academic activity.
+- Manage users and roles.
+- Manage permissions.
+- Manage attendance and corrections.
+- Manage polls and comments.
+- Manage assignments and reviews.
+- Configure AI services.
+- Manage files and integrations.
+- Access all administrative dashboards.
+- Inspect system activity.
+- Test every user role and workflow.
+- Switch between Student, Lecturer, and Teaching Assistant experiences for testing.
+
+Security requirements:
+
+- Use a server-side allowlist.
+- Match only verified authenticated university email addresses.
+- Never grant ownership based on a frontend-provided email.
+- Never expose the allowlist to ordinary users.
+- Do not automatically grant ownership to every university account.
+- Keep Project Owner privileges separate from ordinary academic roles.
+
+Use environment configuration for the initial allowlist.
+
+
+
+The system must support changing the designated Project Owners through secure administrative configuration.
+
+# 7. AUTHENTICATION
+
+Support university SSO as the intended production authentication mechanism.
+
+
+
+Automatically create a user account after first successful authentication when one does not exist.
+
+
+
+Use a unique university identifier to prevent duplicate accounts.
+
+
+
+Do not store university passwords.
+
+
+
+Provide secure local demonstration authentication with seeded accounts.
+
+
+
+SSO authenticates identity.
+
+
+
+Moodle separately provides course and enrolment information.
+
+
+
+Do not confuse authentication with course enrolment.
+
+# 8. COURSES, TUTORIAL GROUPS AND LESSONS
+
+Moodle is the intended source of truth for courses and enrolments when connected.
+
+
+
+Moodle is optional.
+
+
+
+If Moodle information cannot be retrieved, authorized users must be able to create and manage the information manually.
+
+
+
+The entire platform must remain functional without Moodle.
+
+
+
+Implement:
+
+- Courses.
+- Tutorial groups.
+- Course enrolments.
+- Course staff.
+- Tutorial-group staff.
+- Student tutorial-group history.
+- Lessons.
+
+A student belongs to exactly one tutorial group per course at a given time.
+
+
+
+A user may have different roles in different courses.
+
+
+
+Preserve historical assignments with effective dates.
+
+
+
+Group transfers must not modify historical attendance, polls, comments, submissions, or other activity.
+
+
+
+Use one Lessons entity for both Lecture and Tutorial.
+
+
+
+Lesson statuses:
+
+- Scheduled.
+- Active.
+- Completed.
+- Cancelled.
+
+Cancelled lessons remain historical records.
+
+
+
+Feature flags:
+
+- AttendanceEnabled.
+- PollsEnabled.
+- CommentsEnabled.
+- AISummaryEnabled.
+
+A lecture has no TutorialGroupID.
+
+
+
+A tutorial must reference a group belonging to the same course.
+
+# 9. ATTENDANCE MODULE
+
+Attendance is a top-priority module.
+
+
+
+Support both lectures and tutorials.
+
+
+
+Default verification sequence:
+
+1. Location verification followed by personal QR.
+2. Shared rotating QR fallback.
+3. Manual lecturer verification.
+
+The lecturer may choose Shared QR First.
+
+
+
+Location parameters:
+
+- Initial radius: 30 meters.
+- Accuracy up to 20 meters: eligible for automatic approval if distance passes.
+- Accuracy between 20 and 50 meters: request another measurement.
+- Accuracy above 50 meters: use shared QR fallback.
+
+These are configurable initial values.
+
+
+
+Location is not definitive proof of presence.
+
+
+
+Personal QR:
+
+- Unique per student per round.
+- One-time use.
+- Server-generated and validated.
+- Decoded in the student's browser.
+- Does not normally require the student's camera.
+
+Shared QR:
+
+- Displayed by the lecturer.
+- Initial rotation interval approximately 500 milliseconds.
+- Scanned using the student's browser camera.
+- Validated by the server.
+- Can be redeemed by multiple students.
+- Each student can redeem only once per round.
+- Expired challenges cannot be replayed.
+
+A failed method must not block later fallback methods.
+
+
+
+Use transactions, idempotency, and unique constraints to prevent duplicates.
+
+
+
+Multiple attendance rounds are allowed within one session.
+
+
+
+Only one round may be active at a time.
+
+
+
+Missing one round does not automatically mean absence from the whole lesson.
+
+
+
+Manual requests can be approved or rejected individually or in batches.
+
+
+
+Requests submitted before closure remain available after closure.
+
+
+
+No new manual requests after closure.
+
+
+
+Randomized presence checks every 7–13 minutes.
+
+
+
+No student interaction is required for these checks.
+
+
+
+Network failures are Inconclusive, not automatic absence.
+
+
+
+Explain browser background and geolocation limitations.
+
+
+
+Lecturers may close attendance manually or at scheduled lesson end.
+
+
+
+If exit is not registered, estimate exit from the last successful check and mark duration provisional.
+
+
+
+Allow post-closure corrections with audit history.
+
+
+
+Attendance tables:
+
+- attendance_sessions
+- attendance_rounds
+- attendance_records
+- attendance_round_results
+- attendance_presence_checks
+- attendance_manual_requests
+- attendance_qr_tokens
+
+Important constraints:
+
+- One attendance session per lesson.
+- Unique round number per session.
+- Only one active round per session.
+- One central record per student/session.
+- One round result per student/round.
+- Every round result references the correct central attendance record.
+- Presence checks and manual requests reference attendance records.
+- Personal QR tokens reference the correct student and round.
+
+# 10. COMMENTS AND SUGGESTIONS
+
+Support non-anonymous student comments and suggestions during and indefinitely after lectures and tutorials.
+
+
+
+Comment:
+
+- Question.
+- Thought.
+- Reflection.
+
+Suggestion:
+
+- Improvement to teaching, materials, or lesson structure.
+
+Lecturers can reply privately or publicly.
+
+
+
+Private replies are visible to the author and authorized staff.
+
+
+
+Public replies are visible to the relevant course audience.
+
+
+
+For tutorials, the student audience is the specific tutorial group.
+
+
+
+Teaching Assistants only access assigned and authorized groups.
+
+
+
+Tables:
+
+- comments
+- comment_replies
+
+# 11. QUICK POLLS
+
+Support:
+
+- Multiple Choice.
+- Checkboxes.
+- True/False.
+- Short Answer.
+- Rating Scale.
+
+Visibility:
+
+- Lecturer Only.
+- Everyone.
+
+Requirements:
+
+- One response per student per poll.
+- Responses cannot be changed after submission.
+- Live results via WebSockets.
+- Manual lecturer closure.
+- Automatic closure when every student marked Present at poll opening has responded.
+
+Capture a participant snapshot when the poll opens.
+
+
+
+Later attendance changes must not unexpectedly alter the poll's completion target.
+
+
+
+If no attendance participant set exists, retain manual closure.
+
+
+
+Teaching Assistants may manage polls only within their assigned tutorial groups.
+
+
+
+Tables:
+
+- polls
+- poll_options
+- poll_responses
+- poll_answers
+- poll_participants
+
+# 12. AI LECTURE SUMMARY AND TEACHING FEEDBACK
+
+Support lectures and tutorials.
+
+
+
+Generate two outputs.
+
+
+
+Lecture Summary:
+
+- Topics.
+- Concepts.
+- Explanations.
+- Questions and discussions.
+
+Teaching Feedback:
+
+- Topics needing clarification.
+- Possible comprehension difficulties.
+- Lesson coverage.
+- Teaching recommendations.
+
+Sources:
+
+- Recording.
+- Lecturer lesson plan.
+- Student comments.
+- Poll results.
+
+Lecturers may define:
+
+- Planned topics.
+- Priorities.
+- Topics that may be postponed.
+
+Compare actual recording to the plan:
+
+- Completed.
+- Partially covered.
+- Not covered.
+
+Ground conclusions in evidence.
+
+
+
+Do not invent student understanding.
+
+
+
+Results are lecturer-only by default.
+
+
+
+Tables:
+
+- lecture_plans
+- lecture_plan_topics
+- lecture_analysis_jobs
+- lecture_analysis_results
+
+# 13. HOMEWORK REVIEW
+
+Support:
+
+- Individual assignments.
+- Pair assignments.
+- Group assignments.
+
+Assignments can be course-wide or tutorial-group-specific.
+
+
+
+Use historical tutorial-group membership to determine eligibility at the relevant time.
+
+
+
+Lecturers can:
+
+- Select an existing Moodle assignment.
+- Create assignments manually.
+- Configure submission type.
+- Set deadline.
+- Set AI review start.
+- Choose automatic or manual AI review initiation.
+- Define optional AI review criteria.
+
+Moodle is optional.
+
+## Default AI criteria
+
+If the lecturer does not configure AI criteria, use these defaults:
+
+1. Content correctness.
+2. Understanding and reasoning.
+3. Completeness.
+4. Clarity and structure.
+5. Errors and improvement suggestions.
+
+If the lecturer defines only some criteria, the remaining criteria use defaults.
+
+
+
+Lecturer-defined criteria override corresponding defaults.
+
+
+
+Show the effective criteria to the lecturer.
+
+
+
+Generate an AI-suggested grade out of 100.
+
+
+
+Clearly label it as unofficial.
+
+
+
+The lecturer controls the official grade.
+
+
+
+Preserve the original AI estimate separately from the official grade.
+
+## Assignment groups
+
+Students can create a group and add members from the course student list.
+
+
+
+Each student can belong to only one group per assignment.
+
+
+
+Members receive notifications and can report incorrect membership.
+
+
+
+One official submission per group.
+
+
+
+All group members may upload updated versions.
+
+
+
+Preserve accepted versions.
+
+
+
+Record uploader, timestamp, file/link, status, and Git commit SHA where applicable.
+
+
+
+Prevent concurrent uploads from overwriting accepted versions.
+
+## Late submissions
+
+12-hour grace period:
+
+- Within 12 hours after deadline: automatically accepted if AI review has not started.
+- More than 12 hours late: lecturer approval required.
+- If AI review already started: lecturer approval required.
+
+Approved late submissions are reviewed.
+
+
+
+Update cross-submission comparison without unnecessarily rerunning completed individual reviews.
+
+
+
+Notify students when comparisons change.
+
+
+
+Rejected versions remain in history.
+
+
+
+The previous accepted version remains active.
+
+## AI progress
+
+Show:
+
+- Waiting.
+- In progress.
+- Completed.
+- Failed.
+
+Show completed feedback immediately while other reviews continue.
+
+
+
+Support retries.
+
+## Class-wide analysis
+
+Generate:
+
+- Average suggested grade.
+- Common strengths.
+- Recurring mistakes.
+- Common approaches.
+- Knowledge gaps.
+- Teaching recommendations.
+
+Warn about insufficient sample size.
+
+
+
+Students see anonymized comparisons.
+
+
+
+Lecturers see identified comparisons.
+
+
+
+Tables:
+
+- assignments
+- assignment_groups
+- assignment_group_members
+- submissions
+- submission_versions
+- submission_reviews
+- class_wide_analysis
+
+# 14. ASSIGNMENT 1 — AI EVALUATION MATERIAL ONLY
+
+Documents and links from Assignment 1 are not part of the teaching platform's functional requirements.
+
+
+
+They are a separate evaluation corpus for testing the Homework Review AI.
+
+
+
+When supplied by the developers:
+
+- Support multiple documents and URLs.
+- Analyze accessible files.
+- Identify relationships between documents.
+- Detect contradictions.
+- Identify missing information.
+- Distinguish explicit requirements from assumptions.
+- Produce evidence-grounded feedback.
+- Report inaccessible URLs and missing authorization.
+- Compare AI conclusions with the original documents.
+
+Do not automatically convert Assignment 1 documents into application requirements or production data.
+
+
+
+Keep the evaluation corpus separate from normal application data.
+
+# 15. NOTIFICATIONS
+
+Implement persistent in-app notifications.
+
+
+
+Support:
+
+- Real-time delivery.
+- Read/unread.
+- Unread count.
+- Mark as read.
+- Offline persistence.
+
+Table:
+
+- notifications
+
+No email, SMS, or WhatsApp in the initial scope.
+
+# 16. INTEGRATIONS
+
+Create adapters for:
+
+- University SSO.
+- Moodle.
+- Zoom.
+- Google Meet.
+- Google Classroom.
+- AI providers.
+
+Moodle synchronization:
+
+- Automatic at configured intervals.
+- Manual where authorized.
+- Last sync time.
+- Status.
+- Error details.
+- Retry.
+- Preserve last successful data after failure.
+
+Manual sync refreshes Moodle-originated data; it does not modify Moodle itself.
+
+
+
+Manual course, group, enrolment, staff, and assignment management remains available without Moodle.
+
+
+
+Tables:
+
+- integration_connections
+- sync_jobs
+- sync_logs
+
+# 17. FILE MANAGEMENT
+
+Use MinIO for local object storage.
+
+
+
+Store file metadata and references in PostgreSQL.
+
+
+
+Tables:
+
+- files
+- file_versions
+
+Requirements:
+
+- Private by default.
+- Access authorization.
+- Versioning.
+- File type validation.
+- Resumable uploads where supported.
+- Exact version references for background jobs.
+- Do not delete files while needed for processing, review, or audit.
+
+# 18. SHARED SERVICES AND MODULE CONNECTIONS
+
+Implement:
+
+
+
+Authentication and Authorization Service.
+
+
+
+AI Service Layer:
+
+- Provider abstraction.
+- Prompt management.
+- Provider switching.
+- Error handling.
+- Retries.
+- Usage tracking.
+
+File Management Service.
+
+
+
+Notification Service.
+
+
+
+Real-Time WebSocket Service.
+
+
+
+Background Worker Service.
+
+
+
+Integration Service.
+
+
+
+Business logic stays in its owning module.
+
+
+
+Cross-module connections:
+
+
+
+Attendance supplies the present-student set to Quick Polls.
+
+
+
+Comments supply student questions and difficulties to AI Lecture Analysis.
+
+
+
+Polls supply aggregated response data to AI Lecture Analysis.
+
+
+
+Recordings and lesson plans provide teaching content and objectives.
+
+
+
+Homework Review uses the AI Service Layer, File Management, course eligibility, notifications, and Background Worker.
+
+
+
+Courses and Lessons provide the shared academic context.
+
+# 19. UNIFIED POSTGRESQL DATABASE
+
+Create one unified PostgreSQL database.
+
+
+
+Use UUID primary keys and snake_case naming.
+
+
+
+Create database migrations for every module.
+
+
+
+Prepare:
+
+1. Complete table inventory.
+2. ERD.
+3. Foreign-key map.
+4. Unique constraints.
+5. Check constraints.
+6. Index strategy.
+7. Historical-data strategy.
+8. Migration sequence.
+
+Use transactions, foreign keys, indexes, and partial unique indexes where appropriate.
+
+
+
+Avoid destructive deletion of academic history.
+
+
+
+Add audit records for sensitive changes.
+
+
+
+Initial table inventory:
+
+
+
+Authentication:
+
+- users
+- roles
+- user_roles
+- permissions
+- role_permissions
+- user_permissions
+
+Courses:
+
+- courses
+- tutorial_groups
+- course_enrollments
+- course_staff
+- tutorial_group_staff
+- student_tutorial_group_history
+- lessons
+
+Attendance:
+
+- attendance_sessions
+- attendance_rounds
+- attendance_records
+- attendance_round_results
+- attendance_presence_checks
+- attendance_manual_requests
+- attendance_qr_tokens
+
+Comments:
+
+- comments
+- comment_replies
+
+Polls:
+
+- polls
+- poll_options
+- poll_responses
+- poll_answers
+- poll_participants
+
+Lecture AI:
+
+- lecture_plans
+- lecture_plan_topics
+- lecture_analysis_jobs
+- lecture_analysis_results
+
+Homework:
+
+- assignments
+- assignment_groups
+- assignment_group_members
+- submissions
+- submission_versions
+- submission_reviews
+- class_wide_analysis
+
+Notifications:
+
+- notifications
+
+Integrations:
+
+- integration_connections
+- sync_jobs
+- sync_logs
+
+File Management:
+
+- files
+- file_versions
+
+Additional tables may be introduced when justified by security, audit, or workflow requirements.
+
+
+
+Do not create redundant entities.
+
+# 20. OFFLINE AND RELIABILITY
+
+Use Service Worker and IndexedDB.
+
+
+
+Cache appropriate application resources.
+
+
+
+Queue eligible pending actions locally.
+
+
+
+Synchronize after connectivity returns.
+
+
+
+The server remains authoritative.
+
+
+
+Do not claim guaranteed offline support for operations requiring live validation.
+
+
+
+Network failures must not create false attendance absences.
+
+
+
+Prevent duplicate synchronization.
+
+# 21. SECURITY
+
+Implement:
+
+- Backend authorization.
+- Secure sessions.
+- Input validation.
+- Safe file uploads.
+- File authorization.
+- Secret management.
+- Audit logging.
+- Rate limiting.
+- Replay protection.
+- Duplicate-operation protection.
+
+Never expose unauthorized student data.
+
+
+
+Project Owner access must be explicitly configured and verified server-side.
+
+# 22. FREE AI AND LOCAL DEVELOPMENT
+
+No paid AI API or paid hosting service may be required for basic development and demonstration.
+
+
+
+Implement an AI provider abstraction.
+
+
+
+Support:
+
+- Local models where practical.
+- Optional free provider configurations.
+- Deterministic demonstration provider.
+
+If no AI provider is configured:
+
+- Core application functionality continues working.
+- Clearly label simulated AI results.
+- Never claim simulated results are real AI analysis.
+
+Do not require an API key for basic platform functionality.
+
+
+
+Do not assume that a free trial is permanently free.
+
+# 23. TESTING
+
+Create backend, frontend, integration, and end-to-end tests.
+
+
+
+Test:
+
+- Authentication.
+- Project Owner privileges.
+- Multi-role users.
+- Lecturer scope.
+- Teaching Assistant scope.
+- Student group transfers.
+- Historical data.
+- Attendance QR flows.
+- Attendance fallbacks.
+- Duplicate prevention.
+- Multiple rounds.
+- Manual verification.
+- Presence checks.
+- Poll participant snapshots.
+- Automatic poll closure.
+- Manual poll closure.
+- Comment visibility.
+- AI lecture analysis.
+- Default homework criteria.
+- Lecturer criteria overrides.
+- Group submissions.
+- Concurrent uploads.
+- Late submissions.
+- AI retries.
+- File versions.
+- Moodle failures.
+- WebSocket updates.
+- Offline synchronization.
+- Docker startup and service health.
+
+Do not claim a feature is complete without testing its main workflow.
+
+# 24. COMPLETE IMPLEMENTATION ROADMAP
+
+Build the entire system in stages.
+
+
+
+Stage 1:
+
+- Environment inspection.
+- Docker installation guidance.
+- Docker Compose.
+- PostgreSQL.
+- Redis.
+- MinIO.
+- Backend and frontend.
+- Database migrations.
+- Authentication.
+- Project Owner configuration.
+- Roles and permissions.
+- Courses.
+- Tutorial groups.
+- Lessons.
+- Professional Hebrew RTL interface.
+
+Stage 2:
+
+- Complete Attendance module.
+- QR.
+- Location.
+- Manual verification.
+- Presence checks.
+- Lecturer dashboards.
+
+Stage 3:
+
+- Comments and Suggestions.
+- Quick Polls.
+- Automatic closure.
+- WebSockets.
+- Notifications.
+
+Stage 4:
+
+- AI Lecture Summary.
+- Teaching Feedback.
+- Lesson plans.
+- AI provider abstraction.
+- Background processing.
+
+Stage 5:
+
+- Homework Review.
+- Groups.
+- Submission versions.
+- Late submissions.
+- Default AI criteria.
+- Lecturer overrides.
+- Class-wide analysis.
+- Assignment 1 evaluation corpus.
+
+Stage 6:
+
+- Moodle adapter.
+- Recording integrations.
+- Offline support.
+- File processing.
+- Reliability.
+
+Stage 7:
+
+- Full visual polish.
+- Accessibility.
+- Security review.
+- Responsive review.
+- End-to-end tests.
+- Documentation.
+- Demonstration preparation.
+
+These stages are an implementation sequence, not permission to omit functionality.
+
+
+
+The final goal is completion of all stages.
+
+# 25. WORKING METHOD AND PERSISTENT PROGRESS
+
+Inspect the repository before making changes.
+
+
+
+Create a persistent project checklist, such as IMPLEMENTATION_STATUS.md.
+
+
+
+Maintain:
+
+- Completed features.
+- In-progress features.
+- Remaining features.
+- Known bugs.
+- Test results.
+- Database migration status.
+- Docker setup status.
+
+For every stage:
+
+1. Implement backend.
+2. Implement migrations.
+3. Implement frontend.
+4. Connect relevant modules.
+5. Add validation and error handling.
+6. Run tests.
+7. Update documentation.
+8. Update the persistent checklist.
+
+Do not repeatedly ask the developers to approve minor technical choices.
+
+
+
+Make reasonable engineering decisions and document them.
+
+
+
+Before destructive commands, explain their effect and request confirmation.
+
+
+
+If the agent reaches its usage or context limit:
+
+- Save all work.
+- Update the checklist.
+- Document the exact stopping point.
+- Provide clear continuation instructions.
+
+# 26. FINAL ACCEPTANCE CRITERIA
+
+The system is complete only when:
+
+1. Docker Compose starts all required services.
+2. PostgreSQL migrations succeed.
+3. Local authentication works.
+4. Both Project Owners receive their configured privileges.
+5. Ordinary role restrictions work.
+6. Courses, groups, and lessons work.
+7. Attendance workflows work.
+8. Comments work.
+9. Polls work.
+10. Automatic poll closure works.
+11. AI lecture analysis workflow works with a real configured provider or clearly labeled demo provider.
+12. Homework Review works.
+13. Default AI criteria work.
+14. Lecturer criteria overrides work.
+15. Assignment 1 evaluation documents can be tested separately.
+16. Notifications work.
+17. File versioning works.
+18. Database relationships are consistent.
+19. The interface is professional, responsive, and Hebrew RTL.
+20. Main workflows have automated tests.
+21. Documentation explains setup, operation, and demonstration.
+
+Begin by inspecting the development environment and repository.
+
+
+
+Guide the developers through Docker installation when needed.
+
+
+
+Then build the complete application through all implementation stages.
+
+
+
+Do not stop at planning or mockups.
+
+
+
+Build the working product.
+
+
+
+הינה זה
