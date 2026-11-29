@@ -77,11 +77,13 @@ def _mask(text):
 
 def _build_counters(use_yolo=True):
     """Return {name: counter or error string}. Building errors are kept, not raised."""
-    from core.headcount import DEFAULT_GEMINI_MODEL, GeminiCounter, OpenCVFaceCounter, YoloCounter
+    from core.headcount import (DEFAULT_GEMINI_MODEL, DEFAULT_GEMINI_THINKING, GeminiCounter,
+                                OpenCVFaceCounter, YoloCounter)
     counters = {}
     for name, factory in (
         ("gemini", lambda: GeminiCounter(os.getenv("GEMINI_API_KEY", ""),
-                                         os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL)),
+                                         os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL,
+                                         os.getenv("GEMINI_THINKING", DEFAULT_GEMINI_THINKING))),
         ("opencv", OpenCVFaceCounter),
         ("yolo", YoloCounter if use_yolo else None),
     ):

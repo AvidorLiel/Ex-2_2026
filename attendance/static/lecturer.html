@@ -121,11 +121,19 @@
   $("countBtn").onclick = async () => {
     const f = $("photo").files[0];
     if (!f) return ($("countMsg").textContent = "בחר/י תמונה קודם.");
-    $("countMsg").textContent = "סופר... (יכול לקחת כמה שניות)";
-    const fd = new FormData(); fd.append("photo", f);
-    const r = await api("/headcount", { method: "POST", body: fd });
-    const d = await r.json();
-    $("countMsg").textContent = d.ok ? `נספרו ${d.headcount} אנשים (שיטה: ${d.method})` : d.error;
+    // Gemini can take a while: block double uploads and tell the lecturer to wait.
+    $("countBtn").disabled = true;
+    $("countMsg").textContent = "סופר... זה יכול לקחת עד דקה";
+    try {
+      const fd = new FormData(); fd.append("photo", f);
+      const r = await api("/headcount", { method: "POST", body: fd });
+      const d = await r.json();
+      $("countMsg").textContent = d.ok ? `נספרו ${d.headcount} אנשים (שיטה: ${d.method})` : d.error;
+    } catch (e) {
+      $("countMsg").textContent = "אין חיבור לשרת. אפשר להזין מספר ידנית.";
+    } finally {
+      $("countBtn").disabled = false;
+    }
     refresh();
   };
 
