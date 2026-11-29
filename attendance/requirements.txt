@@ -2,7 +2,7 @@ flask>=3.0
 openpyxl>=3.1
 pillow>=10.0
 requests>=2.31
-opencv-python>=4.8
+opencv-python>=4.8,<5   # 5.x has no cv2.CascadeClassifier (Haar face counter)
 numpy>=1.26
 pytest>=8.0
 # Optional - best offline headcount (downloads a 6MB model on first run):
