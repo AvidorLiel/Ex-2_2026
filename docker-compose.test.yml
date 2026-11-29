@@ -1,0 +1,104 @@
+name: teaching-platform-test-${TEST_COMPOSE_PROJECT_SUFFIX:?Set TEST_COMPOSE_PROJECT_SUFFIX in .env.test.local}
+
+services:
+  test-postgres:
+    image: postgres:16-alpine
+    restart: "no"
+    profiles: ["isolated-test"]
+    environment:
+      POSTGRES_DB: teaching_platform_test
+      POSTGRES_USER: test_runner
+      POSTGRES_PASSWORD: ${TEST_POSTGRES_PASSWORD:?Set TEST_POSTGRES_PASSWORD in .env.test.local}
+    volumes:
+      - test_postgres_data:/var/lib/postgresql/data
+    networks:
+      - test_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test_runner -d teaching_platform_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  test-redis:
+    image: redis:7-alpine
+    restart: "no"
+    profiles: ["isolated-test"]
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks:
+      - test_internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 3s
+
+  test-minio:
+    image: docker.io/pgsty/silo@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
+    restart: "no"
+    profiles: ["isolated-test"]
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: test_minio_user
+      MINIO_ROOT_PASSWORD: ${TEST_MINIO_ROOT_PASSWORD:?Set TEST_MINIO_ROOT_PASSWORD in .env.test.local}
+    volumes:
+      - test_minio_data:/data
+    networks:
+      - test_internal
+
+  test-runner:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: "no"
+    profiles: ["isolated-test"]
+    working_dir: /app
+    command: ["python", "test_bootstrap.py"]
+    volumes:
+      - type: bind
+        source: ./backend
+        target: /app
+        read_only: true
+    environment:
+      ENVIRONMENT: test
+      DEBUG: "false"
+      PYTHONDONTWRITEBYTECODE: "1"
+      TMPDIR: /tmp
+      SECRET_KEY: ${TEST_SECRET_KEY:?Set TEST_SECRET_KEY in .env.test.local}
+      TEST_SECRET_KEY: ${TEST_SECRET_KEY:?Set TEST_SECRET_KEY in .env.test.local}
+      TEST_STACK_MARKER: ${TEST_STACK_MARKER:?Set TEST_STACK_MARKER in .env.test.local}
+      TEST_COMPOSE_PROJECT_SUFFIX: ${TEST_COMPOSE_PROJECT_SUFFIX:?Set TEST_COMPOSE_PROJECT_SUFFIX in .env.test.local}
+      TEST_EFFECTIVE_COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:?Compose effective project name must be supplied by Compose}
+      TEST_POSTGRES_PASSWORD: ${TEST_POSTGRES_PASSWORD:?Set TEST_POSTGRES_PASSWORD in .env.test.local}
+      TEST_MINIO_ROOT_PASSWORD: ${TEST_MINIO_ROOT_PASSWORD:?Set TEST_MINIO_ROOT_PASSWORD in .env.test.local}
+      TEST_PROJECT_OWNER_EMAIL: project-owner@test.invalid
+      PROJECT_OWNER_EMAILS: project-owner@test.invalid
+      PROJECT_OWNER_EMAILS_STR: project-owner@test.invalid
+      POSTGRES_SERVER: test-postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: test_runner
+      POSTGRES_PASSWORD: ${TEST_POSTGRES_PASSWORD:?Set TEST_POSTGRES_PASSWORD in .env.test.local}
+      POSTGRES_DB: teaching_platform_test
+      DATABASE_URL: postgresql+asyncpg://test_runner:${TEST_POSTGRES_PASSWORD:?Set TEST_POSTGRES_PASSWORD in .env.test.local}@test-postgres:5432/teaching_platform_test
+      DATABASE_SYNC_URL: postgresql://test_runner:${TEST_POSTGRES_PASSWORD:?Set TEST_POSTGRES_PASSWORD in .env.test.local}@test-postgres:5432/teaching_platform_test
+      REDIS_HOST: test-redis
+      REDIS_PORT: "6379"
+      REDIS_URL: redis://test-redis:6379/15
+      MINIO_ENDPOINT: test-minio:9000
+      MINIO_ROOT_USER: test_minio_user
+      MINIO_ROOT_PASSWORD: ${TEST_MINIO_ROOT_PASSWORD:?Set TEST_MINIO_ROOT_PASSWORD in .env.test.local}
+      MINIO_BUCKET: teaching-platform-test
+    networks:
+      - test_internal
+
+volumes:
+  test_postgres_data:
+    name: teaching-platform-test-${TEST_COMPOSE_PROJECT_SUFFIX:?Set TEST_COMPOSE_PROJECT_SUFFIX in .env.test.local}-postgres
+  test_minio_data:
+    name: teaching-platform-test-${TEST_COMPOSE_PROJECT_SUFFIX:?Set TEST_COMPOSE_PROJECT_SUFFIX in .env.test.local}-minio
+
+networks:
+  test_internal:
+    internal: true
+    name: teaching-platform-test-${TEST_COMPOSE_PROJECT_SUFFIX:?Set TEST_COMPOSE_PROJECT_SUFFIX in .env.test.local}-internal
