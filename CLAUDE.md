@@ -61,6 +61,8 @@
 - Remote: `origin` → https://github.com/AvidorLiel/Ex-2_2026 (branch `main`).
 - Never `git push` without Liel's explicit OK (Sagi may have work too).
 - Commit in small steps with clear messages.
+- At the end of each completed stage (tests green), propose a commit with a clear message
+  and wait for Liel's OK. Push only at the points the project manager marks with PUSH.
 
 ## Status checklist (update this list as work is done)
 - [x] `attendance/` exists in the repo, venv created, `pip install -r requirements.txt`

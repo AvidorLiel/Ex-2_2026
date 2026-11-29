@@ -33,6 +33,8 @@
   };
 
   // One stable id per browser: lets the server allow one check-in per device per lecture.
+  // A random UUID is created on first use and kept in localStorage - it identifies the
+  // phone, not the person (no IMEI, no phone number, nothing personal).
   function deviceId() {
     let id = store.get("att_device_id");
     if (!id) {
@@ -64,6 +66,9 @@
     $("stopBtn").classList.add("hidden");
   }
 
+  // Called by html5-qrcode when a QR is decoded. Stops the camera (one scan is enough)
+  // and sends the raw QR text + chosen name + device id to /api/attend. All checks
+  // happen on the server; this page only shows the server's answer.
   async function onScan(text) {
     await stopScanner();
     if (navigator.vibrate) navigator.vibrate(80);
@@ -80,6 +85,8 @@
     }
   }
 
+  // "Scan" button: validate the name locally (quick feedback), remember it for next
+  // lecture, then open the back camera. Camera access needs HTTPS - hence cloudflared.
   $("scanBtn").onclick = async () => {
     const name = $("name").value.trim();
     if (!name) return show("קודם בחר/י את שמך.", false);

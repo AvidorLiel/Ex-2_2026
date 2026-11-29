@@ -1,4 +1,10 @@
-"""Builds the lecturer's Excel report (the main deliverable of the feature)."""
+"""Builds the lecturer's Excel report (the main deliverable of the feature).
+
+Three sheets, each answering one question of the lecturer:
+- Summary (סיכום):     "Can I trust today's attendance?" - scans vs headcount, trust status.
+- Attendance (נוכחות): "Who was here?" - every student of the roster, present / absent.
+- Flags (התראות):      "Who tried to cheat?" - suspicious check-in attempts.
+"""
 import io
 
 from openpyxl import Workbook
@@ -7,6 +13,7 @@ from openpyxl.utils import get_column_letter
 
 from .trust import GREEN, RED, UNKNOWN, YELLOW
 
+# Same traffic-light colours as the lecturer screen, so the meaning is recognised at a glance.
 FILL = {
     GREEN: PatternFill("solid", fgColor="C6EFCE"),
     YELLOW: PatternFill("solid", fgColor="FFEB9C"),
@@ -21,7 +28,16 @@ ABSENT_FILL = PatternFill("solid", fgColor="F2F2F2")
 
 
 class ReportGenerator:
+    """Turns the data of one lecture into an .xlsx file (Hebrew, right-to-left).
+
+    Single responsibility: presentation of the result as Excel. It receives ready
+    objects (session, registrations, flags, roster, trust result) and does not read the
+    database itself, so it can be tested without a server. Used by app.py
+    (/api/sessions/<sid>/report.xlsx).
+    """
+
     def build(self, session, registrations, flags, roster, trust) -> bytes:
+        """Return the workbook as bytes (sent directly as a download, never saved to disk)."""
         wb = Workbook()
         self._summary(wb.active, session, registrations, flags, roster, trust)
         self._attendance(wb.create_sheet("נוכחות"), registrations, roster)
@@ -35,6 +51,7 @@ class ReportGenerator:
 
     # ---------- sheets ----------
     def _summary(self, ws, session, registrations, flags, roster, trust):
+        # Sheet 1 - the verdict: numbers, tolerance, trust score and coloured status row.
         ws.title = "סיכום"
         ws.sheet_view.rightToLeft = True
         ws["A1"] = "דוח נוכחות"
@@ -65,6 +82,8 @@ class ReportGenerator:
             ws.cell(row=r, column=2).alignment = Alignment(wrap_text=True, vertical="top", horizontal="right")
 
     def _attendance(self, ws, registrations, roster):
+        # Sheet 2 - one row per student: the whole roster (so absent students appear too),
+        # then any checked-in name that is not in the roster, marked with a note.
         ws.sheet_view.rightToLeft = True
         by_name = {r.student_name: r for r in registrations}
         self._header(ws, ["#", "שם הסטודנט", "סטטוס", "שעת סריקה", "הערה"])
@@ -84,6 +103,8 @@ class ReportGenerator:
         ws.auto_filter.ref = f"A1:E{max(row - 1, 1)}"
 
     def _flags(self, ws, flags):
+        # Sheet 3 - the evidence: every rejected suspicious attempt (device reuse, name
+        # from a second device), so the lecturer can follow up with the students.
         ws.sheet_view.rightToLeft = True
         self._header(ws, ["זמן", "סוג", "פירוט"])
         for r, f in enumerate(flags, start=2):

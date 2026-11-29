@@ -13,6 +13,7 @@ from core.trust import GREEN, RED, UNKNOWN, YELLOW, TrustEvaluator
 
 
 class FakeClock:
+    """Controllable clock injected into TokenManager, so tests move time without sleeping."""
     def __init__(self, t=1000.0):
         self.t = t
 
@@ -22,6 +23,7 @@ class FakeClock:
 
 # ---------------- TokenManager ----------------
 def test_token_valid_now_and_in_grace_window():
+    """Req: a QR code is valid in its window and the next one (grace), then expires."""
     clock = FakeClock()
     tm = TokenManager("secret", period_seconds=10, clock=clock)
     tok = tm.current_token("s1")
@@ -33,6 +35,7 @@ def test_token_valid_now_and_in_grace_window():
 
 
 def test_token_changes_every_period_and_is_session_bound():
+    """Req: the QR changes every period and a code of one lecture is rejected for another."""
     clock = FakeClock()
     tm = TokenManager("secret", period_seconds=10, clock=clock)
     a = tm.current_token("s1")
@@ -42,6 +45,7 @@ def test_token_changes_every_period_and_is_session_bound():
 
 
 def test_forged_token_and_other_secret_rejected():
+    """Req: guessed tokens and tokens made with another secret are rejected."""
     tm = TokenManager("secret")
     assert not tm.is_valid("s1", "000000000000")
     other = TokenManager("another-secret")
@@ -49,6 +53,7 @@ def test_forged_token_and_other_secret_rejected():
 
 
 def test_qr_payload_roundtrip_and_malformed():
+    """Req: the QR text is 'ATT:<session>:<token>'; URLs and empty text are not accepted."""
     tm = TokenManager("secret")
     sid, tok = TokenManager.parse_payload(tm.qr_payload("abc"))
     assert sid == "abc" and tm.is_valid(sid, tok)
@@ -64,10 +69,12 @@ def test_qr_payload_roundtrip_and_malformed():
     (0, 0, GREEN),
 ])
 def test_trust_levels(scans, heads, level):
+    """Req: trust is GREEN within tolerance, RED for extra scans, YELLOW for missing scans."""
     assert TrustEvaluator().evaluate(scans, heads).level == level
 
 
 def test_trust_unknown_without_photo_and_tolerance_scales():
+    """Req: no photo -> UNKNOWN; tolerance = max(2, 10% of headcount)."""
     ev = TrustEvaluator()
     assert ev.evaluate(10, None).level == UNKNOWN
     assert ev.tolerance_for(10) == 2      # minimum
@@ -77,6 +84,7 @@ def test_trust_unknown_without_photo_and_tolerance_scales():
 
 
 def test_trust_score():
+    """Req: trust score = smaller/bigger * 100."""
     assert TrustEvaluator().evaluate(45, 50).score == 90
 
 
@@ -87,6 +95,7 @@ def reg(tmp_path):
 
 
 def test_register_and_count(reg):
+    """Req: valid check-ins are stored and counted per lecture."""
     s = reg.create_session("OOP")
     reg.register(s.id, "נועה כהן", "dev1")
     reg.register(s.id, "דניאל לוי", "dev2")
@@ -94,6 +103,7 @@ def test_register_and_count(reg):
 
 
 def test_same_device_cannot_register_two_students(reg):
+    """Req: one device checks in only one student per lecture; the attempt is flagged."""
     s = reg.create_session("OOP")
     reg.register(s.id, "נועה כהן", "dev1")
     with pytest.raises(RegistrationError) as e:
@@ -104,6 +114,7 @@ def test_same_device_cannot_register_two_students(reg):
 
 
 def test_name_cannot_be_registered_from_second_device(reg):
+    """Req: a name checked in once cannot be checked in from another device; flagged."""
     s = reg.create_session("OOP")
     reg.register(s.id, "נועה כהן", "dev1")
     with pytest.raises(RegistrationError) as e:
@@ -113,6 +124,7 @@ def test_name_cannot_be_registered_from_second_device(reg):
 
 
 def test_rescan_same_device_is_harmless(reg):
+    """Req: re-scanning from the same phone is accepted quietly and not flagged."""
     s = reg.create_session("OOP")
     reg.register(s.id, "נועה כהן", "dev1")
     with pytest.raises(RegistrationError) as e:
@@ -122,6 +134,7 @@ def test_rescan_same_device_is_harmless(reg):
 
 
 def test_device_can_attend_different_lectures(reg):
+    """Req: the one-device rule applies per lecture, not across lectures."""
     a, b = reg.create_session("A"), reg.create_session("B")
     reg.register(a.id, "נועה כהן", "dev1")
     reg.register(b.id, "נועה כהן", "dev1")
@@ -130,6 +143,7 @@ def test_device_can_attend_different_lectures(reg):
 
 # ---------------- Roster ----------------
 def test_roster_from_csv(tmp_path):
+    """Req: the roster loads names from CSV, normalising spaces and dropping blanks/duplicates."""
     p = tmp_path / "s.csv"
     p.write_text("name\nנועה כהן\n\nנועה כהן\n דניאל  לוי \n", encoding="utf-8")
     r = Roster.from_csv(p)
@@ -138,12 +152,14 @@ def test_roster_from_csv(tmp_path):
 
 
 def test_empty_roster_allows_any_name(tmp_path):
+    """Req: with no roster file, any name may check in."""
     r = Roster.from_csv(tmp_path / "missing.csv")
     assert r.is_empty() and r.contains("כל שם")
 
 
 # ---------------- headcount parsing ----------------
 def test_parse_count():
+    """Req: the headcount number is extracted from a model's text answer, or an error is raised."""
     assert parse_count("27") == 27
     assert parse_count("There are 31 people.") == 31
     with pytest.raises(HeadcountError):
@@ -152,6 +168,7 @@ def test_parse_count():
 
 # ---------------- ReportGenerator ----------------
 def test_report_has_all_students_and_status(reg):
+    """Req: the Excel report has Summary/Attendance/Flags with present, absent and flags."""
     roster = Roster(["נועה כהן", "דניאל לוי", "מאיה מזרחי"])
     s = reg.create_session("OOP")
     reg.register(s.id, "נועה כהן", "d1")

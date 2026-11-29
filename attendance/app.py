@@ -1,6 +1,10 @@
 """Smart Attendance - Flask web server (thin HTTP layer over the core classes).
 
 Run:  python app.py          -> http://localhost:5000
+
+Layering: the routes below only read the request, call the core/ classes and turn the
+result into JSON. All rules (token validity, duplicates, trust, report layout) live in
+core/, so they are unit-tested without a web server and the HTTP layer stays small.
 """
 import io
 import os
@@ -26,16 +30,25 @@ def load_dotenv(path: Path):
         line = line.strip()
         if line and not line.startswith("#") and "=" in line:
             k, v = line.split("=", 1)
+            # setdefault: a real environment variable wins over the .env file.
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
 def create_app(db_path=None, roster_path=None, secret=None, counter=None, period=None):
+    """Application factory: build and wire all objects, return a configured Flask app.
+
+    Every argument is optional and overrides the .env setting. Tests use this to inject
+    a temporary database, a test roster, a fixed secret and a FakeCounter
+    (dependency injection), so they never touch the real data or a real ML model.
+    """
     load_dotenv(BASE / ".env")
     app = Flask(__name__, static_folder=None)
     app.config["MAX_CONTENT_LENGTH"] = 15 * 1024 * 1024  # 15 MB photos
 
+    # Composition root: the core objects are created once here and shared by the routes.
     registry = AttendanceRegistry(db_path or os.getenv("DB_PATH", str(BASE / "attendance.db")))
     roster = Roster.from_csv(roster_path or os.getenv("ROSTER_PATH", str(BASE / "roster" / "students.csv")))
+    # No SECRET_KEY -> a random one per run: still safe, but codes change on restart.
     tokens = TokenManager(secret or os.getenv("SECRET_KEY") or os.urandom(16).hex(),
                           period_seconds=int(period or os.getenv("QR_PERIOD_SECONDS", 10)))
     trust = TrustEvaluator()
@@ -43,15 +56,21 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
     state = {"counter": counter}
 
     def get_counter():
+        # Lazy: the ML model is loaded only on the first photo, so the server starts fast
+        # and still works (manual count) even if no model is installed.
         if state["counter"] is None:
             state["counter"] = build_counter(os.getenv("HEADCOUNT_PROVIDER", "auto"))
         return state["counter"]
 
     def err(msg, status=400, code="error"):
+        # One error format for the whole API: the page shows `error`, tests check `code`.
         return jsonify({"ok": False, "code": code, "error": msg}), status
 
     def admin_session(sid):
         """Lecturer-only endpoints need the session's admin key."""
+        # Why: the current QR token is served by /qr. If anyone could call it, a student
+        # at home could fetch the live code and check in without being in class. The key
+        # is created with the lecture and known only to the lecturer's and projector's pages.
         s = registry.get_session(sid)
         key = request.headers.get("X-Admin-Key") or request.args.get("key")
         if not s or key != s.admin_key:
@@ -82,10 +101,16 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
     # ---------------- public API ----------------
     @app.get("/api/roster")
     def api_roster():
+        """Names for the student's name picker (public: names only, no IDs)."""
         return jsonify({"names": roster.names})
 
     @app.post("/api/attend")
     def api_attend():
+        """Student check-in. Body: {qr, student_name, device_id}.
+
+        Checks in order: QR format -> lecture exists -> lecture open -> token fresh ->
+        name in roster -> duplicate rules (AttendanceRegistry.register).
+        """
         data = request.get_json(silent=True) or {}
         parsed = TokenManager.parse_payload(data.get("qr", ""))
         name = (data.get("student_name") or "").strip()
@@ -107,6 +132,8 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
         try:
             registry.register(sid, name, device)
         except RegistrationError as e:
+            # Scanning twice from your own phone is not an error for the student (200, ok);
+            # the other rejections are conflicts (409).
             ok = e.code == "already_registered"
             return jsonify({"ok": ok, "code": e.code, "error": None if ok else e.message,
                             "message": e.message if ok else None}), (200 if ok else 409)
@@ -115,12 +142,14 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
     # ---------------- lecturer API ----------------
     @app.post("/api/sessions")
     def api_create_session():
+        """Open a lecture. Returns its id and the admin key (only the lecturer gets it)."""
         data = request.get_json(silent=True) or {}
         s = registry.create_session(data.get("course", "Lecture"))
         return jsonify({"ok": True, "session_id": s.id, "admin_key": s.admin_key, "course": s.course})
 
     @app.get("/api/sessions/<sid>/qr")
     def api_qr(sid):
+        """Current QR payload for the projector (polled every second). Admin key required."""
         s = admin_session(sid)
         if not s:
             return err("unauthorized", 403, "forbidden")
@@ -129,6 +158,7 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
 
     @app.get("/api/sessions/<sid>/status")
     def api_status(sid):
+        """Live dashboard data for the lecturer page: counts, trust verdict, recent names."""
         s = admin_session(sid)
         if not s:
             return err("unauthorized", 403, "forbidden")
@@ -145,6 +175,7 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
 
     @app.post("/api/sessions/<sid>/headcount")
     def api_headcount(sid):
+        """Set the headcount: either a manual `count`, or a `photo` counted by the model."""
         s = admin_session(sid)
         if not s:
             return err("unauthorized", 403, "forbidden")
@@ -163,6 +194,8 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
             return err("לא התקבלה תמונה")
         try:
             counter = get_counter()
+            # Privacy: the photo is read into memory, passed to the counter and dropped;
+            # only the resulting number is stored.
             n = counter.count(photo.read())  # processed in memory, never saved
         except Exception as e:  # noqa: BLE001 - any model failure falls back to manual entry
             return err(f"הספירה נכשלה: {e}. אפשר להזין מספר ידנית.", 502, "headcount_failed")
@@ -171,6 +204,7 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
 
     @app.post("/api/sessions/<sid>/close")
     def api_close(sid):
+        """Close check-in for the lecture (later scans get code 'closed')."""
         if not admin_session(sid):
             return err("unauthorized", 403, "forbidden")
         registry.close_session(sid)
@@ -178,6 +212,7 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
 
     @app.get("/api/sessions/<sid>/report.xlsx")
     def api_report(sid):
+        """Download the Excel report. The key may come in the URL (?key=) so a plain link works."""
         s = admin_session(sid)
         if not s:
             return err("unauthorized", 403, "forbidden")
@@ -192,4 +227,6 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
 
 if __name__ == "__main__":
     port = int(os.getenv("PORT", 5000))
+    # host 0.0.0.0 so phones on the same network / the cloudflared tunnel can reach it;
+    # threaded=True so many students can check in at the same time.
     create_app().run(host="0.0.0.0", port=port, debug=False, threaded=True)

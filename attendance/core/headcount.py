@@ -3,6 +3,13 @@
 Every counter implements the same interface, so the rest of the system does
 not care which model counted. Photos are processed in memory and never saved;
 no face recognition / identification is performed - only a number is returned.
+
+Why several counters: each has a different trade-off, and we compare them in the
+tools report.
+- GeminiCounter: vision LLM, best with crowded/partly hidden people; needs internet + API key.
+- YoloCounter: offline person detector, no API key; extra install (ultralytics).
+- OpenCVFaceCounter: always available baseline (ships with opencv-python); weak in classrooms.
+- Manual entry (in app.py): the lecturer can always type the number if a model fails.
 """
 import base64
 import io
@@ -12,10 +19,17 @@ from abc import ABC, abstractmethod
 
 
 class HeadcountError(Exception):
+    """Raised when a counter cannot produce a number (bad image, API error, no number)."""
     pass
 
 
 class HeadcountService(ABC):
+    """Strategy interface: "give me a photo, I return how many people are in it".
+
+    app.py only calls `counter.count(bytes)` and reads `counter.name`, so a new model
+    can be added without touching the routes, the trust rule or the report
+    (open/closed principle). Tests plug in a FakeCounter through the same interface.
+    """
     name = "base"
 
     @abstractmethod
@@ -28,12 +42,16 @@ class YoloCounter(HeadcountService):
     name = "yolo"
 
     def __init__(self, weights: str = "yolov8n.pt", confidence: float = 0.25):
+        """Load the model once (first run downloads ~6 MB). Raises ImportError if
+        ultralytics is not installed - build_counter uses this to fall back."""
         from ultralytics import YOLO  # imported lazily: optional dependency
         self._model = YOLO(weights)
         self._conf = confidence
 
     def count(self, image_bytes: bytes) -> int:
+        """Return the number of 'person' boxes detected in the image."""
         from PIL import Image
+        # The image is decoded from bytes in memory - it is never written to disk.
         img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
         results = self._model(img, classes=[0], conf=self._conf, verbose=False)  # class 0 = person
         return len(results[0].boxes)
@@ -42,16 +60,20 @@ class YoloCounter(HeadcountService):
 class GeminiCounter(HeadcountService):
     """Vision LLM through the Gemini REST API (free tier key from aistudio.google.com)."""
     name = "gemini"
+    # The prompt asks only for a number - not who the people are (no identification).
     PROMPT = ("Count the number of people visible in this classroom photo. "
               "Include people who are partly hidden. Reply with a single integer only.")
 
     def __init__(self, api_key: str, model: str = "gemini-2.5-flash"):
+        """Raises HeadcountError if no API key is given."""
         if not api_key:
             raise HeadcountError("GEMINI_API_KEY is missing")
         self._key = api_key
         self._model = model
 
     def count(self, image_bytes: bytes) -> int:
+        """Send the (downsized) photo to Gemini and parse the number from its answer.
+        Raises HeadcountError on HTTP errors or an answer without a number."""
         import requests
         image_bytes = _to_small_jpeg(image_bytes)
         url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
@@ -77,6 +99,7 @@ class OpenCVFaceCounter(HeadcountService):
     name = "opencv"
 
     def __init__(self):
+        """Load the frontal-face cascade. Raises HeadcountError if the file is missing."""
         import cv2
         path = os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml")
         self._cv2 = cv2
@@ -85,6 +108,7 @@ class OpenCVFaceCounter(HeadcountService):
             raise HeadcountError("Haar cascade file not found")
 
     def count(self, image_bytes: bytes) -> int:
+        """Return the number of faces detected (detection only, not recognition)."""
         import numpy as np
         cv2 = self._cv2
         img = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_GRAYSCALE)
@@ -105,6 +129,9 @@ def _to_small_jpeg(image_bytes: bytes, max_side: int = 1600) -> bytes:
 
 
 def parse_count(text: str) -> int:
+    """Extract the first integer from a model's text answer ('There are 31 people' -> 31).
+    Raises HeadcountError if there is no number."""
+    # LLMs sometimes answer with a sentence even when asked for a number only.
     m = re.search(r"\d+", text or "")
     if not m:
         raise HeadcountError(f"No number in model answer: {text!r}")
@@ -112,7 +139,11 @@ def parse_count(text: str) -> int:
 
 
 def build_counter(provider: str = "auto") -> HeadcountService:
-    """Factory. 'auto' = Gemini if a key is set, else YOLO if installed, else OpenCV."""
+    """Factory. 'auto' = Gemini if a key is set, else YOLO if installed, else OpenCV.
+
+    Factory pattern: the choice of concrete Strategy is made in one place, from the
+    HEADCOUNT_PROVIDER setting in .env, so app.py never names a concrete class.
+    """
     provider = (provider or "auto").lower()
     key = os.getenv("GEMINI_API_KEY", "")
     model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
@@ -122,7 +153,7 @@ def build_counter(provider: str = "auto") -> HeadcountService:
         return YoloCounter()
     if provider == "opencv":
         return OpenCVFaceCounter()
-    # auto
+    # auto: best available option first, always ending with one that needs nothing extra
     if key:
         return GeminiCounter(key, model)
     try:

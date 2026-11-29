@@ -24,6 +24,8 @@
   </div>
 </div>
 <script>
+  // Session id and admin key arrive in the URL #hash (opened from the lecturer page).
+  // A #hash is never sent to the server in requests or logs.
   const p = new URLSearchParams(location.hash.slice(1));
   const sid = p.get("sid"), key = p.get("key");
   const joinUrl = location.origin + "/scan";
@@ -36,6 +38,9 @@
     { text: "loading", width: size, height: size, correctLevel: QRCode.CorrectLevel.M });
   let last = "";
 
+  // Runs every second: asks the server for the current code (with the admin key) and
+  // redraws the QR only when the code changed. The server decides the code; the page
+  // never computes tokens, so the secret never leaves the server.
   async function tick() {
     try {
       const r = await fetch(`/api/sessions/${sid}/qr`, { headers: { "X-Admin-Key": key } });

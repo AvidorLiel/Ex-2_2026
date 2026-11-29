@@ -71,8 +71,10 @@
     set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
     del: (k) => { try { localStorage.removeItem(k); } catch {} },
   };
+  // The open lecture is kept in localStorage, so a page reload does not lose the admin key.
   let S = store.get("att_lecture");   // {sid, key, course}
   const TRUST_TEXT = { GREEN: "✅ תקין", YELLOW: "⚠️ יש נוכחים שלא סרקו", RED: "🚨 חשד לזיוף נוכחות", UNKNOWN: "עדיין אין תמונה" };
+  // Every lecturer API call goes through here, so the admin key is always attached.
   const api = (path, opts = {}) =>
     fetch(`/api/sessions/${S.sid}${path}`, { ...opts, headers: { ...(opts.headers || {}), "X-Admin-Key": S.key } });
 
@@ -86,6 +88,8 @@
     refresh();
   }
 
+  // Polls /status every 2 seconds and redraws the live counters and the trust verdict.
+  // The page only displays; GREEN/YELLOW/RED is decided by TrustEvaluator on the server.
   async function refresh() {
     if (!S) return;
     const r = await api("/status");
@@ -113,6 +117,7 @@
     showLive();
   };
 
+  // Upload the class photo; the server counts people and forgets the photo.
   $("countBtn").onclick = async () => {
     const f = $("photo").files[0];
     if (!f) return ($("countMsg").textContent = "בחר/י תמונה קודם.");
@@ -124,6 +129,7 @@
     refresh();
   };
 
+  // Fallback when the model fails or there is no internet: the lecturer types the number.
   $("manualBtn").onclick = async () => {
     const fd = new FormData(); fd.append("count", $("manual").value);
     const r = await api("/headcount", { method: "POST", body: fd });

@@ -1,4 +1,10 @@
-"""Attendance storage (SQLite, a single local file - no DB server needed)."""
+"""Attendance storage (SQLite, a single local file - no DB server needed).
+
+Why SQLite (KISS): one file next to the code, part of Python's standard library, no
+installation, no Docker, no server process. A lecture has ~100 check-ins in a few
+minutes - far below what SQLite handles. Swapping it for Postgres later would only
+touch this class, because the rest of the system talks to AttendanceRegistry, not SQL.
+"""
 import secrets
 import sqlite3
 import threading
@@ -6,6 +12,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
 
+# Three tables: a lecture (session), the accepted check-ins, and suspicious attempts (flags).
+# PRIMARY KEY (session_id, student_name) makes "one check-in per student per lecture" a
+# database rule as well, not only a Python rule.
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
@@ -38,6 +47,7 @@ def _now() -> str:
 
 @dataclass
 class AttendanceSession:
+    """One lecture. admin_key is the lecturer's secret for this lecture only."""
     id: str
     admin_key: str
     course: str
@@ -49,6 +59,7 @@ class AttendanceSession:
 
 @dataclass
 class Registration:
+    """One accepted check-in (student + the device that did it)."""
     student_name: str
     device_id: str
     created_at: str
@@ -56,6 +67,7 @@ class Registration:
 
 @dataclass
 class Flag:
+    """One suspicious attempt, listed in the 'Flags' sheet of the report."""
     kind: str
     detail: str
     created_at: str
@@ -65,13 +77,27 @@ class RegistrationError(Exception):
     """Raised when a check-in is rejected. `code` is machine readable."""
 
     def __init__(self, code: str, message: str):
+        """code: e.g. 'already_registered' / 'name_taken' / 'device_used';
+        message: Hebrew text shown to the student."""
         super().__init__(message)
         self.code = code
         self.message = message
 
 
 class AttendanceRegistry:
+    """Repository for lectures, check-ins and flags (the only class that knows SQL).
+
+    Single responsibility: persist attendance data and enforce the duplication rules.
+    Used by app.py (all routes) and indirectly by the report.
+    Thread safety: Flask serves requests in parallel threads (threaded=True), so all
+    writes go through one lock - two phones scanning at the same moment cannot both
+    pass the duplicate check.
+    """
+
     def __init__(self, db_path: str = "attendance.db"):
+        """Open (or create) the SQLite file and create the tables if missing."""
+        # check_same_thread=False: one connection shared by Flask's threads; safety
+        # comes from self._lock instead.
         self._conn = sqlite3.connect(db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._lock = threading.Lock()
@@ -80,7 +106,9 @@ class AttendanceRegistry:
 
     # ---------- sessions ----------
     def create_session(self, course: str) -> AttendanceSession:
+        """Open a new lecture and return it, including a new random admin key."""
         sid = secrets.token_hex(3)  # short, readable id e.g. 'a3f91c'
+        # `secrets` (not `random`) = cryptographically strong, so the key cannot be guessed.
         key = secrets.token_urlsafe(16)
         with self._lock, self._conn:
             self._conn.execute(
@@ -90,6 +118,7 @@ class AttendanceRegistry:
         return self.get_session(sid)
 
     def get_session(self, sid: str) -> Optional[AttendanceSession]:
+        """Return the lecture with this id, or None if it does not exist."""
         row = self._conn.execute("SELECT * FROM sessions WHERE id=?", (sid,)).fetchone()
         if not row:
             return None
@@ -100,10 +129,13 @@ class AttendanceRegistry:
         )
 
     def close_session(self, sid: str) -> None:
+        """Stop accepting check-ins for this lecture."""
         with self._lock, self._conn:
             self._conn.execute("UPDATE sessions SET closed=1 WHERE id=?", (sid,))
 
     def set_headcount(self, sid: str, count: int, method: str) -> None:
+        """Save the number of people in the class photo and how it was counted
+        ('gemini' / 'yolo' / 'opencv' / 'manual')."""
         with self._lock, self._conn:
             self._conn.execute(
                 "UPDATE sessions SET headcount=?, headcount_method=? WHERE id=?",
@@ -112,7 +144,14 @@ class AttendanceRegistry:
 
     # ---------- registrations ----------
     def register(self, sid: str, student_name: str, device_id: str) -> Registration:
-        """One registration per student and one per device, per session."""
+        """One registration per student and one per device, per session.
+
+        Returns the new Registration. Raises RegistrationError with code:
+        - 'already_registered': same student, same phone scanned again (harmless, no flag)
+        - 'name_taken': this name was already checked in from another phone (flagged)
+        - 'device_used': this phone already checked in another student (flagged) -
+          this blocks the classic "one friend scans for the whole group" trick.
+        """
         name = " ".join(student_name.split())
         error = None
         with self._lock, self._conn:  # one transaction; the flag is committed with it
@@ -139,11 +178,15 @@ class AttendanceRegistry:
                 self._conn.execute(
                     "INSERT INTO registrations VALUES (?,?,?,?)", (sid, name, device_id, created)
                 )
+        # The error is remembered and raised only AFTER the `with` block. If we raised
+        # inside it, sqlite3 would roll back the transaction - and the flag we just wrote
+        # (the evidence for the lecturer) would be lost.
         if error:  # raised outside the transaction so the flag is not rolled back
             raise error
         return Registration(name, device_id, created)
 
     def registrations(self, sid: str):
+        """Return all accepted check-ins of the lecture, in scan order."""
         rows = self._conn.execute(
             "SELECT student_name, device_id, created_at FROM registrations "
             "WHERE session_id=? ORDER BY rowid", (sid,),
@@ -151,12 +194,14 @@ class AttendanceRegistry:
         return [Registration(r["student_name"], r["device_id"], r["created_at"]) for r in rows]
 
     def count(self, sid: str) -> int:
+        """Return the number of accepted check-ins (live counter on the projector)."""
         return self._conn.execute(
             "SELECT COUNT(*) FROM registrations WHERE session_id=?", (sid,)
         ).fetchone()[0]
 
     # ---------- flags ----------
     def add_flag(self, sid: str, kind: str, detail: str) -> None:
+        """Record a suspicious event for the lecturer (own transaction)."""
         with self._lock, self._conn:
             self._flag(sid, kind, detail)
 
@@ -164,6 +209,7 @@ class AttendanceRegistry:
         self._conn.execute("INSERT INTO flags VALUES (?,?,?,?)", (sid, kind, detail, _now()))
 
     def flags(self, sid: str):
+        """Return all flags of the lecture, oldest first."""
         rows = self._conn.execute(
             "SELECT kind, detail, created_at FROM flags WHERE session_id=? ORDER BY rowid",
             (sid,),
