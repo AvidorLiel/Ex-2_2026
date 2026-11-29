@@ -6,6 +6,7 @@ Layering: the routes below only read the request, call the core/ classes and tur
 result into JSON. All rules (token validity, duplicates, trust, report layout) live in
 core/, so they are unit-tested without a web server and the HTTP layer stays small.
 """
+import hmac
 import io
 import os
 from pathlib import Path
@@ -72,10 +73,16 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
         # at home could fetch the live code and check in without being in class. The key
         # is created with the lecture and known only to the lecturer's and projector's pages.
         s = registry.get_session(sid)
-        key = request.headers.get("X-Admin-Key") or request.args.get("key")
-        if not s or key != s.admin_key:
+        key = request.headers.get("X-Admin-Key") or request.args.get("key") or ""
+        # Constant-time compare (no timing hints about the key); bytes so any text is safe.
+        if not s or not hmac.compare_digest(key.encode("utf-8"), s.admin_key.encode("utf-8")):
             return None
         return s
+
+    @app.errorhandler(413)
+    def too_large(_e):
+        # Same JSON error format as the API, so lecturer.html can show the message.
+        return err("התמונה גדולה מדי (עד 15MB). אפשר לצלם שוב או להזין מספר ידנית.", 413, "too_large")
 
     # ---------------- pages ----------------
     @app.get("/")
@@ -190,6 +197,9 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
             registry.set_headcount(sid, n, "manual")
             return jsonify({"ok": True, "headcount": n, "method": "manual"})
         photo = request.files.get("photo")
+        if not photo and "count" in request.form:
+            # "שמור מספר" pressed with an empty field.
+            return err("יש להזין מספר")
         if not photo:
             return err("לא התקבלה תמונה")
         try:

@@ -53,7 +53,7 @@ One laptop runs a Flask server (Python) with one SQLite file. Phones and the pro
 | POST | `/api/sessions` | Lecturer page | Open a lecture, body `{course}`; returns `session_id`, `admin_key`, `course` | None |
 | GET | `/api/sessions/<sid>/qr` | Projector page | Current payload, `seconds_left`, `period`, `closed`, `scans` | Admin key (403 otherwise) |
 | GET | `/api/sessions/<sid>/status` | Lecturer page | Scans, roster size, headcount + method, trust, flag count, last 8 names | Admin key |
-| POST | `/api/sessions/<sid>/headcount` | Lecturer page | Manual `count` (form or JSON) or multipart `photo` counted by the model; 502 `headcount_failed` on model error | Admin key |
+| POST | `/api/sessions/<sid>/headcount` | Lecturer page | Manual `count` (form or JSON) or multipart `photo` counted by the model; 502 `headcount_failed` on model error; 413 `too_large` (JSON) for a photo over 15 MB; empty `count` → 400 "יש להזין מספר" | Admin key |
 | POST | `/api/sessions/<sid>/close` | Lecturer page | Close registration | Admin key |
 | GET | `/api/sessions/<sid>/report.xlsx` | Lecturer page (link) | Download `attendance_<sid>.xlsx` | Admin key (`?key=` works for a plain link) |
 

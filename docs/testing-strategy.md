@@ -28,16 +28,17 @@
 |---|---|---|
 | `attendance/tests/test_core.py` | Original unit tests (TokenManager, TrustEvaluator, AttendanceRegistry, Roster, `parse_count`, ReportGenerator) | 21 (incl. 6 parametrized cases of `test_trust_levels`) |
 | `attendance/tests/test_api.py` | Original integration tests through the Flask test client, with a `FakeCounter` | 6 |
-| `attendance/tests/test_fr_coverage.py` | New tests written for this document, to close the gaps found while mapping FRs to tests (TDD: test first, then map) | 33 (31 pass + 2 strict xfail, see §6) |
-| `attendance/tests/test_docs_traceability.py` | Docs traceability checks (from branch `feature/traceability-tests`) | not counted below |
+| `attendance/tests/test_fr_coverage.py` | New tests written for this document, to close the gaps found while mapping FRs to tests (TDD: test first, then map) | 33 |
+| `attendance/tests/test_robustness.py` | Regression tests for the bugs found in wave 1 (written red first, then fixed — see §6) | 12 |
+| `attendance/tests/test_docs_traceability.py` | Docs traceability checks (from branch `feature/traceability-tests`) | 45 |
 
-**Measured result** (2026-11-29, Windows, Python venv, opencv-python 5.1.0):
-`27 original + 33 new = 60 tests → 58 passed, 2 xfailed` (`python -m pytest -q`, without the traceability file).
+**Measured result** (2026-11-29, Windows, Python venv, opencv-python 4.14.0):
+`21 + 6 + 33 + 12 + 45 = 117 tests → 117 passed, 0 xfailed` (`python -m pytest -q`).
 
 How to run:
 1. `cd attendance`
 2. Activate the venv: `.venv\Scripts\activate` (Windows) or `source .venv/bin/activate` (macOS/Linux)
-3. `python -m pytest -q`  (add `-rxX` to see the reasons of xfail tests)
+3. `python -m pytest -q`
 
 `pytest.ini` sets `pythonpath = .` and `testpaths = tests`, so no extra setup is needed.
 
@@ -56,10 +57,10 @@ File prefixes: `test_core.py`, `test_api.py`, `test_fr_coverage.py` are all in `
 | **FR-5** Check-in | `test_fr_coverage.py::test_fr5_check_order`, `test_fr_coverage.py::test_fr5_missing_fields_and_unknown_session`, `test_fr_coverage.py::test_fr5_success_message_and_name_normalised`, `test_api.py::test_rejections`, `test_api.py::test_full_lecture_flow` | Scanning with the camera inside `/scan`; success/error text shown on the phone |
 | **FR-6** One check-in per student | `test_core.py::test_rescan_same_device_is_harmless`, `test_core.py::test_name_cannot_be_registered_from_second_device`, `test_fr_coverage.py::test_fr6_rescan_same_device_returns_200_not_flagged` | — |
 | **FR-7** One student per device | `test_core.py::test_same_device_cannot_register_two_students`, `test_core.py::test_name_cannot_be_registered_from_second_device`, `test_core.py::test_device_can_attend_different_lectures`, `test_api.py::test_rejections`, `test_fr_coverage.py::test_fr7_both_duplicate_rules_return_409_and_flag`, `test_fr_coverage.py::test_fr7_flag_kinds_kept_after_rejection` | — |
-| **FR-8** Lecturer authorization | `test_api.py::test_lecturer_endpoints_need_admin_key`, `test_fr_coverage.py::test_fr8_close_needs_key_and_key_works_as_query_param`, `test_api.py::test_full_lecture_flow` (`?key=` on report) | — |
+| **FR-8** Lecturer authorization | `test_api.py::test_lecturer_endpoints_need_admin_key`, `test_fr_coverage.py::test_fr8_close_needs_key_and_key_works_as_query_param`, `test_api.py::test_full_lecture_flow` (`?key=` on report), `test_robustness.py::test_admin_key_uses_constant_time_compare`, `test_robustness.py::test_odd_admin_keys_are_rejected_not_crashing` | Known limitation: the key is visible in the report link (§6) |
 | **FR-9** Live status | `test_fr_coverage.py::test_fr9_status_fields_and_last_8_recent`, `test_api.py::test_full_lecture_flow` | 2 s refresh of the lecturer page |
-| **FR-10** Photo headcount | `test_api.py::test_full_lecture_flow`, `test_api.py::test_fake_attendance_turns_red`, `test_fr_coverage.py::test_fr10_failing_model_returns_502_and_saves_nothing`, `test_fr_coverage.py::test_fr10_no_photo_and_too_large_photo`, `test_fr_coverage.py::test_fr10_nfr3_photo_not_written_to_disk`, `test_fr_coverage.py::test_fr10_build_counter_factory_choice`, `test_fr_coverage.py::test_headcount_service_is_abstract`, `test_fr_coverage.py::test_gemini_counter_with_mocked_http`, `test_fr_coverage.py::test_gemini_counter_requires_key`, `test_fr_coverage.py::test_yolo_counter_with_fake_ultralytics`, `test_core.py::test_parse_count`; **xfail (bug):** `test_fr_coverage.py::test_fr10_build_counter_real_opencv`, `test_fr_coverage.py::test_opencv_counter_offline` | Real accuracy of Gemini / YOLO / OpenCV on real class photos (tools report) |
-| **FR-11** Manual headcount | `test_api.py::test_closed_session_and_manual_headcount`, `test_fr_coverage.py::test_fr11_manual_rejects_non_integer_and_replaces_value` | — |
+| **FR-10** Photo headcount | `test_api.py::test_full_lecture_flow`, `test_api.py::test_fake_attendance_turns_red`, `test_fr_coverage.py::test_fr10_failing_model_returns_502_and_saves_nothing`, `test_fr_coverage.py::test_fr10_no_photo_and_too_large_photo`, `test_fr_coverage.py::test_fr10_nfr3_photo_not_written_to_disk`, `test_fr_coverage.py::test_fr10_build_counter_factory_choice`, `test_fr_coverage.py::test_headcount_service_is_abstract`, `test_fr_coverage.py::test_gemini_counter_with_mocked_http`, `test_fr_coverage.py::test_gemini_counter_requires_key`, `test_fr_coverage.py::test_yolo_counter_with_fake_ultralytics`, `test_core.py::test_parse_count`, `test_fr_coverage.py::test_fr10_build_counter_real_opencv`, `test_fr_coverage.py::test_opencv_counter_offline`, `test_robustness.py::test_auto_falls_back_to_opencv_when_yolo_fails_to_load`, `test_robustness.py::test_explicit_yolo_still_reports_its_error`, `test_robustness.py::test_too_large_photo_returns_json_413_in_hebrew`, `test_robustness.py::test_requirements_pin_opencv_below_5` | Real accuracy of Gemini / YOLO / OpenCV on real class photos (tools report) |
+| **FR-11** Manual headcount | `test_api.py::test_closed_session_and_manual_headcount`, `test_fr_coverage.py::test_fr11_manual_rejects_non_integer_and_replaces_value`, `test_robustness.py::test_empty_manual_count_asks_for_a_number`, `test_robustness.py::test_no_photo_and_no_count_field_still_says_no_photo` | — |
 | **FR-12** Trust evaluation | `test_core.py::test_trust_levels` (6 cases), `test_core.py::test_trust_unknown_without_photo_and_tolerance_scales`, `test_core.py::test_trust_score`, `test_fr_coverage.py::test_fr12_tolerance_rounds_up_and_boundaries`, `test_fr_coverage.py::test_fr12_yellow_through_api`, `test_api.py::test_fake_attendance_turns_red`, `test_api.py::test_full_lecture_flow` | Colours on the lecturer screen |
 | **FR-13** Close registration | `test_api.py::test_closed_session_and_manual_headcount`, `test_fr_coverage.py::test_fr13_closed_flag_visible_to_projector_and_status`, `test_fr_coverage.py::test_fr5_check_order` | Projector dims the QR and shows "registration closed" |
 | **FR-14** Excel report | `test_core.py::test_report_has_all_students_and_status`, `test_api.py::test_full_lecture_flow`, `test_fr_coverage.py::test_fr14_report_filename_rtl_and_summary_fields`, `test_fr_coverage.py::test_fr14_report_marks_names_not_in_roster_and_empty_flags` | File opens in Excel, Hebrew text and right-to-left layout look correct |
@@ -90,14 +91,14 @@ Planned approach if implemented: the same pattern as Feature 1. Unit tests per n
 | NFR-1, NFR-2 Usability | Manual (§8). Number of taps is AC-2. |
 | NFR-3 Privacy (photo) | `test_fr_coverage.py::test_fr10_nfr3_photo_not_written_to_disk` (no new file after upload, only the number is stored); `test_gemini_counter_with_mocked_http` checks the prompt asks only for a count. No face recognition: code review. |
 | NFR-4 Privacy (data) | Code review + `git check-ignore attendance/roster/students.csv attendance/.env` (manual). No automated test. |
-| NFR-5 Security (tokens) | `test_core.py::test_forged_token_and_other_secret_rejected`, `test_fr_coverage.py::test_fr3_empty_secret_is_refused`. Constant-time comparison (`hmac.compare_digest`): code review only. |
+| NFR-5 Security (tokens) | `test_core.py::test_forged_token_and_other_secret_rejected`, `test_fr_coverage.py::test_fr3_empty_secret_is_refused`. Constant-time comparison: tokens — code review; admin key — `test_robustness.py::test_admin_key_uses_constant_time_compare` (spy on `hmac.compare_digest`). |
 | NFR-6 Security (access) | `test_api.py::test_lecturer_endpoints_need_admin_key`, `test_fr_coverage.py::test_fr8_close_needs_key_and_key_works_as_query_param`, `test_fr_coverage.py::test_fr1_open_session_returns_id_key_and_default_course` (keys are unique). HTTPS: manual (§8). |
 | NFR-7 Performance | Not measured by tests. `test_gemini_counter_with_mocked_http` checks the 60 s timeout is passed. Measured values: TBD. |
 | NFR-8 Concurrency | `test_fr_coverage.py::test_nfr8_parallel_checkins_keep_duplicate_rule` (20 threads, one device → exactly 1 accepted, 19 flagged). "104 students in 2 minutes": TBD (manual). |
 | NFR-9 Portability | Tests run on Windows (measured). macOS/Linux: TBD. |
 | NFR-10 Maintainability | `test_fr_coverage.py::test_headcount_service_is_abstract`, `test_fr_coverage.py::test_fr10_build_counter_factory_choice`; all API tests inject dependencies through `create_app(...)`. |
 | NFR-11 Testability | The whole suite: no sleeping (fake clock), no ML model (fake counter). |
-| NFR-12 Demo reliability | `test_fr_coverage.py::test_nfr12_sessions_survive_restart`; manual fallback: `test_api.py::test_closed_session_and_manual_headcount`, `test_fr_coverage.py::test_fr10_failing_model_returns_502_and_saves_nothing`. OpenCV fallback: **xfail bug** (§6). Backup video: TBD. |
+| NFR-12 Demo reliability | `test_fr_coverage.py::test_nfr12_sessions_survive_restart`; manual fallback: `test_api.py::test_closed_session_and_manual_headcount`, `test_fr_coverage.py::test_fr10_failing_model_returns_502_and_saves_nothing`. OpenCV fallback: `test_fr_coverage.py::test_opencv_counter_offline`, `test_robustness.py::test_auto_falls_back_to_opencv_when_yolo_fails_to_load` (fixed bugs, §6). Backup video: TBD. |
 
 ## 5. Per-class test plan (`attendance/core`)
 
@@ -113,24 +114,34 @@ Planned approach if implemented: the same pattern as Feature 1. Unit tests per n
 | `TrustResult` (dataclass) | Level, score, scans, headcount, tolerance, message returned correctly, incl. UNKNOWN case | `test_fr_coverage.py::test_fr12_tolerance_rounds_up_and_boundaries`, `::test_fr9_status_fields_and_last_8_recent` | — |
 | `TrustEvaluator` | Tolerance max(2, ⌈10%⌉) incl. rounding up; GREEN/YELLOW/RED with exact boundaries; UNKNOWN; score; Hebrew message | `test_core.py::test_trust_levels`, `::test_trust_unknown_without_photo_and_tolerance_scales`, `::test_trust_score`; `test_fr_coverage.py::test_fr12_tolerance_rounds_up_and_boundaries`, `::test_fr12_yellow_through_api` | Custom `min_tolerance` / `tolerance_ratio` values not tested |
 | `ReportGenerator` | Three sheets with Hebrew names; RTL on all sheets; every roster student present/absent; extra names marked "not in roster"; flags sheet (and "no alerts" row); summary values; status colour | `test_core.py::test_report_has_all_students_and_status`; `test_fr_coverage.py::test_fr14_report_filename_rtl_and_summary_fields`, `::test_fr14_report_marks_names_not_in_roster_and_empty_flags` | Cell colours and print settings are not asserted; visual check is manual |
-| `HeadcountError` | Raised for no number in answer, missing Gemini key, Gemini HTTP error / bad JSON, unreadable image (OpenCV) | `test_core.py::test_parse_count`; `test_fr_coverage.py::test_gemini_counter_requires_key`, `::test_gemini_counter_with_mocked_http`; OpenCV case is xfail (§6) | — |
+| `HeadcountError` | Raised for no number in answer, missing Gemini key, Gemini HTTP error / bad JSON, unreadable image (OpenCV) | `test_core.py::test_parse_count`; `test_fr_coverage.py::test_gemini_counter_requires_key`, `::test_gemini_counter_with_mocked_http`, `::test_opencv_counter_offline` | — |
 | `HeadcountService` (abstract Strategy) | Cannot be instantiated without `count()`; any subclass plugs into the app | `test_fr_coverage.py::test_headcount_service_is_abstract`; `FakeCounter` in `test_api.py` and `test_fr_coverage.py` | — |
 | `GeminiCounter` | Needs a key; sends a JPEG (downsized) + count-only prompt, timeout 60 s; parses "There are 12 people" → 12; HTTP 500, empty candidates, answer without number → `HeadcountError` | `test_fr_coverage.py::test_gemini_counter_requires_key`, `::test_gemini_counter_with_mocked_http` (`requests.post` is mocked) | Real Gemini call and accuracy: manual / tools report (TBD) |
 | `YoloCounter` | Asks for class 0 (person) with confidence 0.25, returns number of boxes; `ImportError` when ultralytics is missing (used by the factory) | `test_fr_coverage.py::test_yolo_counter_with_fake_ultralytics` (fake `ultralytics` module); fallback in `::test_fr10_build_counter_factory_choice` | Real model (not installed in the venv) and accuracy: TBD |
-| `OpenCVFaceCounter` | Loads the Haar cascade; blank image → 0; unreadable bytes → `HeadcountError` | `test_fr_coverage.py::test_opencv_counter_offline` — **strict xfail, bug** (§6) | Fails with opencv-python 5.x |
-| `build_counter` (factory function) | `gemini` / `yolo` / `opencv` explicit; case-insensitive; `None` → auto; auto = Gemini if key, else YOLO, else OpenCV; explicit gemini without key → error | `test_fr_coverage.py::test_fr10_build_counter_factory_choice` (OpenCV/YOLO replaced by fakes), `::test_fr10_build_counter_real_opencv` (**strict xfail**) | — |
+| `OpenCVFaceCounter` | Loads the Haar cascade; blank image → 0; unreadable bytes → `HeadcountError` | `test_fr_coverage.py::test_opencv_counter_offline` (real cv2, no network) | Needs opencv-python 4.x (pinned `<5`, §6) |
+| `build_counter` (factory function) | `gemini` / `yolo` / `opencv` explicit; case-insensitive; `None` → auto; auto = Gemini if key, else YOLO, else OpenCV; YOLO installed but fails to load → OpenCV (auto only); explicit gemini without key → error | `test_fr_coverage.py::test_fr10_build_counter_factory_choice` (OpenCV/YOLO replaced by fakes), `::test_fr10_build_counter_real_opencv`; `test_robustness.py::test_auto_falls_back_to_opencv_when_yolo_fails_to_load`, `::test_explicit_yolo_still_reports_its_error` | — |
 
 `parse_count` (helper function) is covered by `test_core.py::test_parse_count`. `app.py` routes are covered by the integration tests listed in §4.
 
 ## 6. Coverage gaps and found bugs (honest)
 
-**Found bug (marked `@pytest.mark.xfail(strict=True)`, app code not changed):**
-- **OpenCV fallback does not work with opencv-python 5.x.** `requirements.txt` says `opencv-python>=4.8`, so pip installed 5.1.0 in the venv. That version has no `cv2.CascadeClassifier` and no Haar cascade XML files, so `OpenCVFaceCounter()` raises `AttributeError` (not `HeadcountError`). Effect: `HEADCOUNT_PROVIDER=opencv`, and `auto` with no Gemini key and no YOLO, cannot count. The app still catches the error and returns 502 `headcount_failed`, so **manual entry (FR-11) still works**. Suggested fix: pin `opencv-python>=4.8,<5` in `requirements.txt`. Tests: `test_fr10_build_counter_real_opencv`, `test_opencv_counter_offline`. The xfail is conditional on `cv2` missing `CascadeClassifier`, so on opencv 4.x the tests run normally and must pass.
+**Known bugs:** none open. All tests pass, 0 xfail.
+
+**Fixed bugs** (branch `fix/robustness`; each got a failing test first, then the fix):
+
+| # | Bug | Fix | Tests |
+|---|---|---|---|
+| 1 | OpenCV fallback did not work with opencv-python 5.x: `requirements.txt` allowed `>=4.8`, pip installed 5.1.0, which has no `cv2.CascadeClassifier`, so `OpenCVFaceCounter()` raised `AttributeError` (was strict xfail). | Pinned `opencv-python>=4.8,<5` (venv now 4.14.0); xfail markers removed. | `test_fr_coverage.py::test_fr10_build_counter_real_opencv`, `::test_opencv_counter_offline`; `test_robustness.py::test_requirements_pin_opencv_below_5` |
+| 2 | `build_counter("auto")` fell back to OpenCV only on `ImportError`; if YOLO was installed but its model failed to load (e.g. offline download), every photo got 502. | `auto` falls back to OpenCV on any load error; explicit `yolo` still raises. | `test_robustness.py::test_auto_falls_back_to_opencv_when_yolo_fails_to_load` (3 cases), `::test_explicit_yolo_still_reports_its_error` |
+| 3 | A photo over 15 MB returned Flask's HTML 413 page; the lecturer page could not show a message. | JSON 413, code `too_large`, Hebrew message "התמונה גדולה מדי ...". | `test_robustness.py::test_too_large_photo_returns_json_413_in_hebrew` |
+| 4 | "שמור מספר" with an empty field answered "לא התקבלה תמונה" (no photo). | Empty `count` field → 400 "יש להזין מספר"; a request with neither field still gets "לא התקבלה תמונה". | `test_robustness.py::test_empty_manual_count_asks_for_a_number`, `::test_no_photo_and_no_count_field_still_says_no_photo` |
+| 5 | Admin key compared with `!=` (not constant time). | `hmac.compare_digest` on UTF-8 bytes (any key text is safe). | `test_robustness.py::test_admin_key_uses_constant_time_compare`, `::test_odd_admin_keys_are_rejected_not_crashing` (3 cases) |
+
+**Known limitation (accepted for the KISS demo):** the report download link carries the admin key as `?key=...`, so it can stay in the browser history of the lecturer's device. Accepted because the link is used only on the lecturer's own device and the key is valid for one lecture only. See SRS threats table (T7).
 
 **Observations (no test marked as failing, because the SRS does not require otherwise):**
 - The success message uses the name as typed (after `strip()`), while the stored name has inner spaces normalised. Only the display text differs.
 - `POST /api/sessions` with `{"course": null}` would raise a server error (`None.strip()`). The lecturer page always sends a string, so this cannot happen from the UI.
-- SRS FR-5 lists the check order without the `missing_fields` check; the code checks it right after the payload format.
 
 **Not covered by automated tests:**
 - Browser JavaScript in `static/*.html` (camera scanning, QR drawing, polling, `localStorage`). → manual §8.
@@ -141,14 +152,14 @@ Planned approach if implemented: the same pattern as Feature 1. Unit tests per n
 **How external models are tested:** no test calls a real model or the network.
 - Gemini: `requests.post` is replaced with a fake that returns prepared responses.
 - YOLO: a fake `ultralytics` module is put in `sys.modules`, so nothing is downloaded.
-- OpenCV: would run for real (the cascade ships inside the package, no network), but is currently xfail because of the bug above.
+- OpenCV: runs for real (the cascade ships inside opencv-python 4.x, no network).
 - The app itself is always tested with `FakeCounter` (a `HeadcountService` that returns a fixed number or raises).
 
 ## 7. Acceptance criteria (SoW)
 
 | AC | Check | Result |
 |---|---|---|
-| AC-1 All automated tests pass | `python -m pytest -q` | 58 passed, 2 xfailed (27 original all pass) |
+| AC-1 All automated tests pass | `python -m pytest -q` | 117 passed, 0 xfailed (incl. the 27 original tests) |
 | AC-2 1 tap (saved name) / ≤3 taps (first time) | Manual on a phone | TBD |
 | AC-3 QR older than two periods rejected | `test_core.py::test_token_valid_now_and_in_grace_window` + manual | Automated: pass. Manual: TBD |
 | AC-4 Report with Summary/Attendance/Flags, every roster student | `test_core.py::test_report_has_all_students_and_status`, `test_fr_coverage.py::test_fr14_report_filename_rtl_and_summary_fields` + open the file | Automated: pass. Manual: TBD |

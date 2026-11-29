@@ -43,7 +43,8 @@ class YoloCounter(HeadcountService):
 
     def __init__(self, weights: str = "yolov8n.pt", confidence: float = 0.25):
         """Load the model once (first run downloads ~6 MB). Raises ImportError if
-        ultralytics is not installed - build_counter uses this to fall back."""
+        ultralytics is not installed, or another error if the model cannot load;
+        build_counter("auto") then falls back to OpenCV."""
         from ultralytics import YOLO  # imported lazily: optional dependency
         self._model = YOLO(weights)
         self._conf = confidence
@@ -158,5 +159,6 @@ def build_counter(provider: str = "auto") -> HeadcountService:
         return GeminiCounter(key, model)
     try:
         return YoloCounter()
-    except ImportError:
+    except Exception:  # noqa: BLE001 - not installed (ImportError) OR installed but the model
+        # cannot load (e.g. weights download fails offline): use the offline baseline instead.
         return OpenCVFaceCounter()
