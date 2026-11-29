@@ -40,8 +40,8 @@ The code is in `attendance/`.
 | 5 | LLM deep review of homework, including comparison to other students | SRS FR-29..FR-31 |
 
 ### 2.3 Out of scope
-- Integration with Moodle, Zoom, Meet or Google Classroom (assignment guideline 1).
-- Personal ID data. Only names are used; the course list was provided without ID numbers.
+- Integration with Moodle, Zoom, Meet, Google Classroom or "מידע אישי" (Ariel University's student portal) (assignment guideline 1).
+- ID numbers or other identifying data. Only names are used; the course list was provided without ID numbers.
 - Face recognition or identification of any person. Only a **number** of people is computed.
 - Storing class photos.
 - GPS or location tracking.
@@ -58,10 +58,10 @@ These map the 12 "To Do" items of the assignment.
 | 3 | Tools report (tested in real life) | `docs/tools-report.md` | Planned |
 | 4 | SoW | `docs/SoW.md` (this document) | Done |
 | 5 | SRS | `docs/SRS.md` | Done |
-| 6 | Main use cases (client stories) | `docs/use-cases.md` | Planned |
-| 7 | Main software components | `docs/components.md` | Planned |
-| 8 | Class diagrams and sequence diagrams | `docs/diagrams.md` (Mermaid) | Planned |
-| 9 | Testing strategy (per class) | `docs/testing-strategy.md` + `attendance/tests/` | Tests done, document planned |
+| 6 | Main use cases (client stories) | `docs/use-cases.md` | Done |
+| 7 | Main software components | `docs/components.md` | Done |
+| 8 | Class diagrams and sequence diagrams | `docs/diagrams.md` (Mermaid) | Done |
+| 9 | Testing strategy (per class) | `docs/testing-strategy.md` + `attendance/tests/` | Done |
 | 10 | KISS demo web application | `attendance/` (Flask + SQLite) | Done |
 | 11 | 10-minute demo in class | `docs/demo-script.md` + the live demo | Planned |
 | 12 | Conclusion and results | `docs/conclusion.md` | Planned |
@@ -80,7 +80,7 @@ The attendance module and this documentation are the final deliverable. The exac
 | Alternative architectures explored; KISS module selected | Done |
 | Attendance MVP implemented; 27 automated tests passing | Done |
 | SoW and SRS | Done |
-| Use cases, components, diagrams, testing strategy | Planned |
+| Use cases, components, diagrams, testing strategy | Done |
 | Real-life tools tests (phones, headcount models, tunnel) | Planned |
 | Tools report, demo script, conclusion, README | Planned |
 | **Submission** | **30/11/2026** |
