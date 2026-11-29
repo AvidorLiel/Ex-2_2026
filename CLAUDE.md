@@ -14,7 +14,7 @@
 
 ## The assignment
 - Course: Introduction to Software Engineering (OOP / OOD), Ariel University. Ex2.
-- Spec: `I2SE_Exe2.docx.pdf` (in Liel's Downloads folder, not in the repo). **Deadline: 30/11/2026** (extended).
+- Spec: `I2SE_Exe2.docx.pdf` (in Liel's Downloads folder; Sagi also committed a copy at the repo root). **Deadline: 30/11/2026** (extended).
 - It is mainly a **design** assignment. Deliverables (the "To Do" list in the PDF):
   1. Repo + README (problem + scope)  2. Submit form  3. Tools report (tested in real life)
   4. SoW  5. SRS  6. Use cases  7. Main software components
@@ -24,12 +24,16 @@
   photographing the class with automatic people count; lecturer gets a spreadsheet.
 - Other features (2–5: comments, polls, video ML summary, LLM homework review):
   **designed in the documents only, not implemented.**
-- Guidelines: KISS, smartphone web app, no Moodle/Zoom integration, no personal data,
+- Guidelines: KISS, smartphone web app, no Moodle/Zoom/"מידע אישי" integration,
   "design only what can be implemented".
+  - Note: "מידע אישי" in the guidelines is the **name of Ariel University's student portal**
+    (do not integrate with it), NOT "personal data".
 
 ## Decisions already made (do not reopen)
-- **Sagi's platform is NOT in this repo** and we do not wait for it. `backend/`, `frontend/`,
-  `docs/` contain only `.gitkeep`; there is no `docker-compose.yml` or `IMPLEMENTATION_STATUS.md`.
+- **Sagi's platform prototype is in the repo** (`backend/`, `frontend/`, docker-compose*.yml,
+  IMPLEMENTATION_STATUS.md, GEMINI_*.md, master_prompt.txt ...). Keep it **exactly as is** —
+  do not delete, move or edit his files. It is documented as "platform prototype – alternative
+  architecture considered and rejected (KISS)". We do not build on it.
 - In the docs, Sagi's Docker/Postgres/React platform is presented as **"an alternative
   architecture we considered and rejected because of KISS"**: heavy (6 Docker services,
   Postgres, Redis, MinIO) and over-scoped (GPS, Moodle sync, 500 ms QR). Do not invent any
@@ -56,6 +60,18 @@
   `attendance/.gitignore` and never committed/pushed.
 - `Intro2SE_Ex1 inks (Responses) - Form Responses 1.csv` — do not open or use.
 - `attendance/.env` holds `SECRET_KEY` and `GEMINI_API_KEY` → never commit, never print the key.
+- Liel's and Sagi's university emails in Sagi's code are OK (they are the project owners).
+  The assignment PDF `I2SE_Exe2.docx.pdf` in the repo is OK.
+
+## Workflow rules
+- One git branch per feature/deliverable: `feature/<name>` (`chore/<name>` for maintenance).
+- Parallel work uses subagents, each in its own git worktree — never on `main` directly.
+- TDD: write the failing test first, then the code/docs that make it pass.
+  `python -m pytest -q` in `attendance/` must be green before asking for approval.
+- Before ANY merge into `main` or push of `main`: show Liel a summary (branch, files changed,
+  test result, what to check) and WAIT for the word "מאשרת". Pushing feature branches to
+  origin as a backup is allowed.
+- Merge with `git merge --no-ff` so each feature is visible in history.
 
 ## Git rules
 - Remote: `origin` → https://github.com/AvidorLiel/Ex-2_2026 (branch `main`).
