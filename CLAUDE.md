@@ -90,11 +90,14 @@
 - [ ] Phone test through cloudflared HTTPS (scan works on Android + iPhone)
 - [x] docs/SoW.md
 - [x] docs/SRS.md (numbered FR/NFR, threats & mitigations, features 2–5 "designed only")
-- [ ] docs/use-cases.md
-- [ ] docs/components.md
-- [ ] docs/diagrams.md (Mermaid: class diagram of core/ classes; sequence: student
-      check-in, photo headcount + report)
-- [ ] docs/testing-strategy.md (map each FR → tests in attendance/tests)
+- [x] Sagi's prototype merged into main (chore/sync-sagi), .gitignore = union of both
+- [x] docs traceability tests (attendance/tests/test_docs_traceability.py)
+- [x] docs/use-cases.md (UC-1..UC-7 implemented, UC-8..UC-11 designed only)
+- [x] docs/components.md
+- [x] docs/diagrams.md (Mermaid: class diagram of core/ classes; sequence: student
+      check-in, photo headcount + report; deployment) — rendering not yet checked visually
+- [x] docs/testing-strategy.md (map each FR → tests in attendance/tests);
+      tests now 103 passed + 2 xfailed (known OpenCV 5.x bug) — fix in branch fix/robustness
 - [ ] docs/tools-report.md (html5-qrcode, qrcode.js, Flask, SQLite, openpyxl,
       Gemini vs YOLO vs OpenCV, cloudflared — real results filled in by Liel, never invented)
 - [ ] docs/demo-script.md (10 minutes + backup plan: recorded video)
