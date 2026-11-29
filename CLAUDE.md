@@ -72,8 +72,8 @@
       (fake sample list committed as `roster/students.example.csv`)
 - [ ] `GEMINI_API_KEY` set in `attendance/.env`; photo count works (or manual fallback)
 - [ ] Phone test through cloudflared HTTPS (scan works on Android + iPhone)
-- [ ] docs/SoW.md
-- [ ] docs/SRS.md (numbered FR/NFR, threats & mitigations, features 2–5 "designed only")
+- [x] docs/SoW.md
+- [x] docs/SRS.md (numbered FR/NFR, threats & mitigations, features 2–5 "designed only")
 - [ ] docs/use-cases.md
 - [ ] docs/components.md
 - [ ] docs/diagrams.md (Mermaid: class diagram of core/ classes; sequence: student
