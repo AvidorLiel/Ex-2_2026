@@ -239,6 +239,62 @@ classDiagram
 
 ---
 
+### 1c. Courses and feature modules
+
+Every feature is a module `features/<name>.py` with `register(app, ctx)`: its own Flask Blueprint, its own SQLite
+tables and optional extra Excel sheets (`ctx.report_sheets`). `create_app()` loads them all. Pages load
+`static/plugins/<name>.<page>.js` through `static/plugins.js`.
+
+```mermaid
+classDiagram
+    direction LR
+    class Course {
+        +id str
+        +name str
+        +key str
+        +created_at str
+    }
+    class CourseRegistry {
+        +create_course(name) Course
+        +check_key(cid, key) Course
+        +add_session(cid, sid)
+        +session_ids(cid) list
+        +course_of(sid) str
+    }
+    class CourseSummary {
+        +headers(lecture_titles) list
+        +rows(roster_names, lectures_present) list
+        +workbook(headers, rows) bytes
+    }
+    class FeatureContext {
+        <<ctx passed to features>>
+        +registry AttendanceRegistry
+        +roster Roster
+        +db_path str
+        +admin_session(sid)
+        +is_checked_in(sid, name, device_id) bool
+        +report_sheets list
+    }
+    class LLMError {
+        <<core/llm.py Gemini helper error>>
+    }
+    CourseRegistry ..> Course : creates
+    FeatureContext --> CourseRegistry : courses
+    CourseSummary ..> Course : summary of
+```
+
+<!-- FEATURE-DIAGRAM: comments (feature/live-comments) -->
+
+
+<!-- FEATURE-DIAGRAM: polls (feature/quick-polls) -->
+
+
+<!-- FEATURE-DIAGRAM: summary (feature/lecture-summary) -->
+
+
+<!-- FEATURE-DIAGRAM: homework (feature/homework-review) -->
+
+
 ## 2. Sequence diagram - student check-in
 
 The student picks a name on `scan.html` and scans the projector QR with html5-qrcode.

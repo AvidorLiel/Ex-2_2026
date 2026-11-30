@@ -69,3 +69,8 @@ table.sheet th, table.sheet td { padding: 8px 10px; border-bottom: 1px solid #e3
 table.sheet th { background: #1f4e78; color: #fff; position: sticky; top: 0; }
 table.sheet tr.present td { background: #d7f5df; }
 table.sheet tr.absent td { color: #5b6475; }
+
+/* feature plugins on the projector: a strip at the bottom of the screen */
+.proj-plugins { position: fixed; bottom: 0; left: 0; right: 0; display: flex; gap: 2vw; padding: 0 3vw 1.5vw; }
+.proj-plugins:empty { display: none; }
+.proj-plugins .card { background: #1e293b; color: #fff; flex: 1; max-height: 30vh; overflow: auto; }
