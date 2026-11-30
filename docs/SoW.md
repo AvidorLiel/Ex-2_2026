@@ -55,7 +55,7 @@ These map the 12 "To Do" items of the assignment.
 |---|---|---|---|
 | 1 | Repository, problem and scope in the README | `README.md` (root) | Done |
 | 2 | Submit via the form | Course submission form | TBD |
-| 3 | Tools report (tested in real life) | `docs/tools-report.md` | Planned |
+| 3 | Tools report (tested in real life) | `docs/tools-report.md` | Done |
 | 4 | SoW | `docs/SoW.md` (this document) | Done |
 | 5 | SRS | `docs/SRS.md` | Done |
 | 6 | Main use cases (client stories) | `docs/use-cases.md` | Done |
