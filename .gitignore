@@ -154,3 +154,7 @@ attendance/sample_homework/
 attendance/sample_video/
 sample_homework/
 sample_video/
+
+# uploaded homework PDFs (student work) - never commit
+attendance/uploads/
+uploads/

@@ -29,10 +29,21 @@
   </div>
 
   <div class="card" id="formCard">
-    <label for="repo">קישור למאגר GitHub ציבורי</label>
-    <input id="repo" type="text" dir="ltr" placeholder="https://github.com/user/repo" autocomplete="off">
-    <label for="text" style="margin-top:12px">הערה קצרה (לא חובה)</label>
-    <textarea id="text" maxlength="1000" rows="3" style="width:100%;box-sizing:border-box"></textarea>
+    <!-- only the submission type chosen by the lecturer is shown (kind: github / pdf / text) -->
+    <div id="repoBox" class="hidden">
+      <label for="repo">קישור למאגר GitHub ציבורי</label>
+      <input id="repo" type="text" dir="ltr" placeholder="https://github.com/user/repo" autocomplete="off">
+      <label for="text" style="margin-top:12px">הערה קצרה (לא חובה)</label>
+      <textarea id="text" maxlength="1000" rows="3" style="width:100%;box-sizing:border-box"></textarea>
+    </div>
+    <div id="pdfBox" class="hidden">
+      <label for="pdf">קובץ PDF (עד 10MB)</label>
+      <input id="pdf" type="file" accept="application/pdf,.pdf">
+    </div>
+    <div id="textBox" class="hidden">
+      <label for="answer">התשובה שלך</label>
+      <textarea id="answer" maxlength="10000" rows="8" style="width:100%;box-sizing:border-box"></textarea>
+    </div>
     <button id="submitBtn" class="big" style="margin-top:12px" disabled>📤 הגש</button>
   </div>
   <div id="msg" class="msg"></div>
@@ -45,6 +56,7 @@
   </div>
 </div>
 <script>
+  let kind = "github";              // submission type of this assignment (from /info)
   const $ = (id) => document.getElementById(id);
   const aid = location.pathname.split("/").filter(Boolean).pop();
   const store = {
@@ -69,7 +81,9 @@
   function currentName() { return roster.length ? selected : $("name").value.trim(); }
   function updateButton() {
     const n = currentName();
-    $("submitBtn").disabled = !n || (!roster.length && n.length < 2) || !$("repo").value.trim();
+    const ready = kind === "pdf" ? $("pdf").files.length > 0
+      : kind === "text" ? $("answer").value.trim().length > 0 : $("repo").value.trim().length > 0;
+    $("submitBtn").disabled = !n || (!roster.length && n.length < 2) || !ready;
   }
   function showSearch() {
     selected = null;
@@ -110,6 +124,8 @@
   }
   $("name").addEventListener("input", () => { selected = null; renderPicks(); updateButton(); });
   $("repo").addEventListener("input", updateButton);
+  $("answer").addEventListener("input", updateButton);
+  $("pdf").addEventListener("change", updateButton);
   $("changeBtn").onclick = showSearch;
 
   // ---------------- my review (only this device sees it) ----------------
@@ -132,13 +148,16 @@
       body.push(el("p", d.review.summary || ""));
       body.push(list("חוזקות", d.review.strengths), list("בעיות", d.review.issues), list("הצעות לשיפור", d.review.suggestions));
     }
-    const c = d.comparison;
-    if (c.rank) {
+    // Never the exact rank: only "השליש העליון / האמצעי / התחתון של הכיתה", from 5 reviewed submissions.
+    const c = d.comparison || {};
+    if (d.review) {
       body.push(el("h2", "השוואה לכיתה (אנונימית)"));
-      body.push(el("p", `המיקום שלך: ${c.rank_text} (${c.band})`));
-      if (d.reason) body.push(el("p", d.reason));
-      body.push(el("p", "התפלגות: " + Object.entries(c.distribution).map(([k, v]) => `${k}: ${v}`).join(" · ")));
-      body.push(list("חוזקות נפוצות בכיתה", c.common_strengths), list("טעויות חוזרות בכיתה", c.recurring_mistakes));
+      if (c.band) {
+        body.push(el("p", `העבודה שלך ב${c.band}`));
+        body.push(list("חוזקות נפוצות בכיתה", c.common_strengths), list("טעויות חוזרות בכיתה", c.recurring_mistakes));
+      } else {
+        body.push(el("p", c.message || "ההשוואה לכיתה תוצג כשיהיו לפחות 5 הגשות"));
+      }
     }
     $("mineBody").replaceChildren(...body.filter(Boolean));
   }
@@ -147,11 +166,17 @@
   $("submitBtn").onclick = async () => {
     $("submitBtn").disabled = true;
     try {
-      const r = await fetch(`/api/homework/${aid}/submit`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: currentName(), device_id: deviceId(), repo_url: $("repo").value.trim(),
-                               text: $("text").value.trim() }),
-      });
+      let opts;
+      if (kind === "pdf") {                       // the PDF goes as a file upload
+        const fd = new FormData();
+        fd.append("name", currentName()); fd.append("device_id", deviceId()); fd.append("file", $("pdf").files[0]);
+        opts = { method: "POST", body: fd };
+      } else {
+        opts = { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: currentName(), device_id: deviceId(), repo_url: $("repo").value.trim(),
+                                 text: kind === "text" ? $("answer").value.trim() : $("text").value.trim() }) };
+      }
+      const r = await fetch(`/api/homework/${aid}/submit`, opts);
       const d = await r.json();
       show(d.ok ? d.message : d.error, d.ok);
       if (d.ok) loadMine();
@@ -162,7 +187,11 @@
   fetch(`/api/homework/${aid}/info`).then((r) => r.ok ? r.json() : Promise.reject()).then((d) => {
     $("title").textContent = d.title;
     $("criteria").textContent = d.criteria;
-    $("deadline").textContent = d.deadline.replace("T", " ");
+    $("deadline").textContent = d.deadline.replace("T", " ").slice(0, 16);
+    kind = d.kind || "github";
+    $({ github: "repoBox", pdf: "pdfBox", text: "textBox" }[kind] || "repoBox").classList.remove("hidden");
+    if (d.closed) { $("submitBtn").textContent = "המטלה נסגרה"; $("submitBtn").disabled = true; }
+    updateButton();
   }).catch(() => { show("המטלה לא נמצאה.", false); $("formCard").classList.add("hidden"); });
 
   fetch("/api/roster").then((r) => r.json()).then((d) => {

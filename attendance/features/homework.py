@@ -5,7 +5,8 @@ from types import SimpleNamespace
 
 from flask import Blueprint, jsonify, request, send_from_directory
 
-from core.homework import LATE_TEXT, HomeworkError, HomeworkRepository, HomeworkReviewer, is_late
+from core.homework import (LATE_TEXT, MAX_PDF, HomeworkError, HomeworkRepository, HomeworkReviewer,
+                           deadline_error, is_late)
 
 
 def register(app, ctx):
@@ -55,11 +56,37 @@ def register(app, ctx):
         if not c:
             return forbidden()
         d = request.get_json(silent=True) or {}
+        # The form sends date + time separately (detailed messages for each); "deadline" (ISO) still works.
+        deadline = d.get("deadline")
+        if "deadline_date" in d or "deadline_time" in d:
+            msg = deadline_error(d.get("deadline_date"), d.get("deadline_time"))
+            if msg:
+                return ctx.err(msg, 400, "bad_deadline")
+            deadline = f"{d['deadline_date']}T{d['deadline_time']}"
+        duplicate = repo.title_exists(c.id, d.get("title"))
         try:
-            a = repo.create_assignment(c.id, d.get("title"), d.get("criteria"), d.get("deadline"))
+            a = repo.create_assignment(c.id, d.get("title"), d.get("criteria"), deadline,
+                                       kind=d.get("kind") or "github")
         except HomeworkError as e:
             return hw_error(e)
-        return jsonify({"ok": True, "assignment_id": a.id, "deadline": a.deadline})
+        return jsonify({"ok": True, "assignment_id": a.id, "deadline": a.deadline, "kind": a.kind,
+                        "duplicate_title": duplicate})
+
+    @bp.post("/api/courses/<cid>/assignments/<aid>/close")
+    def close_assignment(cid, aid):
+        _, a = lecturer_assignment(cid, aid)
+        if not a:
+            return forbidden()
+        repo.set_closed(a.id, bool((request.get_json(silent=True) or {}).get("closed", True)))
+        return jsonify({"ok": True})
+
+    @bp.delete("/api/courses/<cid>/assignments/<aid>")
+    def delete_assignment(cid, aid):
+        _, a = lecturer_assignment(cid, aid)
+        if not a:
+            return forbidden()
+        repo.delete_assignment(a.id)
+        return jsonify({"ok": True})
 
     @bp.get("/api/courses/<cid>/assignments")
     def list_assignments(cid):
@@ -69,7 +96,8 @@ def register(app, ctx):
         out = []
         for a in repo.assignments(c.id):
             subs = repo.submissions(a.id)
-            out.append({"id": a.id, "title": a.title, "deadline": a.deadline, "submissions": len(subs),
+            out.append({"id": a.id, "title": a.title, "deadline": a.deadline, "kind": a.kind, "closed": a.closed,
+                        "submissions": len(subs),
                         "reviewed": sum(s.status == "reviewed" for s in subs),
                         "pending": sum(s.status == "pending" for s in subs)})
         return jsonify({"ok": True, "assignments": out})
@@ -102,18 +130,26 @@ def register(app, ctx):
         a = repo.get_assignment(aid)
         if not a:
             return ctx.err("המטלה לא נמצאה", 404, "no_assignment")
-        return jsonify({"title": a.title, "criteria": a.criteria, "deadline": a.deadline})
+        return jsonify({"title": a.title, "criteria": a.criteria, "deadline": a.deadline, "kind": a.kind,
+                        "closed": a.closed})
 
     @bp.post("/api/homework/<aid>/submit")
     def submit(aid):
-        d = request.get_json(silent=True) or {}
+        pdf = None
+        if request.mimetype == "multipart/form-data":
+            request.max_content_length = MAX_PDF + 512 * 1024     # PDF up to 10 MB (+ form fields)
+            d = request.form
+            f = request.files.get("file")
+            pdf = f.read() if f else b""
+        else:
+            d = request.get_json(silent=True) or {}
         name = (d.get("name") or "").strip()
         if not repo.get_assignment(aid):
             return ctx.err("המטלה לא נמצאה", 404, "no_assignment")
         if name and ctx.roster.names and not ctx.roster.contains(name):
             return ctx.err("השם לא נמצא ברשימת הקורס.", 400, "unknown_student")
         try:
-            s = repo.submit(aid, name, d.get("device_id"), d.get("repo_url"), d.get("text"))
+            s = repo.submit(aid, name, d.get("device_id"), d.get("repo_url"), d.get("text"), pdf_bytes=pdf)
         except HomeworkError as e:
             return hw_error(e)
         late = is_late(repo.get_assignment(aid), s)
