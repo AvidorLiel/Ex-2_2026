@@ -73,7 +73,7 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 
 | Item | Result |
 |---|---|
-| Projector "join" QR shows the `https://` address | **Confirmed**: `https://formed-photo-pharmacy-everyone.trycloudflare.com/scan`, not localhost |
+| Projector "join" QR shows the `https://` address | **Confirmed**: `https://<tunnel>.trycloudflare.com/scan`, not localhost |
 | Samsung Galaxy S23 Ultra / Chrome: check-in | **Succeeded** (one of the 2 scans); its later attempt to register a second name was blocked |
 | iPhone 13 Pro / Safari (iOS version not recorded) | Check-in **succeeded** (the second of the 2 scans), so the name picker and the camera worked. Opening the page via the normal camera + join QR: not recorded – TBD |
 | Device reuse (same phone, second name) | **Blocked**; **1 suspicious attempt** shown on the lecturer page ("1 ניסיונות רישום חשודים") and counted in the Excel Summary sheet (1). Flags sheet: not checked – TBD |
