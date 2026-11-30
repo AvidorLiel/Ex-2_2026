@@ -289,7 +289,35 @@ classDiagram
 <!-- FEATURE-DIAGRAM: polls (feature/quick-polls) -->
 
 
-<!-- FEATURE-DIAGRAM: summary (feature/lecture-summary) -->
+#### Lecture summary (FR-26..FR-28)
+
+`features/summary.py` (Blueprint `/api/summary/<sid>`) uses the classes below. A recording is
+uploaded to the Gemini Files API, summarized and **always deleted** (finally); a transcript is
+sent as text. Only the summary JSON is stored (`summary_results`), never the media or transcript.
+
+```mermaid
+classDiagram
+    class LectureSummarizer {
+        +summarize_transcript(text, signals) dict
+        +summarize_recording(data, mime, display_name, signals) dict
+        -_upload(data, mime, display_name, key) dict
+        -_wait_active(file, key) dict
+        -_delete(name, key)
+    }
+    class SummaryStore {
+        +save(sid, source_type, summary, duration) str
+        +latest(sid) dict
+    }
+    class InputError {
+        <<exception>>
+        +code str
+        +status int
+    }
+    LectureSummarizer ..> LLMError : raises
+    LectureSummarizer ..> InputError : classify_upload / decode_transcript
+    FeatureContext --> LectureSummarizer : summarizer
+    FeatureContext --> SummaryStore : report sheet
+```
 
 
 <!-- FEATURE-DIAGRAM: homework (feature/homework-review) -->
