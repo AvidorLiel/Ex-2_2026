@@ -62,7 +62,7 @@ Secondary actors: **Headcount model** (Gemini API / local YOLO / local OpenCV), 
 - **Actor:** Student.
 - **Preconditions:** A session is open and its QR is projected (UC-2). The student's phone opens `/scan` over HTTPS (via the "join" QR or link).
 - **Main flow:**
-  1. The page loads the roster (`GET /api/roster`) into a name picker, and pre-fills the name saved on this phone, if any.
+  1. The page loads the roster (`GET /api/roster`) into a name picker. If a name is saved on this phone and is in the roster, the page shows "את/ה <name>? [החלף]"; otherwise the student types part of the name and taps it in the list of up to 8 buttons (Scan is disabled until then).
   2. The student picks their name and taps "סרוק את הקוד שעל הלוח" (Scan the code on the board).
   3. The page saves the name on the phone and opens the back camera inside the page (html5-qrcode).
   4. The student points the camera at the attendance QR. When it is decoded, the camera stops and the page sends `{qr, student_name, device_id}` to `POST /api/attend`. The device id is a random UUID kept in browser storage.
