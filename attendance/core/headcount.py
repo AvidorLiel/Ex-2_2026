@@ -17,6 +17,10 @@ import os
 import re
 from abc import ABC, abstractmethod
 
+# gemini-2.5-flash was retired by Google (HTTP 404, Nov 2026); measured in
+# docs/headcount-results.md: gemini-3.5-flash counts accurately.
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash"
+
 
 class HeadcountError(Exception):
     """Raised when a counter cannot produce a number (bad image, API error, no number)."""
@@ -65,7 +69,7 @@ class GeminiCounter(HeadcountService):
     PROMPT = ("Count the number of people visible in this classroom photo. "
               "Include people who are partly hidden. Reply with a single integer only.")
 
-    def __init__(self, api_key: str, model: str = "gemini-2.5-flash"):
+    def __init__(self, api_key: str, model: str = DEFAULT_GEMINI_MODEL):
         """Raises HeadcountError if no API key is given."""
         if not api_key:
             raise HeadcountError("GEMINI_API_KEY is missing")
@@ -147,7 +151,7 @@ def build_counter(provider: str = "auto") -> HeadcountService:
     """
     provider = (provider or "auto").lower()
     key = os.getenv("GEMINI_API_KEY", "")
-    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    model = os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL
     if provider == "gemini":
         return GeminiCounter(key, model)
     if provider == "yolo":
