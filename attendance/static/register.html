@@ -18,11 +18,11 @@
     <label for="full_name">שם מלא (כמו ברשימת הקורס)</label>
     <input id="full_name" type="text" maxlength="80" autocomplete="name">
     <label for="email">מייל</label>
-    <input id="email" type="text" dir="ltr" autocomplete="username" inputmode="email">
+    <input id="email" type="text" dir="ltr" autocomplete="username" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false">
     <label for="password">סיסמה</label>
-    <input id="password" type="password" autocomplete="new-password" maxlength="200">
+    <input id="password" type="password" autocomplete="new-password" maxlength="200" autocapitalize="off" autocorrect="off" spellcheck="false">
     <label for="password_confirm">אימות סיסמה</label>
-    <input id="password_confirm" type="password" autocomplete="new-password" maxlength="200">
+    <input id="password_confirm" type="password" autocomplete="new-password" maxlength="200" autocapitalize="off" autocorrect="off" spellcheck="false">
     <!-- live checklist: ticks while typing (same rules as the server, core/accounts.py) -->
     <ul id="pwRules" class="rules" aria-live="polite">
       <li data-rule="len">לפחות 8 תווים</li><li data-rule="letter">אות</li>

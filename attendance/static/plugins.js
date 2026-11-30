@@ -78,6 +78,15 @@
       b.setAttribute("aria-label", show ? "הסתר סיסמה" : "הצג סיסמה");
     };
     wrap.appendChild(b);
+    // "Caps Lock פועל" warning while typing in the password field
+    const caps = document.createElement("p");
+    caps.className = "form-hint caps-warn hidden";
+    caps.textContent = "⇪ Caps Lock פועל";
+    wrap.insertAdjacentElement("afterend", caps);
+    const check = (e) => { if (e.getModifierState) caps.classList.toggle("hidden", !e.getModifierState("CapsLock")); };
+    input.addEventListener("keydown", check);
+    input.addEventListener("keyup", check);
+    input.addEventListener("blur", () => caps.classList.add("hidden"));
   };
   // A card inside #pluginArea (or the element with id `area`) for a feature (created once).
   global.ATT_CARD = function (id, title, area) {
