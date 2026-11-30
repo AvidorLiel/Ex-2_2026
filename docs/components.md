@@ -13,6 +13,7 @@ One laptop runs a Flask server (Python) with one SQLite file. Phones and the pro
                                                                    ├─ Roster ─ roster/students.csv
                                                                    ├─ HeadcountService ─ Gemini API / YOLO / OpenCV
                                                                    ├─ TrustEvaluator
+                                                                   ├─ AttendanceSheet (online sheet + CSV)
                                                                    └─ ReportGenerator (openpyxl)
 ```
 
@@ -22,6 +23,7 @@ One laptop runs a Flask server (Python) with one SQLite file. Phones and the pro
 |---|---|---|---|---|
 | **Lecturer page** | `static/lecturer.html` | Open a lecture; show live scans, headcount, trust and flags (polls every 2 s); upload photo or type a manual count; close registration; download report. Keeps `{sid, key, course}` in `localStorage`. | Calls `POST /api/sessions`, then `/status`, `/headcount`, `/close`, `/report.xlsx` with `X-Admin-Key` (or `?key=` for the report link) | Flask API |
 | **Projector page** | `static/projector.html` | Show the "join" QR (URL of `/scan`), the rotating attendance QR, a countdown bar and the live count. Gets sid and key from the URL `#hash`. Never computes tokens. | Polls `GET /api/sessions/<sid>/qr` every 1 s | Flask API, qrcode.js (CDN) |
+| **Online sheet page** | `static/sheet.html` | FR-15: live table of all roster students (present/absent, time), counts and trust status; refreshes every 3 s; "הורדת CSV" button. Opened from the lecturer page (sid + key in the `#hash`). | Calls `/api/sessions/<sid>/sheet` | Flask API |
 | **Scan page** | `static/scan.html` + `static/name_match.js` | Name search with up to 8 tappable name buttons (rules mirrored in `core/name_search.py`); Scan disabled until a name is tapped; remembers name and a random device UUID in `localStorage`; scans the QR with the camera inside the page; shows the server's answer. | `GET /api/roster`, `POST /api/attend` | Flask API, html5-qrcode (CDN), HTTPS for the camera |
 | **Flask API** | `app.py` | Composition root (`create_app(db_path, roster_path, secret, counter, period)` wires all objects; dependency injection for tests). Routes, admin-key check, one JSON error format `{ok:false, code, error}`, lazy creation of the headcount counter, 15 MB upload limit. | HTTP routes (table in §3) | All core classes |
 | **TokenManager** | `core/token_manager.py` | HMAC-SHA256 time-window tokens. Token = first 12 hex chars of HMAC(secret, `"<session>:<window>"`); window = `QR_PERIOD_SECONDS` (default 10 s); current and previous window accepted; constant-time compare. Nothing stored. Clock is injectable. | `current_token(sid)`, `qr_payload(sid)` → `ATT:<sid>:<token>`, `is_valid(sid, token)`, `seconds_left()`, `parse_payload(text)` (static), `period` | `SECRET_KEY` |
@@ -34,6 +36,7 @@ One laptop runs a Flask server (Python) with one SQLite file. Phones and the pro
 | ├ `build_counter(provider)` | | Factory from `HEADCOUNT_PROVIDER`: `gemini` / `yolo` / `opencv`, or `auto` = Gemini if a key is set, else YOLO if installed, else OpenCV. | returns a `HeadcountService` | env settings |
 | └ Manual fallback | `app.py` | Not a class: `POST .../headcount` with `count` stores the number with method `manual`. Also suggested in the error message when a counter fails (HTTP 502 `headcount_failed`). | form/JSON field `count` | AttendanceRegistry |
 | **TrustEvaluator** | `core/trust.py` | Business rule: tolerance = max(2, ⌈10% × headcount⌉); scans − heads > tol → RED, heads − scans > tol → YELLOW, else GREEN; no headcount → UNKNOWN. Score = min/max × 100. Hebrew message. Never raises. | `evaluate(scans, headcount) -> TrustResult(level, score, scans, headcount, tolerance, message)`, `tolerance_for(headcount)` | — |
+| **AttendanceSheet** | `core/sheet.py` | The attendance table of one lecture: whole roster in order, then checked-in names not in the roster (note); counts; CSV with BOM, formula-like names neutralized. Shared by the online sheet and the Excel Attendance sheet, so both always show the same rows. No HTTP, no SQL. | `rows(roster, registrations)` → `SheetRow` list, `summary(rows)`, `to_csv(rows)` | Roster, Registration |
 | **ReportGenerator** | `core/report.py` | Excel workbook (Hebrew, RTL) in memory: סיכום (Summary), נוכחות (Attendance: whole roster present/absent + names not in roster), התראות (Flags). Status row coloured like the lecturer screen. | `build(session, registrations, flags, roster, trust) -> bytes` | openpyxl, TrustResult |
 | **SQLite** | `attendance.db` (`DB_PATH`) | Persistence: tables `sessions`, `registrations` (PK `session_id, student_name`), `flags`. Sessions survive a server restart. | SQL via AttendanceRegistry only | Python standard library |
 | **Gemini API** (external) | — | Returns the number of people in the photo (prompt asks for a single integer only). | HTTPS `POST .../models/<model>:generateContent` | Internet, free-tier key |
@@ -47,6 +50,7 @@ One laptop runs a Flask server (Python) with one SQLite file. Phones and the pro
 | GET | `/lecturer` | Lecturer | Lecturer page | None |
 | GET | `/projector` | Projector (opened from lecturer page) | Projector page; sid and key in `#hash` | None (the page's API calls need the key) |
 | GET | `/scan` | Student | Scan page | None |
+| GET | `/sheet` | Lecturer (opened from lecturer page) | Online spreadsheet page; sid and key in `#hash` | None (the page's API calls need the key) |
 | GET | `/static/<path>` | All pages | `style.css` etc. | None |
 | GET | `/api/roster` | Scan page | `{names: [...]}` for the name picker | None (names only) |
 | POST | `/api/attend` | Scan page | Check-in, body `{qr, student_name, device_id}`. Errors: `bad_qr`, `missing_fields`, `no_session` (404), `closed`, `expired`, `unknown_student` (400); `name_taken`, `device_used` (409); `already_registered` returns 200 ok | None (protected by the token) |
@@ -56,6 +60,8 @@ One laptop runs a Flask server (Python) with one SQLite file. Phones and the pro
 | POST | `/api/sessions/<sid>/headcount` | Lecturer page | Manual `count` (form or JSON) or multipart `photo` counted by the model; 502 `headcount_failed` on model error; 413 `too_large` (JSON) for a photo over 15 MB; empty `count` → 400 "יש להזין מספר" | Admin key |
 | POST | `/api/sessions/<sid>/close` | Lecturer page | Close registration | Admin key |
 | GET | `/api/sessions/<sid>/report.xlsx` | Lecturer page (link) | Download `attendance_<sid>.xlsx` | Admin key (`?key=` works for a plain link) |
+| GET | `/api/sessions/<sid>/sheet` | Online sheet page | FR-15: `{course, closed, summary{total, present, absent, scans, headcount}, trust, rows[]}` | Admin key |
+| GET | `/api/sessions/<sid>/sheet.csv` | Online sheet page (button) | Download `attendance_<sid>.csv` | Admin key (`?key=` works for a plain link) |
 
 The admin key is accepted in the `X-Admin-Key` header or the `?key=` query parameter.
 

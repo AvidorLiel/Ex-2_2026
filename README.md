@@ -16,7 +16,7 @@ Attendance shows the problem clearly: calling out names wastes class time, a pap
 - Students open a web page on their own phone, pick their name once, and scan the QR inside the page. One check-in per student and per device per lecture; suspicious attempts are flagged.
 - The lecturer photographs the class; a model counts the people (only a number).
 - The system compares check-ins with the headcount and shows a trust level (GREEN / YELLOW / RED).
-- The lecturer downloads an Excel report (Summary / Attendance / Flags).
+- The lecturer sees a live **online spreadsheet** of all students (present/absent, time, trust status; refreshes every 3 s; CSV download for Google Sheets / Excel) and downloads an Excel report (Summary / Attendance / Flags).
 
 **Designed only (in the documents, not implemented)** - [SRS](docs/SRS.md) FR-20..FR-31:
 - Feature 2: student comments and suggestions, real time / offline.
@@ -85,7 +85,7 @@ Real class roster: `attendance/roster/students.csv` (one column `name`); start f
 
 ## Tests
 
-207 automated pytest tests (unit, API integration, robustness, docs traceability, README links):
+223 automated pytest tests (unit, API integration, robustness, docs traceability, README links):
 
 ```
 cd attendance

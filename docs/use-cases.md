@@ -15,6 +15,7 @@ UC-1..UC-7 describe Feature 1 (attendance) as it is implemented in `attendance/`
 | UC-5 | Verify with a photo headcount | Lecturer | Implemented | FR-10, FR-11, FR-12 |
 | UC-6 | Close registration | Lecturer | Implemented | FR-13 |
 | UC-7 | Download the Excel report | Lecturer | Implemented | FR-8, FR-12, FR-14 |
+| UC-12 | View the online spreadsheet | Lecturer | Implemented | FR-12, FR-15 |
 | UC-8 | Send a comment or suggestion | Student | Designed, not implemented | FR-20..FR-22 |
 | UC-9 | Run an on-the-spot poll | Lecturer, Student | Designed, not implemented | FR-23..FR-25 |
 | UC-10 | Summarize a recorded class | Lecturer | Designed, not implemented | FR-26..FR-28 |
@@ -143,6 +144,25 @@ Secondary actors: **Headcount model** (Gemini API / local YOLO / local OpenCV), 
   - **A3 Invalid key:** HTTP 403 JSON error instead of a file.
 - **Postconditions:** The lecturer has the spreadsheet; nothing is written to disk on the server.
 - **Related FR:** FR-8, FR-12, FR-14.
+
+---
+
+## UC-12 View the online spreadsheet
+
+- **Actor:** Lecturer.
+- **Preconditions:** UC-1 done (the lecture is open in the lecturer page, which holds the admin key).
+- **Main flow:**
+  1. The lecturer taps "📊 גיליון אונליין" (online spreadsheet); `/sheet#sid=<sid>&key=<admin key>` opens in a new tab.
+  2. Every 3 s the page calls `GET /api/sessions/<sid>/sheet` with the admin key.
+  3. The server builds the table with `AttendanceSheet` (all roster students, present/absent, check-in time) and the trust verdict with `TrustEvaluator`.
+  4. The page shows the counts, the trust status and the table; present rows are green.
+  5. Optional: the lecturer taps "הורדת CSV" → `GET /api/sessions/<sid>/sheet.csv?key=...` → `attendance_<sid>.csv`, opened in Google Sheets or Excel.
+- **Alternative flows:**
+  - **A1 Invalid key / unknown lecture:** HTTP 403; the page shows "אין הרשאה / ההרצאה לא נמצאה".
+  - **A2 Network drop:** the page shows "בעיית רשת – מנסה שוב..." and keeps refreshing.
+  - **A3 No roster file:** the table lists only the checked-in names.
+- **Postconditions:** Nothing changes on the server (read only).
+- **Related FR:** FR-12, FR-15.
 
 ---
 

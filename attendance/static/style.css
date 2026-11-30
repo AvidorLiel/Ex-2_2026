@@ -61,3 +61,11 @@ body.projector { background: #0f172a; color: #fff; }
 .proj #join { background: #fff; padding: 12px; border-radius: 12px; display: inline-block; margin: 12px 0; }
 .proj .count { font-size: 4vw; font-weight: 700; }
 .proj .url { direction: ltr; font-family: monospace; font-size: 1.2vw; word-break: break-all; }
+
+/* online spreadsheet (sheet.html) */
+.sheet-card { overflow-x: auto; }
+table.sheet { width: 100%; border-collapse: collapse; font-size: .95rem; }
+table.sheet th, table.sheet td { padding: 8px 10px; border-bottom: 1px solid #e3e6ee; text-align: right; white-space: nowrap; }
+table.sheet th { background: #1f4e78; color: #fff; position: sticky; top: 0; }
+table.sheet tr.present td { background: #d7f5df; }
+table.sheet tr.absent td { color: #5b6475; }

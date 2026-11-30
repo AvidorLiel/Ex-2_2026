@@ -30,6 +30,7 @@ classDiagram
         +tokens TokenManager
         +trust TrustEvaluator
         +reports ReportGenerator
+        +sheets AttendanceSheet
         +get_counter() HeadcountService
         +admin_session(sid) AttendanceSession
     }
@@ -128,6 +129,21 @@ classDiagram
         -_flags(ws, flags)
     }
 
+    class AttendanceSheet {
+        +rows(roster, registrations) list~SheetRow~
+        +summary(rows) dict
+        +to_csv(rows) bytes
+    }
+
+    class SheetRow {
+        +number int
+        +name str
+        +present bool
+        +time str
+        +note str
+        +status str
+    }
+
     Exception <|-- RegistrationError
 
     FlaskApp --> TokenManager : verify and create tokens
@@ -135,6 +151,7 @@ classDiagram
     FlaskApp --> AttendanceRegistry : sessions, check-ins, flags
     FlaskApp --> TrustEvaluator : evaluate
     FlaskApp --> ReportGenerator : build xlsx
+    FlaskApp --> AttendanceSheet : online sheet and CSV
     FlaskApp ..> HeadcountService : count photo
     FlaskApp ..> RegistrationError : catches
 
@@ -148,6 +165,10 @@ classDiagram
     ReportGenerator ..> Flag : reads
     ReportGenerator ..> Roster : reads
     ReportGenerator ..> TrustResult : reads
+    ReportGenerator --> AttendanceSheet : attendance rows
+    AttendanceSheet ..> SheetRow : creates
+    AttendanceSheet ..> Roster : reads
+    AttendanceSheet ..> Registration : reads
 ```
 
 ### 1b. Headcount - Strategy and Factory
@@ -372,6 +393,45 @@ sequenceDiagram
 
 ---
 
+## 3b. Sequence diagram - online spreadsheet (FR-15)
+
+The lecturer opens the online sheet from the lecturer page. The page polls every 3 s; the server builds the table
+with `AttendanceSheet` (the same rows as the Excel Attendance sheet) and the verdict with `TrustEvaluator`.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Lecturer
+    participant Sheet as sheet.html
+    participant App as Flask app.py
+    participant Reg as AttendanceRegistry
+    participant AS as AttendanceSheet
+    participant TE as TrustEvaluator
+
+    Lecturer->>Sheet: tap online spreadsheet, opens sheet with sid and key in hash
+    loop every 3 s, and when the tab becomes visible
+        Sheet->>App: GET /api/sessions/SID/sheet, header X-Admin-Key
+        alt admin key wrong or session missing
+            App-->>Sheet: 403 code forbidden
+        else authorized
+            App->>Reg: registrations(sid)
+            App->>AS: rows(roster, registrations)
+            AS-->>App: SheetRow list, whole roster present or absent
+            App->>TE: evaluate(scans, headcount)
+            TE-->>App: TrustResult
+            App-->>Sheet: JSON summary, trust, rows
+            Sheet-->>Lecturer: table, counts, trust status
+        end
+    end
+    Lecturer->>Sheet: tap download CSV
+    Sheet->>App: GET /api/sessions/SID/sheet.csv with key in query
+    App->>AS: to_csv(rows)
+    AS-->>App: CSV bytes with BOM
+    App-->>Lecturer: file attendance_SID.csv for Google Sheets or Excel
+```
+
+---
+
 ## 4. Deployment diagram - lecture-hall setup
 
 Everything runs on the lecturer's laptop: one Python process (Flask) and one SQLite
@@ -383,7 +443,7 @@ optional and is the only external service; the photo is sent from memory and nev
 flowchart LR
     subgraph Laptop["Lecturer laptop"]
         Flask["Flask app.py on port 5000"]
-        Core["core classes: TokenManager, Roster, AttendanceRegistry, HeadcountService, TrustEvaluator, ReportGenerator"]
+        Core["core classes: TokenManager, Roster, AttendanceRegistry, HeadcountService, TrustEvaluator, AttendanceSheet, ReportGenerator"]
         DB[("SQLite attendance.db")]
         CSV[/"roster/students.csv, git-ignored"/]
         Env[/".env with SECRET_KEY and GEMINI_API_KEY, git-ignored"/]

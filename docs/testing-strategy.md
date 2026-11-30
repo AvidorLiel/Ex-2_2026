@@ -7,7 +7,7 @@
 ---
 
 ## 1. Goals and principles
-- Every implemented requirement (FR-1..FR-14) has at least one automated test. Section 4 shows which test covers it.
+- Every implemented requirement (FR-1..FR-15) has at least one automated test. Section 4 shows which test covers it.
 - Tests run **offline and fast** (about 2 s). They need no network, no API key, no ML model download, and no real student data.
 - **Dependency injection makes this possible.** `create_app(db_path, roster_path, secret, counter, period)` receives a temporary SQLite file, a test roster written to `tmp_path`, a fixed secret and a fake headcount counter. `TokenManager` receives a fake clock, so tests move time forward without sleeping.
 - All tests must pass before every commit (NFR-11).
@@ -37,10 +37,11 @@
 | `attendance/tests/test_red_retake_hint.py` | RED trust level adds the retake-photo hint on the lecturer page and in the Excel summary (see §6) | 8 |
 | `attendance/tests/test_readme_links.py` | Every relative link in the root README exists, and README links every `docs/*.md` | 24 |
 | `attendance/tests/test_projector_network_error.py` | Projector: network / non-JSON / 5xx → "בעיית רשת – מנסה שוב...", "אין הרשאה" only for a JSON 403/404, message cleared after a good refresh, refresh when the tab becomes visible (see §6) | 6 |
-| `attendance/tests/test_docs_traceability.py` | Docs traceability checks (from branch `feature/traceability-tests`) | 45 |
+| `attendance/tests/test_online_sheet.py` | FR-15 online spreadsheet: `AttendanceSheet` rows/counts/CSV, sheet API + CSV download with admin key, sheet page (3 s refresh, CSV button), link from the lecturer page | 15 |
+| `attendance/tests/test_docs_traceability.py` | Docs traceability checks (from branch `feature/traceability-tests`) | 46 |
 
 **Measured result** (2026-11-30, Windows, Python venv, opencv-python 4.14.0):
-`21 + 6 + 33 + 14 + 6 + 10 + 28 + 6 + 8 + 24 + 6 + 45 = 207 tests → 207 passed, 0 xfailed` (`python -m pytest -q`).
+`21 + 6 + 33 + 14 + 6 + 10 + 28 + 6 + 8 + 24 + 6 + 15 + 46 = 223 tests → 223 passed, 0 xfailed` (`python -m pytest -q`).
 
 How to run:
 1. `cd attendance`
@@ -71,6 +72,7 @@ File prefixes: `test_core.py`, `test_api.py`, `test_fr_coverage.py` are all in `
 | **FR-12** Trust evaluation | `test_core.py::test_trust_levels` (6 cases), `test_core.py::test_trust_unknown_without_photo_and_tolerance_scales`, `test_core.py::test_trust_score`, `test_fr_coverage.py::test_fr12_tolerance_rounds_up_and_boundaries`, `test_fr_coverage.py::test_fr12_yellow_through_api`, `test_api.py::test_fake_attendance_turns_red`, `test_api.py::test_full_lecture_flow` | Colours on the lecturer screen, `test_red_retake_hint.py` (RED → retake hint) |
 | **FR-13** Close registration | `test_api.py::test_closed_session_and_manual_headcount`, `test_fr_coverage.py::test_fr13_closed_flag_visible_to_projector_and_status`, `test_fr_coverage.py::test_fr5_check_order` | Projector dims the QR and shows "registration closed" |
 | **FR-14** Excel report | `test_core.py::test_report_has_all_students_and_status`, `test_api.py::test_full_lecture_flow`, `test_fr_coverage.py::test_fr14_report_filename_rtl_and_summary_fields`, `test_fr_coverage.py::test_fr14_report_marks_names_not_in_roster_and_empty_flags` | File opens in Excel, Hebrew text and right-to-left layout look correct |
+| **FR-15** Online spreadsheet | `test_online_sheet.py::test_rows_list_whole_roster_in_order_then_extra_names`, `::test_empty_roster_lists_only_checked_in_names_without_note`, `::test_summary_counts`, `::test_csv_has_bom_hebrew_headers_and_all_rows`, `::test_csv_neutralizes_formula_names` (4 cases), `::test_sheet_api_requires_admin_key`, `::test_sheet_api_returns_all_students_summary_and_trust`, `::test_sheet_csv_download`, `::test_sheet_page_refreshes_every_3_seconds_and_offers_csv`, `::test_lecturer_page_links_to_the_online_sheet` | The live refresh in a real browser: manual (demo) |
 
 ### 4.2 Functional requirements, Features 2–5 (designed only)
 
@@ -120,6 +122,7 @@ Planned approach if implemented: the same pattern as Feature 1. Unit tests per n
 | `Roster` | CSV with `name` column, without header (first column), Excel BOM; whitespace normalised; blanks and duplicates dropped; missing/empty file → empty roster that accepts any name | `test_core.py::test_roster_from_csv`, `::test_empty_roster_allows_any_name`; `test_fr_coverage.py::test_fr4_roster_csv_without_header_and_with_bom`, `::test_fr4_roster_endpoint_lists_names` | Never tested with the real `students.csv` (privacy rule) |
 | `TrustResult` (dataclass) | Level, score, scans, headcount, tolerance, message returned correctly, incl. UNKNOWN case | `test_fr_coverage.py::test_fr12_tolerance_rounds_up_and_boundaries`, `::test_fr9_status_fields_and_last_8_recent` | — |
 | `TrustEvaluator` | Tolerance max(2, ⌈10%⌉) incl. rounding up; GREEN/YELLOW/RED with exact boundaries; UNKNOWN; score; Hebrew message | `test_core.py::test_trust_levels`, `::test_trust_unknown_without_photo_and_tolerance_scales`, `::test_trust_score`; `test_fr_coverage.py::test_fr12_tolerance_rounds_up_and_boundaries`, `::test_fr12_yellow_through_api` | Custom `min_tolerance` / `tolerance_ratio` values not tested |
+| `AttendanceSheet` | Whole roster in order, then checked-in names not in the roster (note), empty roster = only checked-in names; counts present/absent/total; CSV with BOM and Hebrew headers; formula-like names start with `'` (CSV injection) | `test_online_sheet.py` (core tests) |
 | `ReportGenerator` | Three sheets with Hebrew names; RTL on all sheets; every roster student present/absent; extra names marked "not in roster"; flags sheet (and "no alerts" row); summary values; status colour | `test_core.py::test_report_has_all_students_and_status`; `test_fr_coverage.py::test_fr14_report_filename_rtl_and_summary_fields`, `::test_fr14_report_marks_names_not_in_roster_and_empty_flags` | Cell colours and print settings are not asserted; visual check is manual |
 | `HeadcountError` | Raised for no number in answer, missing Gemini key, Gemini HTTP error / bad JSON, unreadable image (OpenCV) | `test_core.py::test_parse_count`; `test_fr_coverage.py::test_gemini_counter_requires_key`, `::test_gemini_counter_with_mocked_http`, `::test_opencv_counter_offline` | — |
 | `HeadcountService` (abstract Strategy) | Cannot be instantiated without `count()`; any subclass plugs into the app | `test_fr_coverage.py::test_headcount_service_is_abstract`; `FakeCounter` in `test_api.py` and `test_fr_coverage.py` | — |
@@ -176,7 +179,7 @@ Planned approach if implemented: the same pattern as Feature 1. Unit tests per n
 
 | AC | Check | Result |
 |---|---|---|
-| AC-1 All automated tests pass | `python -m pytest -q` | 207 passed, 0 xfailed (incl. the 27 original tests) |
+| AC-1 All automated tests pass | `python -m pytest -q` | 223 passed, 0 xfailed (incl. the 27 original tests) |
 | AC-2 1 tap (saved name) / ≤3 taps (first time) | Manual on a phone | TBD |
 | AC-3 QR older than two periods rejected | `test_core.py::test_token_valid_now_and_in_grace_window` + manual | Automated: pass. Manual: TBD |
 | AC-4 Report with Summary/Attendance/Flags, every roster student | `test_core.py::test_report_has_all_students_and_status`, `test_fr_coverage.py::test_fr14_report_filename_rtl_and_summary_fields` + open the file | Automated: pass. Manual: TBD |

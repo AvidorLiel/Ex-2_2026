@@ -18,6 +18,7 @@ from core.registry import AttendanceRegistry, RegistrationError
 from core.report import ReportGenerator
 from core.roster import Roster
 from core.token_manager import TokenManager
+from core.sheet import AttendanceSheet
 from core.trust import TrustEvaluator
 
 BASE = Path(__file__).resolve().parent
@@ -54,6 +55,7 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
                           period_seconds=int(period or os.getenv("QR_PERIOD_SECONDS", 10)))
     trust = TrustEvaluator()
     reports = ReportGenerator()
+    sheets = AttendanceSheet()
     state = {"counter": counter}
 
     def get_counter():
@@ -96,6 +98,10 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
     @app.get("/projector")
     def projector_page():
         return send_from_directory(BASE / "static", "projector.html")
+
+    @app.get("/sheet")
+    def sheet_page():
+        return send_from_directory(BASE / "static", "sheet.html")
 
     @app.get("/scan")
     def scan_page():
@@ -226,6 +232,33 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
             return err("unauthorized", 403, "forbidden")
         registry.close_session(sid)
         return jsonify({"ok": True})
+
+    @app.get("/api/sessions/<sid>/sheet")
+    def api_sheet(sid):
+        """FR-15 online spreadsheet: every roster student (present/absent, time), counts, trust."""
+        s = admin_session(sid)
+        if not s:
+            return err("unauthorized", 403, "forbidden")
+        regs = registry.registrations(sid)
+        rows = sheets.rows(roster, regs)
+        t = trust.evaluate(len(regs), s.headcount)
+        return jsonify({
+            "course": s.course, "closed": s.closed,
+            "summary": {**sheets.summary(rows), "scans": len(regs), "headcount": s.headcount},
+            "trust": {"level": t.level, "score": t.score, "message": t.message, "hint": t.hint},
+            "rows": [{"number": r.number, "name": r.name, "present": r.present,
+                      "status": r.status, "time": r.time, "note": r.note} for r in rows],
+        })
+
+    @app.get("/api/sessions/<sid>/sheet.csv")
+    def api_sheet_csv(sid):
+        """The same table as CSV (opens in Google Sheets / Excel). Key may be in the URL."""
+        s = admin_session(sid)
+        if not s:
+            return err("unauthorized", 403, "forbidden")
+        data = sheets.to_csv(sheets.rows(roster, registry.registrations(sid)))
+        return send_file(io.BytesIO(data), as_attachment=True, download_name=f"attendance_{s.id}.csv",
+                         mimetype="text/csv")
 
     @app.get("/api/sessions/<sid>/report.xlsx")
     def api_report(sid):
