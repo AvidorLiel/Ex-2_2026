@@ -63,9 +63,23 @@ Decision: Gemini 3.5 Flash Lite with thinking `high` is the default. There is **
 |---|---|---|
 | Phone 1 (Liel): Samsung Galaxy S23 Ultra (Android), Chrome | Home Wi-Fi | Page opened, name picker buttons worked, camera opened, check-in succeeded and the projector counter went to 1. |
 | Phone 1 | Cellular data | Page did **not** open ("no network connection"). Mitigation: campus Wi-Fi + start the tunnel at least 10 minutes before the demo. |
-| Phone 1 | Campus Wi-Fi | TBD |
+| Laptop + phones | University Wi-Fi | Rehearsal done (2026-11-30) – see the table below. |
 | Phone 1 | Edge cases (device reuse, expired QR, etc.) | Not tested on the phone - covered by automated tests. |
 | Phone 2 (Sagi) | - | TBD |
+
+Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the campus network:
+
+| Item | Result |
+|---|---|
+| Projector "join" QR shows the `https://` address | Not reported – TBD |
+| Samsung Galaxy S23 Ultra / Chrome: check-in | Not reported – TBD |
+| iPhone (model, iOS version) / Safari: join QR via the normal camera opens the page; name picker; camera; check-in | Not reported – TBD |
+| Device reuse (same phone, second name) | **Blocked**; **1 suspicious attempt** shown on the lecturer page and in the Flags sheet |
+| Photo `class_p32` (true count 45) | 1st try failed with "אין חיבור לשרת" (transient; cause not investigated); 2nd try succeeded: **41 people** (error −4), method `gemini` |
+| Trust level after the photo | **YELLOW**, trust score **5/100** (more people in the photo than check-ins, as FR-12 defines) |
+| GREEN after a manual count of 2 | Not reported – TBD |
+| Excel report: 3 sheets correct | Not reported – TBD (the Flags sheet did show the suspicious attempt) |
+| Other problems | Not reported – TBD |
 
 ---
 
@@ -78,7 +92,7 @@ Decision: Gemini 3.5 Flash Lite with thinking `high` is the default. There is **
 | Duplicate names in the roster | Two students with exactly the same name appear once, so only one of them can check in | Add a distinguishing letter in the CSV (SRS FR-4). |
 | Admin key in the Excel download link (`report.xlsx?key=...`) | Anyone who later reads that browser history can use the key of that one lecture | Accepted for the KISS demo; threat **T7** in the [SRS](SRS.md). Key is random per lecture. |
 | Students not on the roster cannot check in | A late-registered student is rejected | The lecturer must edit `roster/students.csv`. |
-| iPhone not tested | Unknown behaviour on iOS Safari | TBD |
+| iPhone results not reported | Unknown behaviour on iOS Safari | TBD |
 | Internet required | The tunnel, the CDN libraries and Gemini need internet | Backup video; manual headcount; laptop demo over `localhost`. |
 | Small frauds inside the tolerance | ±2 or ±10% is not detected | By design, to avoid false alarms from the model's error. |
 
@@ -100,4 +114,4 @@ Decision: Gemini 3.5 Flash Lite with thinking `high` is the default. There is **
 - **Features 2-5** (designed only, [SRS](SRS.md) FR-20..FR-31): student comments (FR-20..FR-22), live polls (FR-23..FR-25), ML summary of a recorded class video (FR-26..FR-28), LLM homework review and comparison (FR-29..FR-31).
 - **"Add student" button for the lecturer**, so a student who is not on the roster can be added during the lecture without editing the CSV.
 - **YOLO with a larger model** (instead of YOLOv8n), to check whether an offline counter can become accurate enough to serve as a real fallback when there is no internet.
-- Finish the open real-life tests: campus Wi-Fi, Phone 2 (Sagi), iPhone (all TBD).
+- Finish the open real-life tests: Phone 2 (Sagi), iPhone, and the rehearsal items marked "not reported" (campus Wi-Fi rehearsal done 2026-11-30).

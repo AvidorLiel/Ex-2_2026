@@ -35,7 +35,7 @@ This report lists the tools used to build and demo Feature 1 (Smart Verifiable A
 **How we tested it.** Loaded from unpkg, version 2.3.8:
 `<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>`. Tested on a real phone through the cloudflared HTTPS tunnel (see §7). The page checks `window.isSecureContext` and shows "המצלמה חסומה: האתר חייב לרוץ ב-https" when the page is not on HTTPS.
 
-**Real result.** Samsung Galaxy S23 Ultra / Chrome on home Wi-Fi: the camera opened, the QR was read and the check-in succeeded. iPhone / Safari: TBD.
+**Real result.** Samsung Galaxy S23 Ultra / Chrome on home Wi-Fi: the camera opened, the QR was read and the check-in succeeded. University Wi-Fi rehearsal (2026-11-30): see §7. iPhone / Safari: not reported – TBD.
 
 **Decision.** Used. It needs HTTPS and internet access to the CDN (risk listed in the SoW §8).
 
@@ -84,7 +84,7 @@ This report lists the tools used to build and demo Feature 1 (Smart Verifiable A
 
 **How we tested it.** Unit tests in `test_core.py` / `test_fr_coverage.py` open the generated workbook and check sheets and content.
 
-**Real result.** Automated tests pass. Opening the real report in Excel during the demo: manual checklist (testing strategy §8), TBD.
+**Real result.** Automated tests pass. University Wi-Fi rehearsal: the Flags sheet showed the suspicious device-reuse attempt; full check of the 3 sheets: not reported – TBD.
 
 **Decision.** Used.
 
@@ -108,6 +108,7 @@ Full numbers: [headcount-results.md](headcount-results.md). Code: `attendance/co
 - **`gemini-3.5-flash`** was accurate (mean absolute error 1.5 and 0.7 in two runs) but slow (mean 25–43 s per photo) and failed on several calls (60 s timeout, HTTP 503 "high demand").
 - **Latency study:** `gemini-3.5-flash-lite` with thinking level `high` gave mean absolute error **2.6** over all photos, mean **11.6 s** per probe call, 13 of 13 calls answered. Through the real endpoint it answered in **7.4–8.6 s** (3 of 3, counts 43, 42, 43 for a true 45). Faster levels (`minimal` / `low`) overcounted by up to 20.
 - **Limitation:** one call on photo p24 undercounted by **−7** (31 for a true 38, tolerance 4), which would have shown a **false RED**. A fix branch `fix/red-retake-hint` now shows the lecturer, when the level is RED, the hint "ייתכן שהספירה מהתמונה חסרה – מומלץ לצלם שוב מזווית שרואים את כל השורות".
+- **University Wi-Fi rehearsal (2026-11-30), real endpoint, photo `class_p32` (true 45):** the 1st try failed with "אין חיבור לשרת" (transient); the 2nd try gave **41** (error −4), method `gemini`, trust **YELLOW** 5/100. Lesson: if counting fails, press again; if it fails twice, enter the number manually.
 - **OpenCV 5.x finding:** `opencv-python` 5.1.0 has no `cv2.CascadeClassifier`, so the OpenCV counter crashed. `requirements.txt` now pins `opencv-python>=4.8,<5` (4.14.0 installed).
 
 **Decision.**
@@ -131,11 +132,25 @@ Full numbers: [headcount-results.md](headcount-results.md). Code: `attendance/co
 |---|---|---|
 | Phone 1 (Liel): Samsung Galaxy S23 Ultra (Android) / Chrome | Home Wi-Fi | Page opened, name picker buttons worked, camera opened, check-in succeeded and the projector counter went to 1 |
 | Phone 1 (Liel): Samsung Galaxy S23 Ultra (Android) / Chrome | Cellular data | Page did **not** open ("no network connection"). Mitigation: campus Wi-Fi + start the tunnel ≥10 minutes before the demo |
-| Phone 1 (Liel) | Campus Wi-Fi | TBD |
+| Laptop + phones | University Wi-Fi | Rehearsal done – see the table below |
 | Phone 2 (Sagi) | — | Not tested yet – TBD |
-| iPhone / Safari | — | TBD |
+| iPhone / Safari | University Wi-Fi | Not reported – TBD |
 
 Edge cases (comma search, unknown name, editing after selection, remembered name, a second name from the same phone) were **not tested on the phone**; they are covered by automated tests.
+
+Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the campus network:
+
+| Item | Result |
+|---|---|
+| Projector "join" QR shows the `https://` address | Not reported – TBD |
+| Samsung Galaxy S23 Ultra / Chrome: check-in | Not reported – TBD |
+| iPhone (model, iOS version) / Safari: join QR via the normal camera opens the page; name picker; camera; check-in | Not reported – TBD |
+| Device reuse (same phone, second name) | **Blocked**; **1 suspicious attempt** shown on the lecturer page and in the Flags sheet |
+| Photo `class_p32` (true count 45) | 1st try failed with "אין חיבור לשרת" (transient; cause not investigated); 2nd try succeeded: **41 people** (error −4), method `gemini` |
+| Trust level after the photo | **YELLOW**, trust score **5/100** (more people in the photo than check-ins, as FR-12 defines) |
+| GREEN after a manual count of 2 | Not reported – TBD |
+| Excel report: 3 sheets correct | Not reported – TBD (the Flags sheet did show the suspicious attempt) |
+| Other problems | Not reported – TBD |
 
 **Decision.** Used for the demo, with the tunnel started early and campus Wi-Fi.
 
@@ -182,7 +197,7 @@ Edge cases (comma search, unknown name, editing after selection, remembered name
 
 **Fix (branch `fix/public-url`).** A new setting `PUBLIC_BASE_URL` in `attendance/.env` (example in `.env.example`). A small endpoint `GET /api/config` returns it. The projector uses it for the join QR and the printed URL when it is set, else `location.origin`. The lecturer page shows the warning "סטודנטים לא יוכלו להיכנס דרך localhost – פתחו דרך כתובת ה-https" when it is opened through localhost and `PUBLIC_BASE_URL` is empty.
 
-**Real result.** Phone retest after the fix: TBD.
+**Real result.** Phone retest after the fix (university Wi-Fi rehearsal): whether the join QR showed `https://` was not reported – TBD.
 
 ## 12. Rejected alternative: Sagi's Docker/Postgres/Redis/React prototype (KISS)
 
