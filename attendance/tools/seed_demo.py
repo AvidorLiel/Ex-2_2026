@@ -14,6 +14,7 @@ from app import create_app  # noqa: E402
 PASSWORD = "demo1234"
 LECTURER = ("ד\"ר דמו מרצה", "lecturer@demo.local")
 LECTURER2 = ("ד\"ר דמו שנייה", "lecturer2@demo.local")     # a second lecturer: shows that lecturers are isolated
+COURSE1 = "מבוא להנדסת תוכנה – דמו"
 COURSE2 = "מבני נתונים – דמו"
 COURSE2_STUDENTS = (12, 13, 14)                              # student13..student15 also join course 2
 STUDENTS = ["נועה כרמלי", "איתי שחר", "מאיה גולן", "עומר דגן", "יעל ברק", "תום אלון", "שירה נבון", "אורי צור",
@@ -40,7 +41,7 @@ def login(app, mail):
 def seed_second_lecturer(app, users, courses):
     """Idempotent: lecturer2 + own course + 3 enrolled demo students, only if missing."""
     u = users.by_email(LECTURER2[1]) or users.create(LECTURER2[0], LECTURER2[1], PASSWORD, "lecturer")
-    own = courses.of_owner(u.id)
+    own = [x for x in courses.of_owner(u.id) if x.name == COURSE2]
     if own:
         return own[0].join_code
     lec = login(app, LECTURER2[1])
@@ -62,13 +63,14 @@ def main():
     users, courses = ctx.users, ctx.courses
     lec_user = users.by_email(LECTURER[1])
     if lec_user:                                    # already seeded: only add what is missing
-        c = (courses.of_owner(lec_user.id) or [None])[0]
+        # the demo course by its name (the account may own other courses too)
+        c = next((x for x in courses.of_owner(lec_user.id) if x.name == COURSE1), None)
         print_logins(c.join_code if c else "-", seed_second_lecturer(app, users, courses))
         return
     lec_user = users.create(LECTURER[0], LECTURER[1], PASSWORD, "lecturer")   # created here, no LECTURER_CODE needed
     lec = app.test_client()
     lec.post("/api/auth/login", json={"email": LECTURER[1], "password": PASSWORD})
-    d = lec.post("/api/courses", json={"name": "מבוא להנדסת תוכנה – דמו"}).get_json()
+    d = lec.post("/api/courses", json={"name": COURSE1}).get_json()
     cid, code = d["course_id"], d["join_code"]
     students = []
     for i, name in enumerate(STUDENTS):
