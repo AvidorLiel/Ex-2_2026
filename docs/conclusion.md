@@ -14,7 +14,7 @@ The 12 items mirror the deliverables table in the [SoW](SoW.md) §3.
 | # | To Do item | Delivered by | Status |
 |---|---|---|---|
 | 1 | Repository, problem and scope in the README | [README.md](../README.md) | Done |
-| 2 | Submit via the form | Course submission form | TBD (until submitted) |
+| 2 | Submit via the form | Course submission form | Done |
 | 3 | Tools report (tested in real life) | [tools-report.md](tools-report.md) | Done |
 | 4 | SoW | [SoW.md](SoW.md) | Done |
 | 5 | SRS | [SRS.md](SRS.md) | Done |

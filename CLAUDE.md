@@ -107,7 +107,7 @@
 - [x] docs/headcount-results.md; fix/public-url (PUBLIC_BASE_URL) + fix/red-retake-hint merged
 - [x] Root README.md rewritten (problem, scope, how to run, links to docs)
 - [x] Final merge + push of main (2026-11-30, with Liel's OK)
-- [ ] Submission via the course form (Liel) → then mark SoW row 2 Done
+- [x] Submission via the course form (Liel); SoW row 2 Done
 
 ## How to start a new session
 1. Check the real state (files, `git status`, run the tests) and update the checklist above.
