@@ -260,6 +260,14 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
         registry.close_session(sid)
         return jsonify({"ok": True})
 
+    @app.post("/api/sessions/<sid>/reopen")
+    def api_reopen(sid):
+        """FR-17: accept check-ins again after a close (existing check-ins stay)."""
+        if not admin_session(sid):
+            return err("unauthorized", 403, "forbidden")
+        registry.reopen_session(sid)
+        return jsonify({"ok": True})
+
     @app.get("/api/sessions/<sid>/sheet")
     def api_sheet(sid):
         """FR-15 online spreadsheet: every roster student (present/absent, time), counts, trust."""
@@ -296,7 +304,7 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
         regs = registry.registrations(sid)
         extra = [sheet for hook in ctx.report_sheets for sheet in hook(sid)]
         data = reports.build(s, regs, registry.flags(sid), roster, trust.evaluate(len(regs), s.headcount),
-                             extra_sheets=extra)
+                             extra_sheets=extra, events=registry.events(sid))
         return send_file(io.BytesIO(data), as_attachment=True,
                          download_name=f"attendance_{s.id}.xlsx",
                          mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")

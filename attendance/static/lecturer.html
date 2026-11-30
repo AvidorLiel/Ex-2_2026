@@ -100,6 +100,7 @@
 </div>
 
 <script>
+  let regClosed = false;   // FR-17: registration state (close / reopen button)
   const $ = (id) => document.getElementById(id);
   const store = {
     get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -150,8 +151,8 @@
       (t.score !== null ? ` · ציון אמון ${t.score}/100` : "") + `<br><small>${t.message}</small>` +
       (t.hint ? `<br><b>📸 ${t.hint}</b>` : "");   // RED: suggest a retake of the photo
     $("flags").textContent = d.flags ? `🚩 ${d.flags} ניסיונות רישום חשודים (מפורטים בדוח)` : "";
-    $("closeBtn").disabled = d.closed;
-    $("closeBtn").textContent = d.closed ? "הרישום סגור" : "⏹ סגור רישום";
+    regClosed = d.closed;                        // FR-17: a closed registration can be reopened
+    $("closeBtn").textContent = d.closed ? "▶ פתח רישום מחדש" : "⏹ סגור רישום";
   }
 
   // ---------------- courses ----------------
@@ -281,7 +282,11 @@
     refresh();
   };
 
-  $("closeBtn").onclick = async () => { await api("/close", { method: "POST" }); refresh(); };
+  $("closeBtn").onclick = async () => {
+    if (regClosed && !confirm("לפתוח שוב את הרישום? סטודנטים יוכלו להירשם")) return;
+    await api(regClosed ? "/reopen" : "/close", { method: "POST" });
+    refresh();
+  };
   $("newBtn").onclick = () => { store.del("att_lecture"); S = null; location.reload(); };
   $("newBtnTop").onclick = $("newBtn").onclick;
 

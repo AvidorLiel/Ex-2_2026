@@ -76,6 +76,7 @@
     }
     if (regClosed !== d.closed) { regClosed = d.closed; layout(); }
     if (d.closed) {
+      last = null;                 // forget the old QR: after a reopen a fresh one is drawn
       setStatus("הרישום נסגר");
     } else {
       setStatus("");               // a good answer clears an old error message

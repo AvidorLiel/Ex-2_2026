@@ -65,6 +65,8 @@ classDiagram
         +create_session(course) AttendanceSession
         +get_session(sid) AttendanceSession
         +close_session(sid) None
+        +reopen_session(sid) None
+        +events(sid) List~SessionEvent~
         +set_headcount(sid, count, method) None
         +register(sid, student_name, device_id) Registration
         +registrations(sid) List~Registration~
@@ -89,6 +91,13 @@ classDiagram
         <<dataclass>>
         +student_name str
         +device_id str
+        +created_at str
+        +after_close bool
+    }
+
+    class SessionEvent {
+        <<dataclass>>
+        +kind str
         +created_at str
     }
 
@@ -159,6 +168,7 @@ classDiagram
     AttendanceRegistry ..> AttendanceSession : creates
     AttendanceRegistry ..> Registration : creates
     AttendanceRegistry ..> Flag : creates
+    AttendanceRegistry ..> SessionEvent : creates
     AttendanceRegistry ..> RegistrationError : raises
     TrustEvaluator ..> TrustResult : creates
     ReportGenerator ..> AttendanceSession : reads
