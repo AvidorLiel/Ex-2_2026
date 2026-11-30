@@ -1,0 +1,103 @@
+# Conclusion and results
+
+**Project:** Smart Classroom Tools, Ex2, Introduction to Software Engineering, Ariel University.
+**Team:** Liel Avidor, Sagi Azuz.
+
+This document compares what we delivered with what the assignment asked for, lists the real measurements, and states the limitations honestly. Anything not tested is marked **TBD**; nothing here is estimated.
+
+---
+
+## 1. Results vs. the assignment ("To Do" list)
+
+The 12 items mirror the deliverables table in the [SoW](SoW.md) §3.
+
+| # | To Do item | Delivered by | Status |
+|---|---|---|---|
+| 1 | Repository, problem and scope in the README | [README.md](../README.md) | Done |
+| 2 | Submit via the form | Course submission form | TBD (until submitted) |
+| 3 | Tools report (tested in real life) | [tools-report.md](tools-report.md) | Done |
+| 4 | SoW | [SoW.md](SoW.md) | Done |
+| 5 | SRS | [SRS.md](SRS.md) | Done |
+| 6 | Main use cases | [use-cases.md](use-cases.md) | Done |
+| 7 | Main software components | [components.md](components.md) | Done |
+| 8 | Class diagrams and sequence diagrams | [diagrams.md](diagrams.md) | Done |
+| 9 | Testing strategy (per class) | [testing-strategy.md](testing-strategy.md) + `attendance/tests/` | Done |
+| 10 | KISS demo web application | [attendance/](../attendance/README.md) (Flask + SQLite) | Done |
+| 11 | 10-minute demo in class | [demo-script.md](demo-script.md) + the live demo | Done (script); live demo date TBD |
+| 12 | Conclusion and results | this document | Done |
+
+Requirements coverage: feature 1 (Smart Verifiable Attendance, FR-1..FR-14) is implemented and every FR is mapped to automated tests in the [testing strategy](testing-strategy.md). Features 2-5 (FR-20..FR-31) are designed only.
+
+---
+
+## 2. What worked
+
+- **The full attendance flow** works end to end: open a lecture → rotating HMAC QR on the projector → students check in from the phone → photo headcount → trust level → Excel report (Summary / Attendance / Flags).
+- **Anti-fraud rules:** one check-in per student and per device per lecture; rejected attempts are kept as flags in the report. The QR token lives 10-20 s and is plain text (`ATT:<session>:<token>`), not a URL.
+- **KISS architecture:** Flask + one SQLite file, plain HTML/JS pages, no Docker, no database server. Runs with `pip install -r requirements.txt` and `python app.py`.
+- **Strategy pattern for the headcount** made it easy to measure three models on the same photos and switch the default by configuration only.
+- **TDD and traceability:** @@TEST_COUNT@@ automated tests pass, including tests that keep the SRS, testing strategy, diagrams, SoW and README consistent with each other and with the code.
+- **Public URL support:** `PUBLIC_BASE_URL` in `attendance/.env` makes the projector's join QR and printed URL point to the https tunnel address (`GET /api/config`); otherwise the page's own origin is used. The lecturer page warns when it is opened via `localhost` and no public URL is set ("סטודנטים לא יוכלו להיכנס דרך localhost – פתחו דרך כתובת ה-https").
+- **RED retake hint:** when the trust level is RED, the lecturer page and the Excel Summary sheet add "ייתכן שהספירה מהתמונה חסרה – מומלץ לצלם שוב מזווית שרואים את כל השורות", because a RED can come from an undercount in the photo, not only from fraud.
+
+---
+
+## 3. Real measurements
+
+### 3.1 Headcount on real class photos
+
+Full details: [headcount-results.md](headcount-results.md). 4 real class photos, true counts 38-46, counted by hand.
+
+| Method | Result |
+|---|---|
+| **Gemini `gemini-3.5-flash-lite`, thinking `high` (default)** | 13 / 13 probe calls answered; mean absolute error **2.6** people over all photos (1.8 on two photos); largest error **−7** (on a class of 38, which would have shown a false RED). Through the real endpoint: **7.4-8.6 s** per photo, 3 / 3 calls answered (43, 42, 43 for a true 45). |
+| Gemini `gemini-3.5-flash` (earlier default) | Accurate when it answered (error 0-2), but 9-57 s per photo and 3 of 9 calls failed (timeout or HTTP 503). Replaced. |
+| OpenCV (Haar faces) | Found 11-15 of 38-46 people (mean absolute error 29.2) → false RED for an honest class. |
+| YOLOv8n | Found 13-14 of 38-46 people (mean absolute error 28.5) → false RED for an honest class. |
+
+Decision: Gemini 3.5 Flash Lite with thinking `high` is the default. There is **no automatic runtime fallback** to OpenCV/YOLO, because a wrong number is worse than no number; if Gemini fails, the lecturer types the number (FR-11).
+
+### 3.2 Phones (real-life test)
+
+| Phone | Network | Result |
+|---|---|---|
+| Phone 1 (Liel): Samsung Galaxy S23 Ultra (Android), Chrome | Home Wi-Fi | Page opened, name picker buttons worked, camera opened, check-in succeeded and the projector counter went to 1. |
+| Phone 1 | Cellular data | Page did **not** open ("no network connection"). Mitigation: campus Wi-Fi + start the tunnel at least 10 minutes before the demo. |
+| Phone 1 | Campus Wi-Fi | TBD |
+| Phone 1 | Edge cases (device reuse, expired QR, etc.) | Not tested on the phone - covered by automated tests. |
+| Phone 2 (Sagi) | - | TBD |
+
+---
+
+## 4. Limitations (honest)
+
+| Limitation | Effect | Current handling |
+|---|---|---|
+| Cellular data failed in our phone test | Students on cellular data may not reach the page | Use the campus Wi-Fi; start the tunnel ≥10 min before class. Root cause not investigated (TBD). |
+| Gemini variance | The same photo can get different counts; once −7 on a class of 38, which gives a **false RED** | RED retake hint; manual count always available; tolerance max(2, 10%). |
+| Duplicate names in the roster | Two students with exactly the same name appear once, so only one of them can check in | Add a distinguishing letter in the CSV (SRS FR-4). |
+| Admin key in the Excel download link (`report.xlsx?key=...`) | Anyone who later reads that browser history can use the key of that one lecture | Accepted for the KISS demo; threat **T7** in the [SRS](SRS.md). Key is random per lecture. |
+| Students not on the roster cannot check in | A late-registered student is rejected | The lecturer must edit `roster/students.csv`. |
+| iPhone not tested | Unknown behaviour on iOS Safari | TBD |
+| Internet required | The tunnel, the CDN libraries and Gemini need internet | Backup video; manual headcount; laptop demo over `localhost`. |
+| Small frauds inside the tolerance | ±2 or ±10% is not detected | By design, to avoid false alarms from the model's error. |
+
+---
+
+## 5. Lessons learned
+
+- **Measure before choosing.** Our assumptions about the headcount models were wrong: the offline models (YOLO, OpenCV) found only about a third of the students in a lecture hall, and the fastest Gemini settings overcounted by up to 20. Only real photos showed this.
+- **Cloud models change under you.** The original default `gemini-2.5-flash` started returning HTTP 404 (model retired), and the regular Flash models were often overloaded (HTTP 503). Making the model and thinking level configurable in `.env` turned this into a one-line change.
+- **A wrong answer is worse than no answer.** We removed the idea of a silent runtime fallback to a weak model; a clear error plus manual entry is safer.
+- **Test on a real phone early.** The HTML `datalist` name list was not mobile-safe, so we replaced it with large tappable name buttons; cellular data and HTTPS issues are only visible on a real device.
+- **KISS pays off.** A Flask + SQLite module was small enough to test fully (TDD) and to explain in 10 minutes, unlike the heavier Docker / Postgres / React platform prototype that we considered and rejected.
+- **Traceability tests keep documents honest.** Tests that link SRS ↔ testing strategy ↔ diagrams ↔ SoW ↔ README caught missing or stale references automatically.
+
+---
+
+## 6. Future work
+
+- **Features 2-5** (designed only, [SRS](SRS.md) FR-20..FR-31): student comments (FR-20..FR-22), live polls (FR-23..FR-25), ML summary of a recorded class video (FR-26..FR-28), LLM homework review and comparison (FR-29..FR-31).
+- **"Add student" button for the lecturer**, so a student who is not on the roster can be added during the lecture without editing the CSV.
+- **YOLO with a larger model** (instead of YOLOv8n), to check whether an offline counter can become accurate enough to serve as a real fallback when there is no internet.
+- Finish the open real-life tests: campus Wi-Fi, Phone 2 (Sagi), iPhone (all TBD).

@@ -53,7 +53,7 @@ These map the 12 "To Do" items of the assignment.
 
 | # | To Do item | Delivered by | Status |
 |---|---|---|---|
-| 1 | Repository, problem and scope in the README | `README.md` (root) | Planned |
+| 1 | Repository, problem and scope in the README | `README.md` (root) | Done |
 | 2 | Submit via the form | Course submission form | TBD |
 | 3 | Tools report (tested in real life) | `docs/tools-report.md` | Planned |
 | 4 | SoW | `docs/SoW.md` (this document) | Done |
@@ -63,8 +63,8 @@ These map the 12 "To Do" items of the assignment.
 | 8 | Class diagrams and sequence diagrams | `docs/diagrams.md` (Mermaid) | Done |
 | 9 | Testing strategy (per class) | `docs/testing-strategy.md` + `attendance/tests/` | Done |
 | 10 | KISS demo web application | `attendance/` (Flask + SQLite) | Done |
-| 11 | 10-minute demo in class | `docs/demo-script.md` + the live demo | Planned |
-| 12 | Conclusion and results | `docs/conclusion.md` | Planned |
+| 11 | 10-minute demo in class | `docs/demo-script.md` + the live demo | Done |
+| 12 | Conclusion and results | `docs/conclusion.md` | Done |
 
 ## 4. Team and roles
 | Member | Contribution |
