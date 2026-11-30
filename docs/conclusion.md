@@ -18,15 +18,15 @@ The 12 items mirror the deliverables table in the [SoW](SoW.md) §3.
 | 3 | Tools report (tested in real life) | [tools-report.md](tools-report.md) | Done |
 | 4 | SoW | [SoW.md](SoW.md) | Done |
 | 5 | SRS | [SRS.md](SRS.md) | Done |
-| 6 | Main use cases (client stories) | [use-cases.md](use-cases.md) (UC-1..UC-12 + 25 client stories) | Done |
+| 6 | Main use cases (client stories) | [use-cases.md](use-cases.md) (UC-1..UC-13 + 27 client stories) | Done |
 | 7 | Main software components | [components.md](components.md) | Done |
 | 8 | Class diagrams and sequence diagrams | [diagrams.md](diagrams.md) | Done |
 | 9 | Testing strategy (per class) | [testing-strategy.md](testing-strategy.md) + `attendance/tests/` | Done |
-| 10 | KISS demo web application | [attendance/](../attendance/README.md) (Flask + SQLite) | Done |
+| 10 | KISS demo web application | [attendance/](../attendance/README.md) (Flask + SQLite; attendance, courses, features 2–5) | Done |
 | 11 | 10-minute demo in class | [demo-script.md](demo-script.md) + the live demo | Done (script); live demo date TBD |
 | 12 | Conclusion and results | this document | Done |
 
-Requirements coverage: feature 1 (Smart Verifiable Attendance, FR-1..FR-15) is implemented and every FR is mapped to automated tests in the [testing strategy](testing-strategy.md). Features 2-5 (FR-20..FR-31) are designed only. Features 4 and 5 also have a proof of concept with real results: [feature 4 analysis](feature4-video-summary-analysis.md) (Gemini restructuring of the lecturer's Zoom summary, 8.2 s) and [feature 5 POC](feature5-homework-poc.md) (LLM review of 3 real homework repos, 5–8 s per repo). The online/offline spreadsheet of the main feature is covered by FR-15 (live online sheet + CSV) and FR-14 (Excel).
+Requirements coverage: feature 1 (Smart Verifiable Attendance, FR-1..FR-15), courses (FR-16) and features 2–5 (FR-20..FR-31) are **all implemented**, and every FR is mapped to automated tests in the [testing strategy](testing-strategy.md). Features 2–5 were added as feature modules (`attendance/features/`) without changing the attendance core. The earlier proofs of concept are kept: [feature 4 analysis](feature4-video-summary-analysis.md) and [feature 5 POC](feature5-homework-poc.md). The online/offline spreadsheet of the main feature is covered by FR-15 (live online sheet + CSV) and FR-14 (Excel, now with up to 7 sheets).
 
 ---
 
@@ -36,7 +36,9 @@ Requirements coverage: feature 1 (Smart Verifiable Attendance, FR-1..FR-15) is i
 - **Anti-fraud rules:** one check-in per student and per device per lecture; rejected attempts are kept as flags in the report. The QR token lives 10-20 s and is plain text (`ATT:<session>:<token>`), not a URL.
 - **KISS architecture:** Flask + one SQLite file, plain HTML/JS pages, no Docker, no database server. Runs with `pip install -r requirements.txt` and `python app.py`.
 - **Strategy pattern for the headcount** made it easy to measure three models on the same photos and switch the default by configuration only.
-- **TDD and traceability:** 250 automated tests pass, including tests that keep the SRS, testing strategy, diagrams, SoW and README consistent with each other and with the code.
+- **Courses and features 2–5** work in the same app: courses with a secret course key and a course dashboard; live comments (anonymous to the class); polls with live bars; lecture summary from a recording or a transcript; homework review with a per-submission review and an anonymized ranking. The lecture Excel report has the sheets סיכום, נוכחות, התראות, הערות, סקרים, סיכום הרצאה, מטלות.
+- **Integration smoke test (2026-11-30):** 35 of 35 checks passed on the integrated app (temporary DB, fake example roster, real Gemini), and every page loaded in headless Microsoft Edge with no JavaScript console errors (details in [testing-strategy.md](testing-strategy.md) §3).
+- **TDD and traceability:** 434 automated tests pass, including tests that keep the SRS, testing strategy, diagrams, SoW and README consistent with each other and with the code.
 - **Public URL support:** `PUBLIC_BASE_URL` in `attendance/.env` makes the projector's join QR and printed URL point to the https tunnel address (`GET /api/config`); otherwise the page's own origin is used. The lecturer page warns when it is opened via `localhost` and no public URL is set ("סטודנטים לא יוכלו להיכנס דרך localhost – פתחו דרך כתובת ה-https").
 - **RED retake hint:** when the trust level is RED, the lecturer page and the Excel Summary sheet add "ייתכן שהספירה מהתמונה חסרה – מומלץ לצלם שוב מזווית שרואים את כל השורות", because a RED can come from an undercount in the photo, not only from fraud.
 
@@ -82,6 +84,14 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 | Other problems | None besides the one transient "אין חיבור לשרת" on the first photo count |
 | Projector after the rehearsal | Later showed "אין הרשאה / ההרצאה לא נמצאה" and the QR stopped changing. The server was **not** restarted and the lecture was still open in `attendance.db`. Cause (server log + tunnel log): the tunnel lost its network connection for ~36 s (12:44:18–12:44:54); Cloudflare answered with an error page, and the projector showed this message for any failed answer and never cleared it; a hidden tab refreshed only once a minute. The first, failed photo count is not in the server log, so it most likely happened during the same drop. **Fixed** (branch `fix/projector-network-error`): network / non-JSON / 5xx answers show "בעיית רשת – מנסה שוב...", the message clears after the next good refresh, and the projector refreshes at once when its tab becomes visible again. |
 
+### 3.3 Features 4 and 5 with real data (2026-11-30)
+
+| Feature | Input | Result |
+|---|---|---|
+| 4 Lecture summary | Recording, ~30.6 MB `.mp4` test lecture | Success in **62.0 s** (upload + processing + generation). The file was deleted from Gemini afterwards (DELETE 200, then GET 403). 1 field "לא מופיע במקור" (action items). Content: a probability lecture (probability space, multiple experiments, disjoint vs pairwise-disjoint events) incl. real student questions; pacing calm with pauses for questions. |
+| 4 Lecture summary | Transcript: the lecturer's Zoom summary (7.7 KB) | **6.0 s**; 2 fields "לא מופיע במקור" (student questions, unclear points). |
+| 5 Homework review | 3 public repos from the lecturer's list, fake names, README + 8 files each | Ranking: **Repo B** 1st (advanced OOP design, deep math documentation, robust error recovery), **Repo C** 2nd (automated tests, typing, modular clean code), **Repo A** 3rd (wide tests and professional docs, but one file holds too much math logic). Review time 18.3 / 13.9 / 13.7 s, total **52.7 s** incl. a ~7 s ranking call. Student view of Repo A: "3 מתוך 3", bottom third, no other names. The per-repo summaries still all say "very high level" (like the POC's 96/96/97); the listwise ranking with reasons is what separates them. An earlier identical run gave the same order. |
+
 ---
 
 ## 4. Limitations (honest)
@@ -97,6 +107,12 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 | Projector error after a short tunnel drop – **fixed** | Seen once in the rehearsal: after a ~36 s tunnel drop the projector showed "אין הרשאה / ההרצאה לא נמצאה" and kept it; a hidden tab refreshed only once a minute | Fixed in `fix/projector-network-error`: "בעיית רשת – מנסה שוב..." for network / non-JSON / 5xx answers, the message clears after the next good refresh, immediate refresh when the tab becomes visible. Still keep the projector tab in front, full screen |
 | Internet required | The tunnel, the CDN libraries and Gemini need internet | Backup video; manual headcount; laptop demo over `localhost`. |
 | Small frauds inside the tolerance | ±2 or ±10% is not detected | By design, to avoid false alarms from the model's error. |
+| Summary and homework review are synchronous requests | The lecturer waits (about 1 minute for a recording or 3 repos); a big class takes minutes | KISS choice; run the homework review before class; a second review request while one runs gets 409. |
+| Cloudflare proxy timeout (~100 s) | A long recording summary through the tunnel can fail | Summarize from the laptop via `http://localhost:5000`. |
+| Browser JavaScript only syntax- and console-checked | Plugin cards that appear after a lecture / check-in event were not clicked through in a browser automatically | Manual demo test (TBD, testing strategy M22–M26). |
+| LLM variance | Summaries and reviews can differ between runs; the per-repo summaries do not separate the students | Listwise ranking with reasons; the review is advice for the lecturer, not a grade; "לא מופיע במקור" instead of guessing. |
+| API rate limits (Gemini free tier, GitHub without a token) | Many submissions / calls in a short time can fail | Failed items are marked ("שגיאה בבדיקה") and the others continue; set `GITHUB_TOKEN`. |
+| Private repositories | Cannot be read without a token → "לא ניתן לקרוא" | `GITHUB_TOKEN` in `.env`; students are asked for a public repo. |
 
 ---
 
@@ -107,13 +123,15 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 - **A wrong answer is worse than no answer.** We removed the idea of a silent runtime fallback to a weak model; a clear error plus manual entry is safer.
 - **Test on a real phone early.** The HTML `datalist` name list was not mobile-safe, so we replaced it with large tappable name buttons; cellular data and HTTPS issues are only visible on a real device.
 - **KISS pays off.** A Flask + SQLite module was small enough to test fully (TDD) and to explain in 10 minutes, unlike the heavier Docker / Postgres / React platform prototype that we considered and rejected.
+- **A plugin architecture lets parallel agents work without merge conflicts.** Each feature (courses, comments, polls, summary, homework) was built by a separate AI agent in its own git worktree. Because a feature is one `features/<name>.py` + its own `core/` classes + its own `static/plugins/` scripts, after the foundation commit (courses + hooks) each feature commit modified only one existing file (`docs/diagrams.md`; the homework feature also a POC helper) - everything else was new files, so the merges into one integration branch were small.
+- **Rank, don't grade.** Absolute LLM grades clustered (96/96/97); one listwise ranking with reasons separated the same repos.
 - **Traceability tests keep documents honest.** Tests that link SRS ↔ testing strategy ↔ diagrams ↔ SoW ↔ README caught missing or stale references automatically.
 
 ---
 
 ## 6. Future work
 
-- **Features 2-5** ([SRS](SRS.md) FR-20..FR-31): student comments (FR-20..FR-22) and live polls (FR-23..FR-25) are designed only; ML summary of a recorded class video (FR-26..FR-28) and LLM homework review and comparison (FR-29..FR-31) are **designed + proof of concept**. Next steps for them: a real class transcript; a points rubric calibrated by the lecturer, more repos, Excel export of the comparison.
+- **Features 2–5:** run the summary and the homework review in the background (no waiting request, no Cloudflare timeout); a points rubric calibrated by the lecturer; more repos per run; a full manual browser test of all plugin cards on real phones.
 - **"Add student" button for the lecturer**, so a student who is not on the roster can be added during the lecture without editing the CSV.
 - **YOLO with a larger model** (instead of YOLOv8n), to check whether an offline counter can become accurate enough to serve as a real fallback when there is no internet.
 - Finish the open real-life tests: Phone 2 (Sagi), more iPhones, and the rehearsal items marked "not recorded" (campus Wi-Fi rehearsal done 2026-11-30).

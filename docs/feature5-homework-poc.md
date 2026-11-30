@@ -1,5 +1,7 @@
 # Feature 5: LLM homework review – proof of concept
 
+> **Now implemented** – see [SRS](SRS.md) FR-29..FR-31 (`attendance/features/homework.py`, `attendance/core/homework.py`) and the real results in [tools-report.md](tools-report.md) §16. This document keeps the earlier analysis/POC.
+
 Ex2, Introduction to Software Engineering. Feature 5 ("LLM deep review of homework, including comparison to other
 students") is **designed only** (SRS FR-29..FR-31, use case UC-11). In the course Q&A the lecturer shared the list of
 Ex1 repositories "so we can test the 5. task". This document reports one real run of a small proof of concept (POC).

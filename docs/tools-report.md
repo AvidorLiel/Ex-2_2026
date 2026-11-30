@@ -6,7 +6,7 @@
 
 ---
 
-This report lists the tools used to build and demo Feature 1 (Smart Verifiable Attendance), why each one was chosen, how we tested it, and what really happened. Only results that we observed are written here. Anything not tested yet is marked **TBD**.
+This report lists the tools used to build and demo Feature 1 (Smart Verifiable Attendance) and the implemented features 2–5 (§15–§18), why each one was chosen, how we tested it, and what really happened. Only results that we observed are written here. Anything not tested yet is marked **TBD**.
 
 ## Summary
 
@@ -25,6 +25,10 @@ This report lists the tools used to build and demo Feature 1 (Smart Verifiable A
 | 12 | Docker / Postgres / Redis / React prototype | Full-platform alternative architecture | Rejected (KISS) |
 | 13 | GitHub REST API + Gemini (POC) | Feature 5: LLM review of 3 real homework repos | Works (5–8 s per repo); grades not usable as grades |
 | 14 | Gemini (POC) on the lecturer's Zoom summary | Feature 4: restructure a class summary into our designed format | Works (8.2 s); cannot recover what the summary lost |
+| 15 | Gemini Files API | Feature 4 (implemented): summary of a real lecture recording | Used: ~30.6 MB .mp4 in 62.0 s; file deleted afterwards (DELETE 200, then GET 403) |
+| 16 | GitHub REST API + Gemini listwise ranking | Feature 5 (implemented): review + ranking of submissions | Used: 3 repos in 52.7 s; ranking separates what the absolute grades did not |
+| 17 | Headless Microsoft Edge | Syntax-check all JS and catch console errors on every page (Node is not installed) | Used: 6 pages, no console errors |
+| 18 | Flask Blueprints + plugin architecture | Courses and features 2–5 as separate modules | Used: features built in parallel worktrees, each mostly in its own new files |
 
 ---
 
@@ -165,7 +169,7 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 
 **How we tested it.** Test files in `attendance/tests/`: `test_core.py` (unit), `test_api.py` (integration through the Flask test client), `test_fr_coverage.py` (FR coverage), `test_robustness.py` (regressions for found bugs), `test_compare_headcount.py`, `test_gemini_latency.py`, `test_name_picker.py`, and `test_docs_traceability.py`. The docs traceability tests check that every SRS FR id appears in the testing strategy, every use case cites a real FR, every core class appears in the diagrams, and every SoW row marked "Done" points to a file that exists. Tests run offline: Gemini's HTTP call and the YOLO module are faked, and time is injected.
 
-**Real result.** `python -m pytest -q` → **250**.
+**Real result.** `python -m pytest -q` → **434 passed** (2026-11-30, after courses + features 2–5; the new feature tests fake Gemini and GitHub).
 
 **Decision.** Used. All tests must pass before every commit.
 
@@ -236,7 +240,7 @@ Comparison call 5.0 s; whole run 42.6 s. The reviews are specific (duplicated lo
 numbers, missing boundary tests), but the grades do not separate the students (96/96/97), and the 5-file / 6,000-character
 limit showed (a missing test file and our own truncation were reported as issues).
 
-**Decision.** Keep feature 5 as designed + proof of concept. The LLM review is useful as feedback for the lecturer; the
+**Decision (at POC time; now implemented, see §16).** Keep feature 5 as designed + proof of concept. The LLM review is useful as feedback for the lecturer; the
 suggested grade is only a hint and needs a points rubric calibrated by the lecturer.
 
 ## 14. Proof of concept: class summary (feature 4)
@@ -257,5 +261,84 @@ questions, unclear points and teaching feedback are missing. Gemini answered in 
 headings with no support in the source say "not in the source" – nothing was invented, and nothing more could be
 recovered.
 
-**Decision.** Keep feature 4 as designed + proof of concept. A useful summary needs the full transcript as input, not a
+**Decision (at POC time; now implemented, see §15).** Keep feature 4 as designed + proof of concept. A useful summary needs the full transcript as input, not a
 summary.
+
+## 15. Gemini Files API: summary of a real recording (feature 4, implemented)
+
+**Purpose.** FR-26..FR-28: summarize a lecture from its recording (or from a transcript). A recording is too big for one
+request, so it is uploaded to the Gemini Files API, used once, and deleted.
+
+**Alternatives considered.** Only transcripts (the POC in §14 showed that the Zoom *summary* is not enough as input);
+local speech-to-text (heavy, against KISS).
+
+**How we tested it.** 40 automated tests with a fake Gemini (`tests/test_lecture_summary.py`: upload → ACTIVE → generate
+→ delete order, delete also on every failure, nothing written to disk). Then real runs on 2026-11-30:
+
+| Input | Time | Result |
+|---|---|---|
+| Recording: a ~30.6 MB `.mp4` test lecture | **62.0 s** (upload + processing + generation) | Success. Content: a probability lecture (probability space, multiple experiments, disjoint vs pairwise-disjoint events), including real student questions; pacing "calm, with pauses for questions". 1 field "לא מופיע במקור" (action items). The file was **deleted** from Gemini afterwards: DELETE 200, then GET 403. |
+| Transcript: the lecturer's Zoom summary (7.7 KB) | **6.0 s** | Success; 2 fields "לא מופיע במקור" (student questions, unclear points). |
+| Short transcript (smoke test) | 5.2 s | Success, `.md` download worked. |
+
+**Problem found.** A long recording can exceed Cloudflare's ~100 s proxy timeout. Mitigation: the lecturer summarizes
+from the laptop via `http://localhost:5000`.
+
+**Decision.** Used.
+
+## 16. GitHub REST API + Gemini listwise ranking (feature 5, implemented)
+
+**Purpose.** FR-29..FR-31: one review per submission, then a comparison that really separates the submissions.
+
+**Alternatives considered.** Absolute grades per repo (the POC in §13: 96/96/97, they do not separate students).
+We chose **one listwise ranking call** over the anonymized reviews (labels S1..Sn), with a one-sentence reason per
+submission.
+
+**How we tested it.** 25 automated tests with fake GitHub and Gemini (`tests/test_homework.py`). Then a real run on
+2026-11-30: 3 public repos from the lecturer's list, fake student names, README + 8 files each.
+
+| Repo | Review time (s) | Rank | Reason (summarized) |
+|---|---|---|---|
+| Repo B | 13.9 | 1st | Advanced OOP design, deep math documentation, robust error recovery |
+| Repo C | 13.7 | 2nd | Impressive automated tests, typing, modular clean code |
+| Repo A | 18.3 | 3rd | Wide tests and professional docs, but one file holds too much math logic |
+
+Total 52.7 s, including a ~7 s ranking call. Common strengths: detailed README, thorough pytest tests, robust error
+handling. Recurring mistakes: too big/complex classes or methods (against KISS), over-complex helper scripts. The student
+view of Repo A showed "3 מתוך 3", bottom third, and no other names. The per-repo summaries still all say "very high
+level" (the same clustering as the POC's 96/96/97); the listwise ranking with reasons is what separates them. An earlier
+identical run gave the same order.
+
+**Decision.** Used. The ranking is advice for the lecturer, not a grade. Private repos need `GITHUB_TOKEN`.
+
+## 17. Headless Microsoft Edge: JavaScript checks
+
+**Purpose.** The pytest tests do not run browser JavaScript, and Node is not installed on the laptop. We needed a way
+to make sure the new plugin scripts do not break the pages.
+
+**How we tested it.** Every page (lecturer, scan, sheet, projector, course, homework) was loaded in headless Microsoft
+Edge on 2026-11-30 and the console was read: **no JavaScript console errors**. A deliberate error was added once to
+check that the method really catches errors (it did). All JS files and inline scripts parse in Edge. Together with a
+35-check smoke script of the integrated app (35/35 passed, see [testing-strategy.md](testing-strategy.md) §3).
+
+**Limitation.** The pages were loaded without an open lecture, so cards that appear only after a lecture / check-in event
+were not clicked through in a browser. Manual demo test: TBD.
+
+**Decision.** Used as a cheap smoke check; not a replacement for the manual demo test.
+
+## 18. Flask Blueprints and a plugin architecture
+
+**Purpose.** Add courses and features 2–5 without growing `app.py` and without the parallel work conflicting.
+
+**How it works.** Every `features/<name>.py` has `register(app, ctx)` and adds its own Blueprint, its own SQLite tables
+and optional Excel sheets (`ctx.report_sheets`); its page scripts are `static/plugins/<name>.<page>.js`, loaded by
+`static/plugins.js` (`ATT_ON` / `ATT_EMIT` / `ATT_CARD` / `escapeHtml`).
+
+**Real result.** The features were built in parallel, each in its own git worktree, with few shared files to conflict on,
+because each one touched mostly its own new files. Tested by `tests/test_plugin_hooks.py`.
+
+**Decision.** Used.
+
+## Credits
+
+Ideas (not code) were inspired by a classmate's public project "Class-Companion", used with permission.

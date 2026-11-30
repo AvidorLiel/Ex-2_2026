@@ -1,5 +1,7 @@
 # Feature 4 – Video summary: analysis and LLM proof of concept
 
+> **Now implemented** – see [SRS](SRS.md) FR-26..FR-28 (`attendance/features/summary.py`, `attendance/core/lecture_summary.py`) and the real results in [tools-report.md](tools-report.md) §15. This document keeps the earlier analysis/POC.
+
 **Purpose:** feature 4 of the assignment is an "ML summary of a recorded class video". In our design it is **designed only** (SRS FR-26..FR-28, use case UC-10, component `TranscriptSummarizer` in [components.md](components.md)). This document checks the design against one real example and runs one small, real LLM call.
 
 **Honest scope:**
