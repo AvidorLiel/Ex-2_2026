@@ -209,3 +209,191 @@ These use cases are **Designed, not implemented**. They reuse the session id, th
 - **Alternative flows:** A submission cannot be read → marked as failed in the table; the others continue.
 - **Postconditions:** Reviews are visible to the lecturer only.
 - **Related FR:** FR-29, FR-30, FR-31.
+
+---
+
+## Client stories
+
+The use cases above describe *how* the system behaves step by step. The client stories below describe *what* each user wants and *why*, in the short form the client (the course staff) can read and accept.
+
+- **Format:** "As a <role>, I want <goal>, so that <benefit>." Each story has 2–4 testable acceptance criteria (Given / When / Then), the related use case(s) and FR ids from [SRS.md](SRS.md), and a status.
+- **Roles:** **Lecturer** (uses the lecturer page, the projector page and the online spreadsheet) and **Student** (uses the scan page on a smartphone).
+- **Status:** **Implemented** = feature 1, works in `attendance/` and is covered by tests. **Designed only** = features 2–5, specified in the SRS but not implemented; their acceptance criteria repeat the SRS text.
+
+### Feature 1: Smart Verifiable Attendance (implemented)
+
+#### Lecturer stories
+
+**CS-1 Open a lecture.** As a lecturer, I want to open a lecture with one click, so that students can start checking in right away.
+- Given the lecturer page, when I enter a course name and open a lecture, then the system returns a new session id and a new random admin key.
+- Given an empty course name field, when I open a lecture, then the lecture is named "הרצאה".
+- Given an open lecture, when the page is reloaded or the server restarts, then the lecturer page shows the same lecture again (NFR-12).
+- Links: UC-1; FR-1, FR-8. Status: Implemented.
+
+**CS-2 Project a rotating QR.** As a lecturer, I want the projector to show a QR code that changes every few seconds, so that a photo of the code sent to a friend at home quickly stops working.
+- Given an open lecture, when the projector page is shown, then the attendance QR holds the text `ATT:<session>:<token>` and the token changes every 10 s (default), with a countdown bar and the live check-in count.
+- Given a token, when it is used after its own window and the next one (10–20 s in total), then the check-in is rejected.
+- Given the projector page, then it also shows a separate "join" QR with the URL of the scan page.
+- Links: UC-2; FR-2, FR-3. Status: Implemented.
+
+**CS-3 See the live count.** As a lecturer, I want to see how many students have checked in while I teach, so that I know when most of the class is registered.
+- Given an open lecture, when students check in, then within about 2 s the lecturer page shows the number of check-ins, the roster size and the last 8 names.
+- Given suspicious attempts, then the lecturer page shows the number of flags.
+- Given a request without the session's admin key, then the status endpoint returns HTTP 403.
+- Links: UC-4; FR-8, FR-9. Status: Implemented.
+
+**CS-4 Verify with a class photo.** As a lecturer, I want to photograph the class and get an automatic people count compared with the check-ins, so that I can see at a glance whether the attendance list is believable.
+- Given an open lecture, when I upload a class photo (up to 15 MB), then the configured provider returns the number of people, and the number and method are saved.
+- Given a headcount, then the trust status is computed with tolerance max(2, ⌈10%⌉): RED if check-ins exceed the headcount by more than the tolerance, YELLOW if the headcount exceeds the check-ins by more than the tolerance, else GREEN; UNKNOWN when there is no headcount.
+- Given a photo over 15 MB, then it is refused with HTTP 413 ("התמונה גדולה מדי").
+- Links: UC-5; FR-10, FR-12. Status: Implemented.
+
+**CS-5 Hint to retake the photo.** As a lecturer, I want a clear hint when the photo may have missed people, so that I retake the photo before suspecting the students.
+- Given a RED trust status, then the lecturer page and the Excel summary show "ייתכן שהספירה מהתמונה חסרה – מומלץ לצלם שוב מזווית שרואים את כל השורות".
+- Given a GREEN or YELLOW status, then no retake hint is shown.
+- Given a new photo, when I upload it, then the new count replaces the earlier one and the trust status is computed again.
+- Links: UC-5; FR-10, FR-12. Status: Implemented.
+
+**CS-6 Type the count by hand.** As a lecturer, I want to type the headcount myself when automatic counting fails, so that the verification works even without internet or an API key.
+- Given automatic counting fails (e.g. the model is overloaded or times out), then I get an error message that suggests manual entry.
+- Given a non-negative integer, when I submit it, then it is saved with method `manual` and replaces any earlier value.
+- Given a negative or non-numeric value, then it is rejected with "מספר לא תקין"; an empty field gets "יש להזין מספר".
+- Links: UC-5; FR-10, FR-11. Status: Implemented.
+
+**CS-7 Close registration.** As a lecturer, I want to close registration at a time I choose, so that nobody can check in after that point.
+- Given an open lecture, when I close registration, then every later check-in is rejected with code `closed`.
+- Given a closed lecture, then the projector dims the QR and shows that registration is closed.
+- Links: UC-6, UC-2; FR-13. Status: Implemented.
+
+**CS-8 Online spreadsheet and CSV.** As a lecturer, I want a live online table of all students with present/absent, so that I can follow attendance and open it in Google Sheets or Excel.
+- Given an open lecture, when I open the online spreadsheet from the lecturer page, then it shows every roster student (number, name, present/absent, check-in time), checked-in names not in the roster with the note "לא ברשימת הקורס", the counts and the trust status, refreshed every 3 s.
+- Given the spreadsheet, when I press "הורדת CSV", then `attendance_<session>.csv` is downloaded (UTF-8 with BOM), and cells that start like a formula get a leading apostrophe.
+- Given a request without the admin key, then HTTP 403 is returned.
+- Links: UC-12; FR-12, FR-15. Status: Implemented.
+
+**CS-9 Excel report.** As a lecturer, I want to download one Excel file with the summary, the attendance list and the flags, so that I keep an offline record of the lecture.
+- Given a lecture, when I download the report, then I get `attendance_<session>.xlsx` in Hebrew, right-to-left, with the sheets Summary, Attendance and Flags.
+- Given the Attendance sheet, then every roster student is marked present (with scan time) or absent, and checked-in names not in the roster are marked as such.
+- Given a request without the admin key, then HTTP 403 is returned.
+- Links: UC-7; FR-8, FR-12, FR-14. Status: Implemented.
+
+**CS-10 See suspicious attempts.** As a lecturer, I want attempts to check in several students from one phone to be blocked and recorded, so that I can see when someone tried to register absent friends.
+- Given a device that already checked in one student, when it tries to check in a second student in the same lecture, then the attempt is rejected (HTTP 409) and a `device_reuse` flag is recorded.
+- Given a name already checked in from another device, when it is sent again from a new device, then it is rejected (HTTP 409) and a `name_from_other_device` flag is recorded.
+- Given flags exist, then the lecturer page shows their number and the Flags sheet of the Excel report lists the time, kind and detail of each one.
+- Links: UC-3, UC-4, UC-7; FR-7, FR-9, FR-14. Status: Implemented.
+
+#### Student stories
+
+**CS-11 Check in fast.** As a student, I want to find my name by typing a few letters and then scan the code, so that checking in takes only a few seconds.
+- Given the scan page, when I type part of my first or last name (spaces, punctuation and upper/lower case are ignored), then up to 8 large buttons with matching roster names appear.
+- Given no name was tapped, then the "Scan" button stays disabled.
+- Given I tapped my name, when I scan the projector QR while its token is valid, then I see a success message.
+- Links: UC-3; FR-4, FR-5. Status: Implemented.
+
+**CS-12 Name remembered.** As a student, I want my phone to remember my name, so that in the next lectures I only tap "Scan" and point the camera.
+- Given I chose my name once, when I open the scan page again on the same phone, then it shows "את/ה <name>? [החלף]" without asking for the name again.
+- Given the server answers `unknown_student` for the saved name, then the saved name is cleared and the name search is shown again.
+- Links: UC-3; FR-4. Status: Implemented.
+
+**CS-13 Clear error messages.** As a student, I want a short, clear message when my check-in fails, so that I know what to do next.
+- Given an expired token, when I scan, then I see "הקוד התחלף - סרקו שוב את הקוד שעל הלוח.".
+- Given a closed lecture, when I scan, then I see "הרישום להרצאה הזו נסגר.".
+- Given a QR that is not an attendance code, when I scan it, then I see "זה לא קוד נוכחות של המערכת.".
+- Given a name that is not in the roster, then I see "השם לא נמצא ברשימת הקורס.".
+- Links: UC-3, UC-6; FR-3, FR-5, FR-13. Status: Implemented.
+
+**CS-14 Safe to scan again.** As a student, I want a second scan of my own check-in to be harmless, so that nothing bad happens if I am not sure the first scan worked.
+- Given I already checked in from my phone, when I scan again from the same phone, then the answer is "already registered", it counts as success, and no flag is recorded.
+- Given the same lecture, then I appear only once in the attendance list.
+- Links: UC-3; FR-6. Status: Implemented.
+
+**CS-15 Privacy of my face.** As a student, I want the class photo not to be stored and not to be used to identify me, so that the attendance check does not put my privacy at risk.
+- Given a class photo is uploaded, then it is processed in memory only and never written to disk or to the database; only the number and the method are stored.
+- Given the headcount, then no face recognition or identification is performed: the photo gives a number, not names.
+- Given my data, then no ID number is stored: only my name from the roster and a random device id.
+- Links: UC-5, UC-3; FR-10 (NFR-3, NFR-4). Status: Implemented.
+
+### Feature 2: Comments and suggestions (designed only)
+
+**CS-16 Send a comment.** As a student, I want to send a short anonymous question or comment from my phone, so that I can ask something without speaking in front of the whole class.
+- Given an open session, when I send a short text from the scan page, then it is saved, anonymous by default, and its length is limited (e.g. 280 characters).
+- Given the lecture has ended but the lecturer has not closed the session, when I send a comment, then it is still accepted ("offline" feedback).
+- Links: UC-8; FR-20, FR-22. Status: Designed only.
+
+**CS-17 Read the comments.** As a lecturer, I want to see the students' comments in a live list and in the report, so that I can answer questions during the lecture and read the feedback later.
+- Given comments were sent, then the lecturer page shows them in a live list, newest first.
+- Given the report is downloaded, then the comments appear in an extra sheet.
+- Links: UC-8; FR-21, FR-22. Status: Designed only.
+
+### Feature 3: On-the-spot polls (designed only)
+
+**CS-18 Run a poll.** As a lecturer, I want to ask the class a quick multiple-choice question and see the results live, so that I can check understanding during the lecture.
+- Given an open session, when I create a poll with one question and 2–4 options, then it becomes the only active poll of the session.
+- Given students answer, then the lecturer page and the projector show live result counts.
+- Given I close the poll, then the results are included in the report.
+- Links: UC-9; FR-23, FR-25. Status: Designed only.
+
+**CS-19 Answer a poll.** As a student, I want to answer the poll from the same scan page, so that I do not need another app.
+- Given an active poll, when I choose an option on the scan page, then my vote is counted.
+- Given my device already voted in this poll, when I vote again, then the second vote is rejected (one vote per device per poll).
+- Links: UC-9; FR-24. Status: Designed only.
+
+### Feature 4: Summary of a recorded class (designed only)
+
+A proof of concept exists: see docs/feature4-video-summary-analysis.md.
+
+**CS-20 Summarize a recording.** As a lecturer, I want to upload the transcript of a recorded class and get a structured summary, so that students who missed the class can get the main points quickly.
+- Given a transcript file exported manually from Zoom, Meet or Classroom (e.g. `.vtt` / `.txt`), when I upload it, then the system accepts it; there is no API integration with these platforms.
+- Given the transcript, then the system returns a summary with main topics, key points and open questions, produced through a replaceable summarizer interface.
+- Links: UC-10; FR-26, FR-27. Status: Designed only.
+
+**CS-21 Download the summary, do not keep the transcript.** As a lecturer, I want to download the summary as a file while the transcript is not kept, so that I can share the summary and the full text of the class does not stay on the server.
+- Given a summary, when I download it, then I get a Markdown or text file.
+- Given the summary was created, then the transcript is no longer stored.
+- Links: UC-10; FR-28. Status: Designed only.
+
+### Feature 5: LLM homework review (designed only)
+
+A proof of concept exists: see docs/feature5-homework-poc.md.
+
+**CS-22 Review each submission.** As a lecturer, I want an LLM to review every submission against my rubric, so that I get a first review of many submissions quickly.
+- Given a list of submissions (repository URLs or uploaded files) and a short rubric, when I start the review, then each submission gets a review with strengths, issues and suggestions.
+- Given a submission that cannot be read, then it is marked as failed and the others continue (alternative flow of UC-11).
+- Links: UC-11; FR-29, FR-30. Status: Designed only.
+
+**CS-23 Compare submissions.** As a lecturer, I want a comparison table across all submissions, so that I can grade consistently and notice similar solutions.
+- Given the reviews, then the system produces a table with the rubric scores side by side and similar solutions highlighted.
+- Given the table, when I export it, then I get an Excel file.
+- Given the reviews, then they are shown only to the lecturer.
+- Links: UC-11; FR-31. Status: Designed only.
+
+Note: feature 5 has no student story. FR-31 says the reviews are shown only to the lecturer, so in this design the student does not receive the LLM review directly; the lecturer decides what feedback to pass on.
+
+### Story traceability
+
+| Story | Role | Use case | FR | Status |
+|---|---|---|---|---|
+| CS-1 | Lecturer | UC-1 | FR-1, FR-8 | Implemented |
+| CS-2 | Lecturer | UC-2 | FR-2, FR-3 | Implemented |
+| CS-3 | Lecturer | UC-4 | FR-8, FR-9 | Implemented |
+| CS-4 | Lecturer | UC-5 | FR-10, FR-12 | Implemented |
+| CS-5 | Lecturer | UC-5 | FR-10, FR-12 | Implemented |
+| CS-6 | Lecturer | UC-5 | FR-10, FR-11 | Implemented |
+| CS-7 | Lecturer | UC-6, UC-2 | FR-13 | Implemented |
+| CS-8 | Lecturer | UC-12 | FR-12, FR-15 | Implemented |
+| CS-9 | Lecturer | UC-7 | FR-8, FR-12, FR-14 | Implemented |
+| CS-10 | Lecturer | UC-3, UC-4, UC-7 | FR-7, FR-9, FR-14 | Implemented |
+| CS-11 | Student | UC-3 | FR-4, FR-5 | Implemented |
+| CS-12 | Student | UC-3 | FR-4 | Implemented |
+| CS-13 | Student | UC-3, UC-6 | FR-3, FR-5, FR-13 | Implemented |
+| CS-14 | Student | UC-3 | FR-6 | Implemented |
+| CS-15 | Student | UC-5, UC-3 | FR-10 (NFR-3, NFR-4) | Implemented |
+| CS-16 | Student | UC-8 | FR-20, FR-22 | Designed only |
+| CS-17 | Lecturer | UC-8 | FR-21, FR-22 | Designed only |
+| CS-18 | Lecturer | UC-9 | FR-23, FR-25 | Designed only |
+| CS-19 | Student | UC-9 | FR-24 | Designed only |
+| CS-20 | Lecturer | UC-10 | FR-26, FR-27 | Designed only |
+| CS-21 | Lecturer | UC-10 | FR-28 | Designed only |
+| CS-22 | Lecturer | UC-11 | FR-29, FR-30 | Designed only |
+| CS-23 | Lecturer | UC-11 | FR-31 | Designed only |
