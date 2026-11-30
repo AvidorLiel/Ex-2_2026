@@ -15,14 +15,17 @@
   }
 
   function links(u) {
+    // "🏠 דף הבית" is always the FIRST item (also first in the ☰ menu on a phone):
+    // lecturer -> the courses page, student -> the student home, not logged in -> "/" (login).
+    const home = u && u.role === "lecturer" ? "/lecturer#tab=course" : "/";
     if (u && u.role === "lecturer") {
       const sheet = lectureLinks();
-      return [["הקורסים שלי", "/lecturer#tab=course"], ["ההרצאה הנוכחית", "/lecturer#tab=lecture"],
+      return [["🏠 דף הבית", home], ["הקורסים שלי", "/lecturer#tab=course"], ["ההרצאה הנוכחית", "/lecturer#tab=lecture"],
               ...(sheet ? [["גיליון נוכחות", sheet]] : []), ["מטלות", "/lecturer#tab=homework"],
               ["דוחות", "/lecturer#tab=course"]];
     }
-    if (u) return [["הקורסים שלי", "/"], ["סריקת נוכחות", "/scan"], ["מטלות", "/#assignments"]];
-    return [["סריקת נוכחות", "/scan"]];
+    if (u) return [["🏠 דף הבית", home], ["הקורסים שלי", "/"], ["סריקת נוכחות", "/scan"], ["מטלות", "/#assignments"]];
+    return [["🏠 דף הבית", home], ["סריקת נוכחות", "/scan"]];
   }
 
   function isCurrent(href) {

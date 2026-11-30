@@ -38,3 +38,15 @@ def test_student_logout_then_pages_send_to_login(tmp_path):
     assert c.post("/api/auth/logout").get_json()["ok"]
     assert c.get("/").headers["Location"].endswith("/login")
     assert c.get("/api/me/dashboard").status_code == 403
+
+
+def test_home_link_first_on_every_page_and_projector_text():
+    js = _read("auth.js")
+    assert '["🏠 דף הבית", home]' in js and "links(u).unshift" not in js
+    i = js.index("function links(u)")
+    assert js.index('["🏠 דף הבית", home]', i) < js.index('"הקורסים שלי"', i)      # first item, every role
+    assert 'u.role === "lecturer" ? "/lecturer#tab=course" : "/"' in js
+    for p in PAGES_WITH_BAR:
+        assert "/static/auth.js" in _read(p), p                                  # the bar (with the link) is on every page
+    proj = _read("projector.html")
+    assert "🏠 חזרה למסך המרצה" in proj and "⌂ מסך המרצה" not in proj
