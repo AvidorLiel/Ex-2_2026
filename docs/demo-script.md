@@ -46,7 +46,7 @@ Do this **before** the class starts. The tunnel must be up at least 10 minutes b
 | 6:00-7:00 | Sagi → Liel | Photograph the class with the laptop/phone and upload it on the lecturer page ("סופר... זה יכול לקחת עד דקה") | The photo is processed in memory and never saved; only a number comes back. No face recognition. Gemini takes about 7-9 s through our endpoint. |
 | 7:00-7:30 | Liel | Trust result (GREEN / YELLOW / RED + score) | Tolerance is max(2, 10% of the headcount). More scans than heads → RED (fake check-ins). More heads than scans → YELLOW (someone did not scan). |
 | 7:30-8:00 | Liel | Download the Excel report, open it: Summary / Attendance / Flags | Hebrew, right-to-left. Every roster student is present or absent; the flags sheet shows the device-reuse attempt. |
-| 8:00-9:30 | Sagi | Docs: SRS (FR/NFR, threats T1-T7), class + sequence diagrams, testing strategy, traceability tests, headcount results | Every FR is mapped to tests; @@TEST_COUNT@@ automated tests run green; the headcount choice was made from real measured photos, not guesses. |
+| 8:00-9:30 | Sagi | Docs: SRS (FR/NFR, threats T1-T7), class + sequence diagrams, testing strategy, traceability tests, headcount results | Every FR is mapped to tests; 201 automated tests run green; the headcount choice was made from real measured photos, not guesses. |
 | 9:30-10:00 | Liel + Sagi | Conclusion | What worked, honest limitations (cellular data, Gemini variance), future work (features 2-5). Questions. |
 
 ---
@@ -60,7 +60,7 @@ Do this **before** the class starts. The tunnel must be up at least 10 minutes b
 - **Asymmetric trust rule.** tolerance = max(2, 10% of headcount); scans > heads + tolerance → **RED**; heads > scans + tolerance → **YELLOW**; else **GREEN**. RED means possible fraud; YELLOW only means someone present did not scan.
 - **Strategy pattern.** `HeadcountService` delegates to a counter: `GeminiCounter`, `YoloCounter` or `OpenCVFaceCounter`, chosen by `HEADCOUNT_PROVIDER`; manual entry always works. A new model is added without touching the rest of the code.
 - **Privacy.** The class photo is kept in memory only and never saved; no face recognition, only a number. The real roster (`roster/students.csv`) and `.env` are git-ignored and never committed; only names are used, no ID numbers.
-- **TDD.** Tests were written first; @@TEST_COUNT@@ automated tests, including docs traceability tests (SRS ↔ testing strategy ↔ diagrams ↔ SoW ↔ README links).
+- **TDD.** Tests were written first; 201 automated tests, including docs traceability tests (SRS ↔ testing strategy ↔ diagrams ↔ SoW ↔ README links).
 - **Real measured results.** Default model `gemini-3.5-flash-lite` with thinking `high`: 7.4-8.6 s per photo through the real endpoint, mean absolute error 2.6 people; OpenCV and YOLO found only about a third of the students ([headcount-results.md](headcount-results.md)).
 
 ---
@@ -93,7 +93,7 @@ Do this **before** the class starts. The tunnel must be up at least 10 minutes b
 6. **Q: Can one student check in several friends from one phone?**
    A: No. One student per device per lecture; the attempt is rejected and appears in the Flags sheet. Clearing browser data creates a new device id, but then the headcount catches the extra scans.
 7. **Q: How did you test it?**
-   A: TDD with pytest: @@TEST_COUNT@@ automated tests (unit, API integration, robustness, docs traceability), plus real tests on a phone and on real class photos.
+   A: TDD with pytest: 201 automated tests (unit, API integration, robustness, docs traceability), plus real tests on a phone and on real class photos.
 8. **Q: Why not integrate with Moodle or the university portal?**
    A: The assignment guidelines exclude Moodle, Zoom and "מידע אישי". The lecturer gets a plain Excel file that can be uploaded anywhere.
 9. **Q: What happened to the Docker / React platform in the repository?**

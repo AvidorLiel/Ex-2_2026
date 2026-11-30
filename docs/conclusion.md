@@ -36,7 +36,7 @@ Requirements coverage: feature 1 (Smart Verifiable Attendance, FR-1..FR-14) is i
 - **Anti-fraud rules:** one check-in per student and per device per lecture; rejected attempts are kept as flags in the report. The QR token lives 10-20 s and is plain text (`ATT:<session>:<token>`), not a URL.
 - **KISS architecture:** Flask + one SQLite file, plain HTML/JS pages, no Docker, no database server. Runs with `pip install -r requirements.txt` and `python app.py`.
 - **Strategy pattern for the headcount** made it easy to measure three models on the same photos and switch the default by configuration only.
-- **TDD and traceability:** @@TEST_COUNT@@ automated tests pass, including tests that keep the SRS, testing strategy, diagrams, SoW and README consistent with each other and with the code.
+- **TDD and traceability:** 201 automated tests pass, including tests that keep the SRS, testing strategy, diagrams, SoW and README consistent with each other and with the code.
 - **Public URL support:** `PUBLIC_BASE_URL` in `attendance/.env` makes the projector's join QR and printed URL point to the https tunnel address (`GET /api/config`); otherwise the page's own origin is used. The lecturer page warns when it is opened via `localhost` and no public URL is set ("סטודנטים לא יוכלו להיכנס דרך localhost – פתחו דרך כתובת ה-https").
 - **RED retake hint:** when the trust level is RED, the lecturer page and the Excel Summary sheet add "ייתכן שהספירה מהתמונה חסרה – מומלץ לצלם שוב מזווית שרואים את כל השורות", because a RED can come from an undercount in the photo, not only from fraud.
 

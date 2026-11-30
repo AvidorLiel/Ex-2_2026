@@ -80,7 +80,7 @@ Real class roster: `attendance/roster/students.csv` (one column `name`); start f
 
 ## Tests
 
-@@TEST_COUNT@@ automated pytest tests (unit, API integration, robustness, docs traceability, README links):
+201 automated pytest tests (unit, API integration, robustness, docs traceability, README links):
 ```
 cd attendance
 .venv\Scripts\activate
