@@ -110,7 +110,8 @@
     const t = d.trust;
     $("trust").className = "trust " + t.level;
     $("trust").innerHTML = `${TRUST_TEXT[t.level]}` +
-      (t.score !== null ? ` · ציון אמון ${t.score}/100` : "") + `<br><small>${t.message}</small>`;
+      (t.score !== null ? ` · ציון אמון ${t.score}/100` : "") + `<br><small>${t.message}</small>` +
+      (t.hint ? `<br><b>📸 ${t.hint}</b>` : "");   // RED: suggest a retake of the photo
     $("flags").textContent = d.flags ? `🚩 ${d.flags} ניסיונות רישום חשודים (מפורטים בדוח)` : "";
     $("closeBtn").disabled = d.closed;
     $("closeBtn").textContent = d.closed ? "הרישום סגור" : "⏹ סגור רישום";
