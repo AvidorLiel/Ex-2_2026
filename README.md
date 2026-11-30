@@ -81,6 +81,7 @@ Real class roster: `attendance/roster/students.csv` (one column `name`); start f
 | [Tools report](docs/tools-report.md) | Tools tested in real life |
 | [Demo script](docs/demo-script.md) | 10-minute class demo, checklist, backup plan |
 | [Conclusion](docs/conclusion.md) | Results vs. requirements, limitations, lessons, future work |
+| [Feature 5 POC](docs/feature5-homework-poc.md) | LLM homework review proof of concept on 3 real repos (designed FR-29..FR-31) |
 | [Attendance module README](attendance/README.md) | How to run the module, pages, trust rule |
 
 ## Tests
