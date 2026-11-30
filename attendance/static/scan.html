@@ -6,20 +6,31 @@
   <title>רישום נוכחות</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="/static/name_match.js"></script>
 </head>
 <body>
 <div class="wrap">
   <h1>📱 רישום נוכחות</h1>
   <p class="sub">בחר/י את שמך פעם אחת, ואז סרוק/י את הקוד שעל הלוח.</p>
 
-  <div class="card">
-    <label for="name">השם שלי</label>
-    <input id="name" list="names" type="text" placeholder="התחל/י להקליד את שמך..." autocomplete="off">
-    <datalist id="names"></datalist>
-    <p class="muted" id="rosterHint"></p>
+  <!-- Remembered name (shown instead of the search when a saved name is in the roster) -->
+  <div class="card hidden" id="rememberedCard">
+    <p class="remembered">את/ה <b id="rememberedName"></b>?
+      <button id="changeBtn" class="secondary" type="button">החלף</button></p>
   </div>
 
-  <button id="scanBtn" class="big">📷 סרוק את הקוד שעל הלוח</button>
+  <!-- Name search: type part of the first or last name, then TAP your name.
+       (An HTML datalist was used before, but on phones tapping a suggestion often did not
+       select it - so the names are real buttons now.) -->
+  <div class="card" id="searchCard">
+    <label for="name">השם שלי</label>
+    <input id="name" type="text" placeholder="הקלד/י חלק מהשם הפרטי או משם המשפחה..."
+           autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div id="picks" class="picks" role="listbox" aria-label="שמות מתאימים"></div>
+    <p class="muted" id="pickHint"></p>
+  </div>
+
+  <button id="scanBtn" class="big" disabled>📷 סרוק את הקוד שעל הלוח</button>
   <button id="stopBtn" class="big secondary hidden">ביטול</button>
   <div id="reader"></div>
   <div id="msg" class="msg"></div>
@@ -45,13 +56,88 @@
     return id;
   }
 
+  // ---------------- name picker ----------------
+  // `selected` is the exact roster name the student TAPPED. Scan works only with it, so
+  // free typing can never be submitted (except with an empty roster file - see below).
   let roster = [];
+  let selected = null;
+
+  function updateScanButton() {
+    const typed = $("name").value.trim();
+    // Empty roster file = no list to pick from: free text, at least 2 characters.
+    $("scanBtn").disabled = roster.length ? !selected : typed.length < 2;
+  }
+
+  function showSearch() {
+    selected = null;
+    $("rememberedCard").classList.add("hidden");
+    $("searchCard").classList.remove("hidden");
+    $("name").value = "";
+    renderPicks();
+    updateScanButton();
+  }
+
+  function showRemembered(name) {
+    selected = name;
+    $("rememberedName").textContent = name;
+    $("rememberedCard").classList.remove("hidden");
+    $("searchCard").classList.add("hidden");
+    updateScanButton();
+  }
+
+  function choose(name) {
+    selected = name;
+    $("name").value = name;            // the exact roster spelling
+    store.set("att_name", name);
+    $("picks").innerHTML = "";
+    $("pickHint").textContent = "✔ נבחר. עכשיו אפשר לסרוק.";
+    updateScanButton();
+  }
+
+  function renderPicks() {
+    const box = $("picks");
+    box.innerHTML = "";
+    $("pickHint").textContent = "";
+    if (!roster.length) return;
+    const { names, more } = NameMatch.matchNames(roster, $("name").value);
+    if (!$("name").value.trim()) {
+      $("pickHint").textContent = "הקלד/י חלק מהשם ואז לחצ/י על השם שלך ברשימה.";
+      return;
+    }
+    if (!names.length) {
+      $("pickHint").textContent = "לא נמצא שם כזה. בדקו את האיות או פנו למרצה";
+      return;
+    }
+    for (const n of names) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pick";
+      b.textContent = n;                // textContent: names are never parsed as HTML
+      b.onclick = () => choose(n);
+      box.appendChild(b);
+    }
+    if (more) $("pickHint").textContent = "המשיכו להקליד כדי לצמצם";
+  }
+
+  // Editing the text after choosing clears the choice -> Scan is disabled again.
+  $("name").addEventListener("input", () => {
+    selected = null;
+    renderPicks();
+    updateScanButton();
+  });
+  $("changeBtn").onclick = showSearch;
+
   fetch("/api/roster").then(r => r.json()).then(d => {
     roster = d.names || [];
-    $("names").innerHTML = roster.map(n => `<option value="${n.replace(/"/g, "&quot;")}">`).join("");
-    $("rosterHint").textContent = roster.length ? "יש לבחור שם מתוך רשימת הקורס." : "";
-  });
-  $("name").value = store.get("att_name") || "";
+    const saved = store.get("att_name");
+    if (roster.length && saved && roster.includes(saved)) showRemembered(saved);
+    else if (!roster.length && saved) { $("name").value = saved; updateScanButton(); }
+    else showSearch();
+  }).catch(() => { roster = []; updateScanButton(); });
+
+  function currentName() {
+    return roster.length ? selected : $("name").value.trim();
+  }
 
   function show(text, ok) {
     const m = $("msg");
@@ -76,10 +162,14 @@
     try {
       const r = await fetch("/api/attend", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ qr: text, student_name: $("name").value.trim(), device_id: deviceId() }),
+        body: JSON.stringify({ qr: text, student_name: currentName(), device_id: deviceId() }),
       });
       const d = await r.json();
       show(d.ok ? d.message : d.error, d.ok);
+      if (d.code === "unknown_student") {   // saved name no longer in the roster
+        try { localStorage.removeItem("att_name"); } catch {}
+        showSearch();
+      }
     } catch (e) {
       show("אין חיבור לשרת. נסו שוב.", false);
     }
@@ -88,9 +178,8 @@
   // "Scan" button: validate the name locally (quick feedback), remember it for next
   // lecture, then open the back camera. Camera access needs HTTPS - hence cloudflared.
   $("scanBtn").onclick = async () => {
-    const name = $("name").value.trim();
-    if (!name) return show("קודם בחר/י את שמך.", false);
-    if (roster.length && !roster.includes(name)) return show("בחר/י שם מתוך הרשימה.", false);
+    const name = currentName();
+    if (!name || (!roster.length && name.length < 2)) return show("קודם בחר/י את שמך מהרשימה.", false);
     store.set("att_name", name);
     $("msg").className = "msg";
     $("scanBtn").classList.add("hidden");
