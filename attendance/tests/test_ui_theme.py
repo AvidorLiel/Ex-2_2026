@@ -156,6 +156,7 @@ def test_field_errors_are_shown_under_the_field():
 # ---------------- D. course summary (compact table) ----------------
 def test_course_summary_has_compact_student_rows(client):
     cid, h = _course(client)
+    _import_roster(client, cid, h["X-Course-Key"], ROSTER)
     sids = []
     for i in range(6):
         d = client.post(f"/api/courses/{cid}/sessions", headers=h, json={"title": f"הרצאה {i}"}).get_json()
@@ -292,3 +293,12 @@ def test_no_page_forces_horizontal_scroll():
     assert "overflow-x: auto" not in css and "white-space: nowrap" not in css
     for page in PAGES:
         assert "white-space:nowrap" not in _read(page).replace(" ", "")
+
+
+def _import_roster(client, cid, key, names):
+    """Items 7-8: a course uses ITS OWN roster (CSV import), no longer the global file."""
+    import io as _io
+    csv = ("name\n" + "\n".join(names) + "\n").encode("utf-8")
+    r = client.post(f"/api/courses/{cid}/roster", headers={"X-Course-Key": key},
+                    data={"file": (_io.BytesIO(csv), "r.csv")}, content_type="multipart/form-data")
+    assert r.get_json()["ok"]

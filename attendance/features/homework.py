@@ -27,6 +27,12 @@ def register(app, ctx):
         if u and u.role == "student":
             if c and c.owner_id and not ctx.courses.is_member(c.id, u.id):
                 return None, ctx.err("אינך רשום/ה לקורס הזה. הזינו קוד הצטרפות", 403, "not_enrolled")
+            if c and c.owner_id:                    # the name the account is linked to in this course
+                linked = ctx.courses.linked_name(c.id, u.id)
+                if not linked:
+                    return None, ctx.err("עוד לא בחרת את שמך ברשימת הקורס. היכנסו ל'הקורסים שלי' ובחרו את שמכם.",
+                                         403, "no_roster_name")
+                return linked, None
             return u.full_name, None
         if c and c.owner_id and not c.allow_guests:
             return None, ctx.err("יש להתחבר לחשבון הסטודנט כדי להגיש.", 401, "login_required")
@@ -189,7 +195,10 @@ def register(app, ctx):
         """Open assignments of this lecture's course, for a student checked in to THIS lecture
         (name + device). Lecture without a course -> empty list."""
         u = ctx.current_user() if hasattr(ctx, "current_user") else None
-        name = u.full_name if u and u.role == "student" else request.args.get("name", "")   # account = identity
+        name = request.args.get("name", "")
+        if u and u.role == "student":                       # account = identity (its linked roster name)
+            cid0 = ctx.courses.course_of(sid) if hasattr(ctx, "courses") else None
+            name = (ctx.courses.linked_name(cid0, u.id) if cid0 else None) or u.full_name
         if not ctx.is_checked_in(sid, name, request.args.get("device_id", "")):
             return ctx.err("רק מי שנרשם להרצאה הזו", 403, "not_checked_in")
         courses = getattr(ctx, "courses", None)

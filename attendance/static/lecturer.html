@@ -170,7 +170,8 @@
             <button id="joinCopy" class="secondary" type="button">📋 העתק קישור הצטרפות</button>
             <label class="switch"><button id="guestsSwitch" type="button" role="switch" aria-checked="false"></button>
               <span>לאפשר רישום בלי חשבון (בחירת שם)</span></label>
-            <label for="rosterFile">ייבוא רשימת סטודנטים (CSV עם עמודה name) – לא חובה</label>
+            <label for="rosterFile">ייבוא רשימת הקורס (CSV) – לא חובה</label>
+            <p class="hint">עמודה <b>name</b> (חובה) ועמודה <b>email</b> (רשות): סטודנט שנרשם עם אותו מייל מקושר לשמו אוטומטית. בלי רשימה – הרשימה נבנית מהסטודנטים שמצטרפים.</p>
             <input id="rosterFile" type="file" accept=".csv,text/csv">
             <button id="rosterBtn" class="tertiary" type="button">ייבוא רשימה</button>
             <p id="rosterMsg" class="hint hidden"></p>
@@ -184,6 +185,17 @@
           <table class="data"><thead><tr><th>תאריך</th><th>הרצאה</th><th>נרשמו</th><th>מצב</th><th>דוח</th></tr></thead>
             <tbody id="lectures"></tbody></table>
         </div>
+      </div>
+      <!-- the course's own roster and the account links (items 7-8) -->
+      <div class="card" id="rosterCard" style="margin-top:16px">
+        <h2>👥 רשימת הקורס <span id="rosterCount" class="badge"></span></h2>
+        <div id="pendingBox" class="hidden">
+          <h3>ממתינים לאישור ("השם שלי לא ברשימה")</h3>
+          <div id="pendingList"></div>
+        </div>
+        <div id="rosterFlags"></div>
+        <p id="rosterEmpty" class="hint hidden">עדיין אין שמות ברשימה. ייבאו CSV, או שתפו את קוד ההצטרפות – כל סטודנט שמצטרף נוסף לרשימה.</p>
+        <table class="data"><thead><tr><th>שם</th><th>סטטוס</th><th></th></tr></thead><tbody id="rosterBody"></tbody></table>
       </div>
       <div class="card" style="margin-top:16px">
         <h2>סיכום קורס – נוכחות לאורך ההרצאות</h2>
@@ -422,6 +434,7 @@
     if (!r.ok) { $("courseInfo").textContent = "אין הרשאה / הקורס לא נמצא"; return; }
     const d = await r.json();
     showJoin(d);
+    loadRoster();
     $("noLectures").classList.toggle("hidden", d.lectures.length > 0);
     const L = ["תאריך", "הרצאה", "נרשמו", "מצב", "דוח"];
     $("lectures").replaceChildren(...d.lectures.map((l) => {
@@ -480,6 +493,48 @@
     };
   });
   setInterval(() => { if (!$("tab-course").classList.contains("hidden")) loadCourse(); }, 10000);
+
+  // ---------------- the course roster: "🔗 מקושר" / "טרם הצטרף", unlink, waiting students, flags ----------------
+  async function loadRoster() {
+    const c = currentCourse();
+    if (!c) return;
+    const r = await fetch(`/api/courses/${c.id}/roster`, { headers: { "X-Course-Key": c.key } });
+    if (!r.ok) { $("rosterCard").classList.add("hidden"); return; }
+    $("rosterCard").classList.remove("hidden");
+    const d = await r.json();
+    $("rosterCount").textContent = `${d.joined} מתוך ${d.total} הצטרפו`;
+    $("rosterEmpty").classList.toggle("hidden", d.total > 0);
+    const post = (path, body) => fetch(`/api/courses/${c.id}${path}`, { method: "POST", headers: courseH(c),
+      body: JSON.stringify(body || {}) }).then(loadRoster);
+    $("rosterBody").replaceChildren(...d.names.map((n) => {
+      let btn = "";
+      if (n.linked) {
+        btn = document.createElement("button");
+        btn.type = "button"; btn.className = "tertiary"; btn.textContent = "ביטול קישור";
+        btn.onclick = () => { if (confirm(`לבטל את הקישור של '${n.name}' לחשבון? הסטודנט יצטרך לבחור את שמו מחדש.`)) post("/roster/unlink", { name: n.name }); };
+      }
+      return cellRow([n.name, n.linked ? "🔗 מקושר" : "טרם הצטרף", btn], ["שם", "סטטוס", ""]);
+    }));
+    $("pendingBox").classList.toggle("hidden", !d.pending.length);
+    $("pendingList").replaceChildren(...d.pending.map((p) => {
+      const row = document.createElement("div");
+      row.className = "row";
+      const who = document.createElement("span");
+      who.textContent = p.full_name;
+      const ok = document.createElement("button"); ok.type = "button"; ok.className = "secondary"; ok.textContent = "אישור והוספה לרשימה";
+      ok.onclick = () => post(`/pending/${encodeURIComponent(p.user_id)}/approve`);
+      const no = document.createElement("button"); no.type = "button"; no.className = "danger"; no.textContent = "דחייה";
+      no.onclick = () => { if (confirm(`לדחות את הבקשה של '${p.full_name}'?`)) post(`/pending/${encodeURIComponent(p.user_id)}/reject`); };
+      row.append(who, ok, no);
+      return row;
+    }));
+    $("rosterFlags").replaceChildren(...d.flags.slice(-5).map((f) => {
+      const p = document.createElement("p");
+      p.className = "warn-text";
+      p.textContent = `🚩 ${f.created_at.slice(11, 16)} · ${f.detail}`;
+      return p;
+    }));
+  }
 
   // ---------------- accounts: join code + QR, guests switch, roster import (owned courses) ----------------
   let joinDrawn = "";

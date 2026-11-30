@@ -98,15 +98,15 @@ def register(app, ctx):
         out = []
         for c in courses.courses_of_member(u.id):
             sids = courses.session_ids(c.id)
-            present = sum(1 for sid in sids if any(r.student_name == u.full_name
-                                                   for r in ctx.registry.registrations(sid)))
-            item = {"id": c.id, "name": c.name, "attendance": {
+            me = courses.linked_name(c.id, u.id) or u.full_name       # my name in this course's roster
+            present = sum(1 for sid in sids if any(r.student_name == me for r in ctx.registry.registrations(sid)))
+            item = {"id": c.id, "name": c.name, "link": ctx.link_state(c, u), "attendance": {
                 "present": present, "total": len(sids), "percent": round(100 * present / len(sids)) if sids else 0},
                 "assignments": [], "reviews": []}
             if hw:
                 open_ids = {a.id for a in hw.repo.open_assignments(c.id)}   # only open ones (same rule as the phone)
                 for a in hw.repo.assignments(c.id):
-                    mine = next((s for s in hw.repo.submissions(a.id) if s.name == u.full_name), None)
+                    mine = next((s for s in hw.repo.submissions(a.id) if s.name == me), None)
                     if a.id in open_ids:
                         item["assignments"].append({"id": a.id, "title": a.title, "deadline": a.deadline,
                                                     "closed": a.closed, "submitted": mine is not None,

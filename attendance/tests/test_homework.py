@@ -125,6 +125,7 @@ def _submit(c, aid, name, device="dev-" , url=None, text=""):
 @pytest.fixture
 def setup(client):
     cid, h = _course(client)
+    _import_roster(client, cid, h["X-Course-Key"], ROSTER)          # the course's own roster
     aid = _assignment(client, cid, h).get_json()["assignment_id"]
     return client, cid, h, aid
 
@@ -382,3 +383,12 @@ def test_pages_exist_and_use_text_content(client):
     assert "innerHTML" not in js
     plugins = client.get("/api/plugins?page=course").get_json()["scripts"]
     assert "/static/plugins/homework.course.js" in plugins
+
+
+def _import_roster(client, cid, key, names):
+    """Items 7-8: a course uses ITS OWN roster (CSV import), no longer the global file."""
+    import io as _io
+    csv = ("name\n" + "\n".join(names) + "\n").encode("utf-8")
+    r = client.post(f"/api/courses/{cid}/roster", headers={"X-Course-Key": key},
+                    data={"file": (_io.BytesIO(csv), "r.csv")}, content_type="multipart/form-data")
+    assert r.get_json()["ok"]

@@ -164,7 +164,15 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
     # ---------------- public API ----------------
     @app.get("/api/roster")
     def api_roster():
-        """Names for the student's name picker (public: names only, no IDs)."""
+        """Names for the student's name picker (public: names only, no IDs). ?sid=<lecture> or
+        ?aid=<assignment> -> that course's OWN roster; nothing -> the global file (lectures without a course)."""
+        sid, aid = request.args.get("sid"), request.args.get("aid")
+        if sid and registry.get_session(sid):
+            return jsonify({"names": ctx.roster_for(sid).names})
+        hw = getattr(ctx, "homework", None)
+        a = hw.repo.get_assignment(aid) if aid and hw else None
+        if a and hasattr(ctx, "roster_of_course"):
+            return jsonify({"names": ctx.roster_of_course(ctx.courses.get(a.course_id)).names})
         return jsonify({"names": roster.names})
 
     @app.get("/api/plugins")

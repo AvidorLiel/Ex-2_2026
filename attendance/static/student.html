@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/plugins.js"></script>
   <script src="/static/auth.js"></script>
+  <script src="/static/name_match.js"></script>
 </head>
 <body>
 <header class="app-header"><div class="inner"><span class="brand">נוכחות חכמה</span><span class="page-name">האזור שלי</span></div></header>
@@ -51,6 +52,7 @@
       const tile = (n, label) => { const t = el("div", undefined, "stat"); t.append(el("b", n), el("span", label)); return t; };
       stats.append(tile(`${a.percent}%`, "נוכחות"), tile(`${a.present}/${a.total}`, "הרצאות"));
       card.appendChild(stats);
+      card.appendChild(linkBox(c));
       card.appendChild(el("h3", "מטלות"));
       if (!c.assignments.length) card.appendChild(el("p", "אין מטלות בקורס כרגע.", "hint"));
       c.assignments.forEach((x) => {
@@ -70,6 +72,40 @@
       }
       return card;
     }));
+  }
+  // My name in this course's roster: linked / waiting for the lecturer / pick it (only unclaimed names)
+  function linkBox(c) {
+    const box = el("div");
+    const L = c.link || {};
+    if (L.linked_name) { box.appendChild(el("p", `🔗 השם שלך ברשימת הקורס: ${L.linked_name}`, "hint")); return box; }
+    if (L.pending) { box.appendChild(el("p", "⏳ ממתין לאישור המרצה (\"השם שלי לא ברשימה\").", "hint")); return box; }
+    box.appendChild(el("h3", "בחרו את שמכם ברשימת הקורס"));
+    const q = el("input"); q.type = "text"; q.placeholder = "הקלידו חלק מהשם"; q.id = `pick-${c.id}`;
+    q.setAttribute("aria-label", "חיפוש השם שלי");
+    const picks = el("div", undefined, "picks");
+    const draw = () => {
+      const { names } = NameMatch.matchNames(L.names || [], q.value || "");
+      picks.replaceChildren(...(q.value.trim() ? names : (L.names || []).slice(0, 8)).map((n) => {
+        const b = el("button", n, "pick"); b.type = "button";
+        b.onclick = async () => {
+          const r = await fetch(`/api/courses/${c.id}/claim`, { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: n }) });
+          const d = await r.json();
+          if (!d.ok) return ATT_FIELD_ERROR(q, d.error);
+          load();
+        };
+        return b;
+      }));
+    };
+    q.addEventListener("input", draw);
+    const none = el("button", "השם שלי לא ברשימה", "tertiary"); none.type = "button";
+    none.onclick = async () => {
+      await fetch(`/api/courses/${c.id}/pending`, { method: "POST" });
+      load();
+    };
+    box.append(q, picks, none);
+    draw();
+    return box;
   }
   async function join(code) {
     const r = await fetch("/api/enroll", { method: "POST", headers: { "Content-Type": "application/json" },

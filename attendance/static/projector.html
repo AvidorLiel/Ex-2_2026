@@ -40,7 +40,7 @@
   // It uses PUBLIC_BASE_URL from the server when set (the https tunnel address), because a
   // projector opened via http://localhost would otherwise send phones to "localhost".
   function showJoin(base) {
-    const joinUrl = base.replace(/\/+$/, "") + "/scan";
+    const joinUrl = base.replace(/\/+$/, "") + "/scan?s=" + encodeURIComponent(sid);   // this lecture's course roster
     document.getElementById("url").textContent = joinUrl;
     new QRCode(document.getElementById("join"), { text: joinUrl, width: 180, height: 180 });
   }

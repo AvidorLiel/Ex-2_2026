@@ -152,7 +152,9 @@
   });
   $("changeBtn").onclick = showSearch;
 
-  fetch("/api/roster").then(r => r.json()).then(d => {
+  // ?s=<lecture> (from the projector's join QR): the name picker shows that course's own roster
+  const lectureParam = new URLSearchParams(location.search).get("s");
+  fetch("/api/roster" + (lectureParam ? `?sid=${encodeURIComponent(lectureParam)}` : "")).then(r => r.json()).then(d => {
     roster = d.names || [];
     if (account) return;
     const saved = store.get("att_name");

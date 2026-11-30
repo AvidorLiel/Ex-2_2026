@@ -266,7 +266,7 @@
     updateButton();
   }).catch(() => { show("המטלה לא נמצאה.", false); $("formCard").classList.add("hidden"); });
 
-  fetch("/api/roster").then((r) => r.json()).then((d) => {
+  fetch(`/api/roster?aid=${encodeURIComponent(aid)}`).then((r) => r.json()).then((d) => {   // this course's roster
     roster = d.names || [];
     if (account) return;
     const saved = store.get("att_name");
