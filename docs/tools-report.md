@@ -84,7 +84,7 @@ This report lists the tools used to build and demo Feature 1 (Smart Verifiable A
 
 **How we tested it.** Unit tests in `test_core.py` / `test_fr_coverage.py` open the generated workbook and check sheets and content.
 
-**Real result.** Automated tests pass. University Wi-Fi rehearsal: the Summary sheet was correct (104 in the roster, 2 scans, manual count 2, GREEN, 1 suspicious attempt). Attendance sheet: not recorded – TBD.
+**Real result.** Automated tests pass. University Wi-Fi rehearsal: the Summary sheet was correct (104 in the roster, 2 scans, manual count 2, GREEN, 1 suspicious attempt). Attendance sheet: not recorded – TBD. Flags sheet: not checked – TBD.
 
 **Decision.** Used.
 
@@ -145,15 +145,15 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 | Projector "join" QR shows the `https://` address | **Confirmed**: `https://formed-photo-pharmacy-everyone.trycloudflare.com/scan`, not localhost |
 | Samsung Galaxy S23 Ultra / Chrome: check-in | **Succeeded** (one of the 2 scans); its later attempt to register a second name was blocked |
 | iPhone 13 Pro / Safari (iOS version not recorded) | Check-in **succeeded** (the second of the 2 scans), so the name picker and the camera worked. Opening the page via the normal camera + join QR: not recorded – TBD |
-| Device reuse (same phone, second name) | **Blocked**; **1 suspicious attempt** shown on the lecturer page and in the Flags sheet |
+| Device reuse (same phone, second name) | **Blocked**; **1 suspicious attempt** shown on the lecturer page ("1 ניסיונות רישום חשודים") and counted in the Excel Summary sheet (1). Flags sheet: not checked – TBD |
 | Photo `class_p32` (true count 45) | 1st try failed with "אין חיבור לשרת" (transient; cause not investigated); 2nd try succeeded: **41 people** (error −4), method `gemini` |
 | Trust level after the photo | **YELLOW**, trust score **5/100** (more people in the photo than check-ins, as FR-12 defines) |
 | GREEN after a manual count of 2 | **GREEN**, trust score **100**, explanation "difference 0, tolerance ±2" (seen in the Excel Summary sheet) |
-| Excel report | **Summary sheet correct** (104 in the roster, 2 scans, manual count 2, GREEN, 1 suspicious attempt). Attendance sheet: not recorded – TBD. Flags sheet: the suspicious attempt was reported in it; the rest was not recorded – TBD |
+| Excel report | **Summary sheet correct** (104 in the roster, 2 scans, manual count 2, GREEN, 1 suspicious attempt). Attendance sheet: not recorded – TBD. Flags sheet: not checked – TBD |
 | Other problems | None besides the one transient "אין חיבור לשרת" on the first photo count |
-| Projector after the rehearsal | Later showed "אין הרשאה / ההרצאה לא נמצאה" and the QR stopped changing. The server was **not** restarted and the lecture was still open in `attendance.db`. Server log + tunnel log: the tunnel lost its network connection for ~36 s (12:44:18–12:44:54); during the drop Cloudflare answered with an error page, and the projector shows this message for any failed answer and does not clear it afterwards. From 12:45 the projector asked for a new QR only once a minute: the browser slows timers of a hidden / background tab. The first, failed photo count is not in the server log at all, so it most likely happened during the same tunnel drop. |
+| Projector after the rehearsal | Later showed "אין הרשאה / ההרצאה לא נמצאה" and the QR stopped changing. The server was **not** restarted and the lecture was still open in `attendance.db`. Cause (server log + tunnel log): the tunnel lost its network connection for ~36 s (12:44:18–12:44:54); Cloudflare answered with an error page, and the projector showed this message for any failed answer and never cleared it; a hidden tab refreshed only once a minute. The first, failed photo count is not in the server log, so it most likely happened during the same drop. **Fixed** (branch `fix/projector-network-error`): network / non-JSON / 5xx answers show "בעיית רשת – מנסה שוב...", the message clears after the next good refresh, and the projector refreshes at once when its tab becomes visible again. |
 
-**Decision.** Used for the demo, with the tunnel started early and campus Wi-Fi. A quick tunnel can drop for a few seconds (seen once in the rehearsal, ~36 s); the server and the open lecture are not affected, but pages may show an error until the next successful request.
+**Decision.** Used for the demo, with the tunnel started early and campus Wi-Fi. A quick tunnel can drop for a few seconds (seen once in the rehearsal, ~36 s); the server and the open lecture are not affected. Since `fix/projector-network-error` the projector then shows "בעיית רשת – מנסה שוב..." and clears it by itself after the next good refresh.
 
 ## 8. pytest
 
@@ -163,7 +163,7 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 
 **How we tested it.** Test files in `attendance/tests/`: `test_core.py` (unit), `test_api.py` (integration through the Flask test client), `test_fr_coverage.py` (FR coverage), `test_robustness.py` (regressions for found bugs), `test_compare_headcount.py`, `test_gemini_latency.py`, `test_name_picker.py`, and `test_docs_traceability.py`. The docs traceability tests check that every SRS FR id appears in the testing strategy, every use case cites a real FR, every core class appears in the diagrams, and every SoW row marked "Done" points to a file that exists. Tests run offline: Gemini's HTTP call and the YOLO module are faked, and time is injected.
 
-**Real result.** `python -m pytest -q` → **201**.
+**Real result.** `python -m pytest -q` → **207**.
 
 **Decision.** Used. All tests must pass before every commit.
 

@@ -36,10 +36,11 @@
 | `attendance/tests/test_public_url.py` | Join QR uses `PUBLIC_BASE_URL` via `GET /api/config`; lecturer page warns when opened via localhost (see §6) | 6 |
 | `attendance/tests/test_red_retake_hint.py` | RED trust level adds the retake-photo hint on the lecturer page and in the Excel summary (see §6) | 8 |
 | `attendance/tests/test_readme_links.py` | Every relative link in the root README exists, and README links every `docs/*.md` | 24 |
+| `attendance/tests/test_projector_network_error.py` | Projector: network / non-JSON / 5xx → "בעיית רשת – מנסה שוב...", "אין הרשאה" only for a JSON 403/404, message cleared after a good refresh, refresh when the tab becomes visible (see §6) | 6 |
 | `attendance/tests/test_docs_traceability.py` | Docs traceability checks (from branch `feature/traceability-tests`) | 45 |
 
 **Measured result** (2026-11-30, Windows, Python venv, opencv-python 4.14.0):
-`21 + 6 + 33 + 14 + 6 + 10 + 28 + 6 + 8 + 24 + 45 = 201 tests → 201 passed, 0 xfailed` (`python -m pytest -q`).
+`21 + 6 + 33 + 14 + 6 + 10 + 28 + 6 + 8 + 24 + 6 + 45 = 207 tests → 207 passed, 0 xfailed` (`python -m pytest -q`).
 
 How to run:
 1. `cd attendance`
@@ -151,6 +152,8 @@ Planned approach if implemented: the same pattern as Feature 1. Unit tests per n
 
 **Fixed weakness (found in the headcount evaluation):** Gemini once undercounted an honest class by 7 (`headcount-results.md` §7) → a false RED. With RED the lecturer page and the Excel summary now add "ייתכן שהספירה מהתמונה חסרה – מומלץ לצלם שוב מזווית שרואים את כל השורות" (`TrustResult.hint`, branch `fix/red-retake-hint`). Tests: `tests/test_red_retake_hint.py`.
 
+**Fixed bug (found in the university Wi-Fi rehearsal):** after a ~36 s tunnel drop the projector showed "אין הרשאה / ההרצאה לא נמצאה" (its message for any failed answer) and never cleared it; a hidden tab refreshed only once a minute. Fix (branch `fix/projector-network-error`): network errors and non-JSON / 5xx answers show "בעיית רשת – מנסה שוב..."; "אין הרשאה" only for a JSON 403/404 from our server; the message clears after the next good refresh; the page refreshes when its tab becomes visible again. Tests: `tests/test_projector_network_error.py` (page source + real JSON 403 answers; the JavaScript itself is not executed).
+
 **Known limitation:** two students with exactly the same name in `students.csv` appear once (`Roster` drops duplicates), so only one of them can check in. Workaround: add a distinguishing letter in the CSV.
 
 **Observations (no test marked as failing, because the SRS does not require otherwise):**
@@ -173,12 +176,12 @@ Planned approach if implemented: the same pattern as Feature 1. Unit tests per n
 
 | AC | Check | Result |
 |---|---|---|
-| AC-1 All automated tests pass | `python -m pytest -q` | 201 passed, 0 xfailed (incl. the 27 original tests) |
+| AC-1 All automated tests pass | `python -m pytest -q` | 207 passed, 0 xfailed (incl. the 27 original tests) |
 | AC-2 1 tap (saved name) / ≤3 taps (first time) | Manual on a phone | TBD |
 | AC-3 QR older than two periods rejected | `test_core.py::test_token_valid_now_and_in_grace_window` + manual | Automated: pass. Manual: TBD |
 | AC-4 Report with Summary/Attendance/Flags, every roster student | `test_core.py::test_report_has_all_students_and_status`, `test_fr_coverage.py::test_fr14_report_filename_rtl_and_summary_fields` + open the file | Automated: pass. Manual: TBD |
 | AC-5 Trust level + 0–100 score after headcount | `test_fr_coverage.py::test_fr9_status_fields_and_last_8_recent`, `test_api.py::test_full_lecture_flow` + manual | Automated: pass. Manual: pass – rehearsal: YELLOW with score 5/100 after the photo |
-| AC-6 Second student from same phone rejected and in Flags sheet | `test_core.py::test_report_has_all_students_and_status`, `test_fr_coverage.py::test_fr7_both_duplicate_rules_return_409_and_flag` + manual | Automated: pass. Manual: pass – rehearsal: blocked, 1 suspicious attempt on the lecturer page and in the Flags sheet |
+| AC-6 Second student from same phone rejected and in Flags sheet | `test_core.py::test_report_has_all_students_and_status`, `test_fr_coverage.py::test_fr7_both_duplicate_rules_return_409_and_flag` + manual | Automated: pass. Manual: pass – rehearsal: blocked, 1 suspicious attempt on the lecturer page and counted in the Summary sheet; Flags sheet: not checked – TBD |
 | AC-7 Works on real phones over HTTPS | Manual §8 | Pass on Wi-Fi: S23 Ultra / Chrome (home + university Wi-Fi), iPhone 13 Pro / Safari (university Wi-Fi). Cellular data: failed (page did not open) |
 | AC-8 Full flow in ≤10 minutes | Demo rehearsal | TBD |
 
@@ -195,7 +198,7 @@ Setup: `python app.py`, then `cloudflared tunnel --url http://localhost:5000`; o
 | M5 | Scan the QR on the projector from ~3 m / back row | Check-in success message (FR-5) | TBD | TBD |
 | M6 | Scan the QR with the normal camera app | Plain text `ATT:…`, no link opens (T2) | TBD | TBD |
 | M7 | Photo of the QR, scanned from the photo after >20 s | Rejected "code changed" (FR-3, AC-3) | TBD | TBD |
-| M8 | Same phone, second name | Rejected; appears in Flags (FR-7, AC-6) | Pass (S23 Ultra, rehearsal): blocked, 1 suspicious attempt on the lecturer page | Not tested |
+| M8 | Same phone, second name | Rejected; appears in Flags (FR-7, AC-6) | Pass (S23 Ultra, rehearsal): blocked, 1 suspicious attempt on the lecturer page and in the Summary sheet; Flags sheet: not checked – TBD | Not tested |
 | M9 | Taps count: saved name / first time | 1 / ≤3 taps (AC-2) | TBD | TBD |
 
 | # | Lecturer / projector test | Expected | Result |
@@ -208,7 +211,7 @@ Setup: `python app.py`, then `cloudflared tunnel --url http://localhost:5000`; o
 | M15 | Model fails (no internet / no key) | Error suggests manual entry; manual count saves with method `manual` (FR-10, FR-11) | Observed once (transient "אין חיבור לשרת", manual entry suggested); pressing again worked |
 | M16 | Trust colour GREEN / YELLOW / RED on screen with a manual count | Matches FR-12 | Pass: YELLOW after the photo (41 heads, 2 scans, score 5/100); GREEN after a manual count of 2 (score 100, "difference 0, tolerance ±2") |
 | M17 | Close registration | Projector dims the QR and shows "registration closed"; scans rejected (FR-13) | TBD |
-| M18 | Download the report and open it in Excel | Three Hebrew sheets, right-to-left, colours, all students present/absent (FR-14, AC-4) | Summary sheet correct (104 roster, 2 scans, manual 2, GREEN, 1 suspicious attempt); Attendance sheet: not recorded – TBD |
+| M18 | Download the report and open it in Excel | Three Hebrew sheets, right-to-left, colours, all students present/absent (FR-14, AC-4) | Summary sheet correct (104 roster, 2 scans, manual 2, GREEN, 1 suspicious attempt); Attendance sheet: not recorded – TBD; Flags sheet: not checked – TBD |
 | M19 | Restart the server during a lecture | Lecturer page restores the open lecture; check-ins kept (NFR-12) | TBD |
 | M20 | Full flow timed | ≤10 minutes (AC-8) | TBD |
 | M21 | Backup: recorded video of the flow exists | Plays on the class computer | TBD |

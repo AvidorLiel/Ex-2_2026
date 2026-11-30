@@ -67,7 +67,7 @@ Do this **before** the class starts. The tunnel must be up at least 10 minutes b
 - **Asymmetric trust rule.** tolerance = max(2, 10% of headcount); scans > heads + tolerance → **RED**; heads > scans + tolerance → **YELLOW**; else **GREEN**. RED means possible fraud; YELLOW only means someone present did not scan.
 - **Strategy pattern.** `HeadcountService` delegates to a counter: `GeminiCounter`, `YoloCounter` or `OpenCVFaceCounter`, chosen by `HEADCOUNT_PROVIDER`; manual entry always works. A new model is added without touching the rest of the code.
 - **Privacy.** The class photo is kept in memory only and never saved; no face recognition, only a number. The real roster (`roster/students.csv`) and `.env` are git-ignored and never committed; only names are used, no ID numbers.
-- **TDD.** Tests were written first; 201 automated tests, including docs traceability tests (SRS ↔ testing strategy ↔ diagrams ↔ SoW ↔ README links).
+- **TDD.** Tests were written first; 207 automated tests, including docs traceability tests (SRS ↔ testing strategy ↔ diagrams ↔ SoW ↔ README links).
 - **Real measured results.** Default model `gemini-3.5-flash-lite` with thinking `high`: 7.4-8.6 s per photo through the real endpoint, mean absolute error 2.6 people; OpenCV and YOLO found only about a third of the students ([headcount-results.md](headcount-results.md)).
 
 ---
@@ -80,7 +80,8 @@ Do this **before** the class starts. The tunnel must be up at least 10 minutes b
 | Counting fails ("אין חיבור לשרת", HTTP 503 / timeout) | **If counting fails, press again; if it fails twice, enter the number manually** (FR-11). In the rehearsal the 1st try failed with "אין חיבור לשרת" and the 2nd try worked. There is no automatic switch to OpenCV/YOLO, on purpose (they undercount → false RED). |
 | A phone camera is blocked | Explain: browsers allow the camera only on HTTPS. Make sure the phone opened the `https://....trycloudflare.com` address (the join QR), not `localhost` or `http://`. |
 | RED caused by an undercount in the photo | The lecturer page shows "ייתכן שהספירה מהתמונה חסרה – מומלץ לצלם שוב מזווית שרואים את כל השורות": retake the photo from the front, at head height, with all rows in the frame and away from the projector light; or enter the number manually. |
-| Projector shows "אין הרשאה / ההרצאה לא נמצאה" or the QR stops changing | Seen once in the rehearsal after a ~36 s tunnel drop (the server and the lecture were fine). Reload the projector page (F5) and keep its tab in front, full screen: a hidden tab refreshes the QR only once a minute. If it still fails: open a new lecture and reopen the projector. |
+| Projector shows "בעיית רשת – מנסה שוב..." | The tunnel or Wi-Fi dropped for a moment (seen once in the rehearsal, ~36 s; the server and the lecture were fine). Wait: the message clears by itself after the next good refresh. Keep the projector tab in front, full screen (a hidden tab refreshes slowly; it refreshes at once when shown again). If it does not clear within a minute, check the tunnel terminal. |
+| Projector shows "אין הרשאה / ההרצאה לא נמצאה" | A real answer from our server: wrong key or unknown lecture (for example the server was restarted from another folder). Open a new lecture and reopen the projector from the lecturer page. |
 | A phone shows "no network connection" | It is probably on cellular data; switch it to the campus Wi-Fi. |
 | A student is not in the roster | They cannot check in; mention it as a known limitation (the lecturer edits the CSV). |
 
@@ -101,7 +102,7 @@ Do this **before** the class starts. The tunnel must be up at least 10 minutes b
 6. **Q: Can one student check in several friends from one phone?**
    A: No. One student per device per lecture; the attempt is rejected and appears in the Flags sheet. Clearing browser data creates a new device id, but then the headcount catches the extra scans.
 7. **Q: How did you test it?**
-   A: TDD with pytest: 201 automated tests (unit, API integration, robustness, docs traceability), plus real tests on a phone and on real class photos.
+   A: TDD with pytest: 207 automated tests (unit, API integration, robustness, docs traceability), plus real tests on a phone and on real class photos.
 8. **Q: Why not integrate with Moodle or the university portal?**
    A: The assignment guidelines exclude Moodle, Zoom and "מידע אישי". The lecturer gets a plain Excel file that can be uploaded anywhere.
 9. **Q: What happened to the Docker / React platform in the repository?**
