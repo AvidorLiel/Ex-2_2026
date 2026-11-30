@@ -35,7 +35,7 @@ This report lists the tools used to build and demo Feature 1 (Smart Verifiable A
 **How we tested it.** Loaded from unpkg, version 2.3.8:
 `<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>`. Tested on a real phone through the cloudflared HTTPS tunnel (see §7). The page checks `window.isSecureContext` and shows "המצלמה חסומה: האתר חייב לרוץ ב-https" when the page is not on HTTPS.
 
-**Real result.** Samsung Galaxy S23 Ultra / Chrome on home Wi-Fi: the camera opened, the QR was read and the check-in succeeded. University Wi-Fi rehearsal (2026-11-30): see §7. iPhone / Safari: not reported – TBD.
+**Real result.** Samsung Galaxy S23 Ultra / Chrome on home Wi-Fi: the camera opened, the QR was read and the check-in succeeded. University Wi-Fi rehearsal (2026-11-30): Samsung S23 Ultra / Chrome and iPhone 13 Pro / Safari both checked in (see §7).
 
 **Decision.** Used. It needs HTTPS and internet access to the CDN (risk listed in the SoW §8).
 
@@ -84,7 +84,7 @@ This report lists the tools used to build and demo Feature 1 (Smart Verifiable A
 
 **How we tested it.** Unit tests in `test_core.py` / `test_fr_coverage.py` open the generated workbook and check sheets and content.
 
-**Real result.** Automated tests pass. University Wi-Fi rehearsal: the Flags sheet showed the suspicious device-reuse attempt; full check of the 3 sheets: not reported – TBD.
+**Real result.** Automated tests pass. University Wi-Fi rehearsal: the Summary sheet was correct (104 in the roster, 2 scans, manual count 2, GREEN, 1 suspicious attempt). Attendance sheet: not recorded – TBD.
 
 **Decision.** Used.
 
@@ -134,7 +134,7 @@ Full numbers: [headcount-results.md](headcount-results.md). Code: `attendance/co
 | Phone 1 (Liel): Samsung Galaxy S23 Ultra (Android) / Chrome | Cellular data | Page did **not** open ("no network connection"). Mitigation: campus Wi-Fi + start the tunnel ≥10 minutes before the demo |
 | Laptop + phones | University Wi-Fi | Rehearsal done – see the table below |
 | Phone 2 (Sagi) | — | Not tested yet – TBD |
-| iPhone / Safari | University Wi-Fi | Not reported – TBD |
+| iPhone 13 Pro / Safari (iOS version not recorded) | University Wi-Fi | Check-in succeeded (see the table below) |
 
 Edge cases (comma search, unknown name, editing after selection, remembered name, a second name from the same phone) were **not tested on the phone**; they are covered by automated tests.
 
@@ -142,17 +142,18 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 
 | Item | Result |
 |---|---|
-| Projector "join" QR shows the `https://` address | Not reported – TBD |
-| Samsung Galaxy S23 Ultra / Chrome: check-in | Not reported – TBD |
-| iPhone (model, iOS version) / Safari: join QR via the normal camera opens the page; name picker; camera; check-in | Not reported – TBD |
+| Projector "join" QR shows the `https://` address | **Confirmed**: `https://formed-photo-pharmacy-everyone.trycloudflare.com/scan`, not localhost |
+| Samsung Galaxy S23 Ultra / Chrome: check-in | **Succeeded** (one of the 2 scans); its later attempt to register a second name was blocked |
+| iPhone 13 Pro / Safari (iOS version not recorded) | Check-in **succeeded** (the second of the 2 scans), so the name picker and the camera worked. Opening the page via the normal camera + join QR: not recorded – TBD |
 | Device reuse (same phone, second name) | **Blocked**; **1 suspicious attempt** shown on the lecturer page and in the Flags sheet |
 | Photo `class_p32` (true count 45) | 1st try failed with "אין חיבור לשרת" (transient; cause not investigated); 2nd try succeeded: **41 people** (error −4), method `gemini` |
 | Trust level after the photo | **YELLOW**, trust score **5/100** (more people in the photo than check-ins, as FR-12 defines) |
-| GREEN after a manual count of 2 | Not reported – TBD |
-| Excel report: 3 sheets correct | Not reported – TBD (the Flags sheet did show the suspicious attempt) |
-| Other problems | Not reported – TBD |
+| GREEN after a manual count of 2 | **GREEN**, trust score **100**, explanation "difference 0, tolerance ±2" (seen in the Excel Summary sheet) |
+| Excel report | **Summary sheet correct** (104 in the roster, 2 scans, manual count 2, GREEN, 1 suspicious attempt). Attendance sheet: not recorded – TBD. Flags sheet: the suspicious attempt was reported in it; the rest was not recorded – TBD |
+| Other problems | None besides the one transient "אין חיבור לשרת" on the first photo count |
+| Projector after the rehearsal | Later showed "אין הרשאה / ההרצאה לא נמצאה" and the QR stopped changing. The server was **not** restarted and the lecture was still open in `attendance.db`. Server log + tunnel log: the tunnel lost its network connection for ~36 s (12:44:18–12:44:54); during the drop Cloudflare answered with an error page, and the projector shows this message for any failed answer and does not clear it afterwards. From 12:45 the projector asked for a new QR only once a minute: the browser slows timers of a hidden / background tab. The first, failed photo count is not in the server log at all, so it most likely happened during the same tunnel drop. |
 
-**Decision.** Used for the demo, with the tunnel started early and campus Wi-Fi.
+**Decision.** Used for the demo, with the tunnel started early and campus Wi-Fi. A quick tunnel can drop for a few seconds (seen once in the rehearsal, ~36 s); the server and the open lecture are not affected, but pages may show an error until the next successful request.
 
 ## 8. pytest
 
@@ -197,7 +198,7 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 
 **Fix (branch `fix/public-url`).** A new setting `PUBLIC_BASE_URL` in `attendance/.env` (example in `.env.example`). A small endpoint `GET /api/config` returns it. The projector uses it for the join QR and the printed URL when it is set, else `location.origin`. The lecturer page shows the warning "סטודנטים לא יוכלו להיכנס דרך localhost – פתחו דרך כתובת ה-https" when it is opened through localhost and `PUBLIC_BASE_URL` is empty.
 
-**Real result.** Phone retest after the fix (university Wi-Fi rehearsal): whether the join QR showed `https://` was not reported – TBD.
+**Real result.** Phone retest after the fix (university Wi-Fi rehearsal): the join QR showed `https://formed-photo-pharmacy-everyone.trycloudflare.com/scan`, not localhost – **confirmed**.
 
 ## 12. Rejected alternative: Sagi's Docker/Postgres/Redis/React prototype (KISS)
 

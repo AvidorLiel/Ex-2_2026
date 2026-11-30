@@ -179,7 +179,7 @@ Planned approach if implemented: the same pattern as Feature 1. Unit tests per n
 | AC-4 Report with Summary/Attendance/Flags, every roster student | `test_core.py::test_report_has_all_students_and_status`, `test_fr_coverage.py::test_fr14_report_filename_rtl_and_summary_fields` + open the file | Automated: pass. Manual: TBD |
 | AC-5 Trust level + 0–100 score after headcount | `test_fr_coverage.py::test_fr9_status_fields_and_last_8_recent`, `test_api.py::test_full_lecture_flow` + manual | Automated: pass. Manual: pass – rehearsal: YELLOW with score 5/100 after the photo |
 | AC-6 Second student from same phone rejected and in Flags sheet | `test_core.py::test_report_has_all_students_and_status`, `test_fr_coverage.py::test_fr7_both_duplicate_rules_return_409_and_flag` + manual | Automated: pass. Manual: pass – rehearsal: blocked, 1 suspicious attempt on the lecturer page and in the Flags sheet |
-| AC-7 Works on real phones over HTTPS | Manual §8 | S23 Ultra / Chrome on home Wi-Fi: pass. University Wi-Fi rehearsal per device and iPhone: not reported – TBD |
+| AC-7 Works on real phones over HTTPS | Manual §8 | Pass on Wi-Fi: S23 Ultra / Chrome (home + university Wi-Fi), iPhone 13 Pro / Safari (university Wi-Fi). Cellular data: failed (page did not open) |
 | AC-8 Full flow in ≤10 minutes | Demo rehearsal | TBD |
 
 ## 8. Manual test checklist (demo)
@@ -188,27 +188,27 @@ Setup: `python app.py`, then `cloudflared tunnel --url http://localhost:5000`; o
 
 | # | Test | Expected | Android | iPhone |
 |---|---|---|---|---|
-| M1 | Open the `/scan` link through the cloudflared HTTPS address | Page loads, Hebrew RTL | Pass (S23 Ultra / Chrome, home Wi-Fi) | TBD |
-| M2 | Camera permission prompt on first Scan | Browser asks; after "Allow" the camera preview appears | Pass – camera opened (S23 Ultra / Chrome) | TBD |
+| M1 | Open the `/scan` link through the cloudflared HTTPS address | Page loads, Hebrew RTL | Pass (S23 Ultra / Chrome, home + university Wi-Fi) | Pass (iPhone 13 Pro / Safari, university Wi-Fi) |
+| M2 | Camera permission prompt on first Scan | Browser asks; after "Allow" the camera preview appears | Pass – camera opened (S23 Ultra / Chrome) | Pass – camera worked (iPhone 13 Pro, it checked in) |
 | M3 | Camera permission denied | A clear error message, no crash | TBD | TBD |
 | M4 | Pick a name; reload the page | Name is remembered (FR-4) | TBD | TBD |
 | M5 | Scan the QR on the projector from ~3 m / back row | Check-in success message (FR-5) | TBD | TBD |
 | M6 | Scan the QR with the normal camera app | Plain text `ATT:…`, no link opens (T2) | TBD | TBD |
 | M7 | Photo of the QR, scanned from the photo after >20 s | Rejected "code changed" (FR-3, AC-3) | TBD | TBD |
-| M8 | Same phone, second name | Rejected; appears in Flags (FR-7, AC-6) | Pass in the rehearsal (which phone was not recorded): blocked + in Flags | – (see the Android column) |
+| M8 | Same phone, second name | Rejected; appears in Flags (FR-7, AC-6) | Pass (S23 Ultra, rehearsal): blocked, 1 suspicious attempt on the lecturer page | Not tested |
 | M9 | Taps count: saved name / first time | 1 / ≤3 taps (AC-2) | TBD | TBD |
 
 | # | Lecturer / projector test | Expected | Result |
 |---|---|---|---|
 | M10 | Projector page full-screen; QR changes every 10 s; countdown bar and live count update | FR-2 | TBD |
-| M11 | Projector "join" QR opens `/scan` on a phone | FR-2 | Not reported – TBD |
+| M11 | Projector "join" QR opens `/scan` on a phone | FR-2 | Join QR showed the https address, not localhost (confirmed); opening it with a phone's normal camera: not recorded – TBD |
 | M12 | Lecturer page refreshes the count every 2 s; last names shown | FR-9 | TBD |
 | M13 | Class photo, good light, whole class in frame | Count close to the real number; method shown | Rehearsal, `class_p32` (true 45): 1st try "אין חיבור לשרת" (transient), 2nd try 41, method gemini |
 | M14 | Class photo, poor light / far back rows | Record the count vs. real number (tools report) | TBD |
 | M15 | Model fails (no internet / no key) | Error suggests manual entry; manual count saves with method `manual` (FR-10, FR-11) | Observed once (transient "אין חיבור לשרת", manual entry suggested); pressing again worked |
-| M16 | Trust colour GREEN / YELLOW / RED on screen with a manual count | Matches FR-12 | YELLOW shown (score 5/100); GREEN after a manual count: not reported – TBD |
+| M16 | Trust colour GREEN / YELLOW / RED on screen with a manual count | Matches FR-12 | Pass: YELLOW after the photo (41 heads, 2 scans, score 5/100); GREEN after a manual count of 2 (score 100, "difference 0, tolerance ±2") |
 | M17 | Close registration | Projector dims the QR and shows "registration closed"; scans rejected (FR-13) | TBD |
-| M18 | Download the report and open it in Excel | Three Hebrew sheets, right-to-left, colours, all students present/absent (FR-14, AC-4) | Flags sheet showed the attempt; full check: not reported – TBD |
+| M18 | Download the report and open it in Excel | Three Hebrew sheets, right-to-left, colours, all students present/absent (FR-14, AC-4) | Summary sheet correct (104 roster, 2 scans, manual 2, GREEN, 1 suspicious attempt); Attendance sheet: not recorded – TBD |
 | M19 | Restart the server during a lecture | Lecturer page restores the open lecture; check-ins kept (NFR-12) | TBD |
 | M20 | Full flow timed | ≤10 minutes (AC-8) | TBD |
 | M21 | Backup: recorded video of the flow exists | Plays on the class computer | TBD |

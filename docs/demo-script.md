@@ -23,6 +23,10 @@ Do this **before** the class starts. The tunnel must be up at least 10 minutes b
   python app.py
   ```
 
+  Always from `C:\projects_2026-2027\Ex-2_2026\attendance` (not from a git worktree copy): the lectures are kept in
+  `attendance\attendance.db` next to `app.py`, so an open lecture survives a restart only with the same folder.
+  **Do not restart the server during the demo; if it was restarted, open a new lecture and reopen the projector.**
+
 - [ ] Open the lecturer page **through the https URL** (`https://....trycloudflare.com/lecturer`), not `localhost`.
       If it is opened via `localhost` while `PUBLIC_BASE_URL` is empty, the page warns:
       "סטודנטים לא יוכלו להיכנס דרך localhost – פתחו דרך כתובת ה-https".
@@ -76,6 +80,7 @@ Do this **before** the class starts. The tunnel must be up at least 10 minutes b
 | Counting fails ("אין חיבור לשרת", HTTP 503 / timeout) | **If counting fails, press again; if it fails twice, enter the number manually** (FR-11). In the rehearsal the 1st try failed with "אין חיבור לשרת" and the 2nd try worked. There is no automatic switch to OpenCV/YOLO, on purpose (they undercount → false RED). |
 | A phone camera is blocked | Explain: browsers allow the camera only on HTTPS. Make sure the phone opened the `https://....trycloudflare.com` address (the join QR), not `localhost` or `http://`. |
 | RED caused by an undercount in the photo | The lecturer page shows "ייתכן שהספירה מהתמונה חסרה – מומלץ לצלם שוב מזווית שרואים את כל השורות": retake the photo from the front, at head height, with all rows in the frame and away from the projector light; or enter the number manually. |
+| Projector shows "אין הרשאה / ההרצאה לא נמצאה" or the QR stops changing | Seen once in the rehearsal after a ~36 s tunnel drop (the server and the lecture were fine). Reload the projector page (F5) and keep its tab in front, full screen: a hidden tab refreshes the QR only once a minute. If it still fails: open a new lecture and reopen the projector. |
 | A phone shows "no network connection" | It is probably on cellular data; switch it to the campus Wi-Fi. |
 | A student is not in the roster | They cannot check in; mention it as a known limitation (the lecturer edits the CSV). |
 
