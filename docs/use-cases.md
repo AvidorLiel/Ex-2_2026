@@ -19,7 +19,7 @@ UC-1..UC-7 describe Feature 1 (attendance) as it is implemented in `attendance/`
 | UC-8 | Send a comment or suggestion | Student | Designed, not implemented | FR-20..FR-22 |
 | UC-9 | Run an on-the-spot poll | Lecturer, Student | Designed, not implemented | FR-23..FR-25 |
 | UC-10 | Summarize a recorded class | Lecturer | Designed, not implemented | FR-26..FR-28 |
-| UC-11 | Review homework with an LLM | Lecturer | Designed, not implemented | FR-29..FR-31 |
+| UC-11 | Review homework with an LLM | Lecturer, Student | Designed, not implemented | FR-29..FR-31 |
 
 Secondary actors: **Headcount model** (Gemini API / local YOLO / local OpenCV), **cloudflared tunnel** (gives the laptop server a public HTTPS address).
 
