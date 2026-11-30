@@ -8,9 +8,9 @@
 .poll-q { font-weight: 700; margin: 10px 0 6px; }
 .poll-bar { margin: 6px 0; }
 .poll-bar .lbl { display: flex; justify-content: space-between; gap: 8px; font-size: .95rem; }
-.poll-bar .track { height: 14px; background: #e6eaf3; border-radius: 7px; overflow: hidden; }
-.poll-bar .fill { height: 100%; background: #2457d6; transition: width .5s; }
-.poll-past { border-top: 1px solid #e6eaf3; margin-top: 10px; padding-top: 6px; }
+.poll-bar .track { height: 14px; background: var(--sky-tint); border-radius: 7px; overflow: hidden; }
+.poll-bar .fill { height: 100%; background: var(--primary); transition: width .5s; }
+.poll-past { border-top: 1px solid var(--sky-tint); margin-top: 10px; padding-top: 6px; }
 `;
   function injectStyle() {
     if (document.getElementById("pollsStyle")) return;

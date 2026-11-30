@@ -24,15 +24,15 @@ ATT_ON("course", ({ cid, key }) => {
   st.textContent = `
 #homeworkCard table.hw { width: 100%; table-layout: fixed; border-collapse: collapse; }
 #homeworkCard table.hw td, #homeworkCard table.hw th { white-space: normal; overflow-wrap: anywhere; vertical-align: top;
-  padding: 6px; border-bottom: 1px solid #e3e6ee; text-align: right; }
-#homeworkCard table.hw th { background: #1f4e78; color: #fff; }
-#homeworkCard .full { background: #f4f6fb; }
-#homeworkCard .derr { color: #dc2626; font-weight: 600; min-height: 1.2em; margin: 4px 0; }
+  padding: 6px; border-bottom: 1px solid var(--border); text-align: right; }
+#homeworkCard table.hw th { background: var(--sky-tint); color: var(--text); }
+#homeworkCard .full { background: #F5FAFF; }
+#homeworkCard .derr { color: var(--danger-text); font-weight: 600; min-height: 1.2em; margin: 4px 0; }
 #homeworkCard input, #homeworkCard textarea, #homeworkCard select { max-width: 100%; box-sizing: border-box; }
 @media (max-width: 700px) {
   #homeworkCard table.hw, #homeworkCard table.hw tbody, #homeworkCard table.hw tr, #homeworkCard table.hw td { display: block; width: 100%; }
   #homeworkCard table.hw thead { display: none; }
-  #homeworkCard table.hw tr { border: 1px solid #e3e6ee; border-radius: 10px; margin-bottom: 10px; padding: 6px; }
+  #homeworkCard table.hw tr { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; padding: 6px; }
 }`;
   card.appendChild(st);
 

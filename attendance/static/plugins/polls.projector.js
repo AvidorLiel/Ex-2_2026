@@ -2,12 +2,12 @@
 // Hidden while no poll is open. User text only via textContent.
 (function () {
   const STYLE = `
-#pollsProj { background: #1e293b; color: #fff; text-align: right; direction: rtl; font-size: 1.4vw; }
-#pollsProj h2 { color: #fff; }
+#pollsProj { background: #fff; color: var(--text-body); text-align: right; direction: rtl; font-size: 1.4vw; }
+#pollsProj h2 { color: var(--text); }
 #pollsProj .pq { font-weight: 700; font-size: 1.8vw; margin-bottom: .6vw; }
 #pollsProj .pl { display: flex; justify-content: space-between; gap: 1vw; margin-top: .6vw; }
-#pollsProj .pt { height: 1.2vw; min-height: 10px; background: #334155; border-radius: .6vw; overflow: hidden; }
-#pollsProj .pf { height: 100%; background: #22c55e; transition: width .5s; }
+#pollsProj .pt { height: 1.2vw; min-height: 10px; background: var(--sky-tint); border-radius: .6vw; overflow: hidden; }
+#pollsProj .pf { height: 100%; background: var(--primary); transition: width .5s; }
 `;
   let timer = null;
   ATT_ON("lecture", ({ sid, key }) => {

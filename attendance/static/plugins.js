@@ -24,7 +24,7 @@
     const label = button.textContent, bg = button.style.background, fg = button.style.color;
     const done = (ok) => {
       button.textContent = ok ? "✓ הועתק!" : "לא הועתק – סמנו והעתיקו ידנית";
-      button.style.background = ok ? "#16a34a" : "#dc2626";
+      button.style.background = ok ? "#14653A" : "#8A1F1F";   // success / danger text colours (>= 4.5:1 with white)
       button.style.color = "#fff";
       if (!ok && selectEl && selectEl.select) { selectEl.focus(); selectEl.select(); }
       setTimeout(() => { button.textContent = label; button.style.background = bg; button.style.color = fg; },

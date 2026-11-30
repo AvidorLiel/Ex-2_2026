@@ -10,10 +10,10 @@
     if (!card.dataset.built) {
       card.dataset.built = "1";
       const style = document.createElement("style");
-      style.textContent = "#commentsCard .cm-item{border-top:1px solid #e3e7ef;padding:10px 0}" +
+      style.textContent = "#commentsCard .cm-item{border-top:1px solid var(--border);padding:10px 0}" +
         "#commentsCard .cm-item.done{opacity:.55}" +
         "#commentsCard .cm-text{white-space:pre-wrap;font-size:1.1rem;margin:4px 0}" +
-        "#commentsCard .cm-badge{background:#fde68a;color:#7c4a03;border-radius:8px;padding:2px 8px;font-size:.85rem}" +
+        "#commentsCard .cm-badge{background:var(--sky);color:var(--navy);border-radius:999px;padding:2px 8px;font-size:.85rem}" +
         "#commentsCard button{min-height:44px}" +
         "#commentsCard label{display:flex;gap:8px;align-items:center;min-height:44px}" +
         "#commentsCard input[type=checkbox]{width:24px;height:24px}";
