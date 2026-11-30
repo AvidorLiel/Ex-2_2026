@@ -32,6 +32,11 @@ CREATE TABLE IF NOT EXISTS registrations (
     created_at TEXT NOT NULL,
     PRIMARY KEY (session_id, student_name)
 );
+CREATE TABLE IF NOT EXISTS session_events (
+    session_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS flags (
     session_id TEXT NOT NULL,
     kind TEXT NOT NULL,
@@ -62,6 +67,14 @@ class Registration:
     """One accepted check-in (student + the device that did it)."""
     student_name: str
     device_id: str
+    created_at: str
+    after_close: bool = False   # made after the lecturer closed and reopened registration
+
+
+@dataclass
+class SessionEvent:
+    """Registration closed ('close') or reopened ('reopen') by the lecturer, with its time."""
+    kind: str
     created_at: str
 
 
@@ -103,6 +116,9 @@ class AttendanceRegistry:
         self._lock = threading.Lock()
         with self._lock:
             self._conn.executescript(SCHEMA)
+            cols = {r[1] for r in self._conn.execute("PRAGMA table_info(registrations)")}
+            if "after_close" not in cols:   # older database files: add the column
+                self._conn.execute("ALTER TABLE registrations ADD COLUMN after_close INTEGER NOT NULL DEFAULT 0")
 
     # ---------- sessions ----------
     def create_session(self, course: str) -> AttendanceSession:
@@ -132,6 +148,20 @@ class AttendanceRegistry:
         """Stop accepting check-ins for this lecture."""
         with self._lock, self._conn:
             self._conn.execute("UPDATE sessions SET closed=1 WHERE id=?", (sid,))
+            self._conn.execute("INSERT INTO session_events VALUES (?,?,?)", (sid, "close", _now()))
+
+    def reopen_session(self, sid: str) -> None:
+        """Accept check-ins again after a close (existing check-ins stay)."""
+        with self._lock, self._conn:
+            self._conn.execute("UPDATE sessions SET closed=0 WHERE id=?", (sid,))
+            self._conn.execute("INSERT INTO session_events VALUES (?,?,?)", (sid, "reopen", _now()))
+
+    def events(self, sid: str):
+        """Close / reopen events of the lecture, oldest first (Excel summary)."""
+        rows = self._conn.execute(
+            "SELECT kind, created_at FROM session_events WHERE session_id=? ORDER BY rowid", (sid,)
+        ).fetchall()
+        return [SessionEvent(r["kind"], r["created_at"]) for r in rows]
 
     def set_headcount(self, sid: str, count: int, method: str) -> None:
         """Save the number of people in the class photo and how it was counted
@@ -175,23 +205,29 @@ class AttendanceRegistry:
                 error = RegistrationError("device_used", "המכשיר הזה כבר שימש לרישום סטודנט אחר.")
             else:
                 created = _now()
+                # Registration is open now; if it was ever closed, this check-in came after a reopen.
+                after = self._conn.execute(
+                    "SELECT 1 FROM session_events WHERE session_id=? AND kind='close'", (sid,)
+                ).fetchone() is not None
                 self._conn.execute(
-                    "INSERT INTO registrations VALUES (?,?,?,?)", (sid, name, device_id, created)
+                    "INSERT INTO registrations (session_id, student_name, device_id, created_at, after_close) "
+                    "VALUES (?,?,?,?,?)", (sid, name, device_id, created, int(after))
                 )
         # The error is remembered and raised only AFTER the `with` block. If we raised
         # inside it, sqlite3 would roll back the transaction - and the flag we just wrote
         # (the evidence for the lecturer) would be lost.
         if error:  # raised outside the transaction so the flag is not rolled back
             raise error
-        return Registration(name, device_id, created)
+        return Registration(name, device_id, created, after)
 
     def registrations(self, sid: str):
         """Return all accepted check-ins of the lecture, in scan order."""
         rows = self._conn.execute(
-            "SELECT student_name, device_id, created_at FROM registrations "
+            "SELECT student_name, device_id, created_at, after_close FROM registrations "
             "WHERE session_id=? ORDER BY rowid", (sid,),
         ).fetchall()
-        return [Registration(r["student_name"], r["device_id"], r["created_at"]) for r in rows]
+        return [Registration(r["student_name"], r["device_id"], r["created_at"], bool(r["after_close"]))
+                for r in rows]
 
     def is_checked_in(self, sid: str, name: str, device_id: str) -> bool:
         """True if THIS name checked in to THIS lecture from THIS device (used by the

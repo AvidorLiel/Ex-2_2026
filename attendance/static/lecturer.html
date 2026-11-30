@@ -4,102 +4,195 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>נוכחות חכמה - מרצה</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="/static/theme.css">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/plugins.js"></script>
+  <style>
+    .dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-inline-end: 4px;
+           background: #B8C7D9; vertical-align: middle; }
+    .dot.on { background: var(--success); }
+    .pct-good { color: var(--success-text); font-weight: 700; }
+    .pct-mid { color: var(--warning-text); font-weight: 700; }
+    .pct-bad { color: var(--danger-text); font-weight: 700; }
+    .steps { font-size: 1.15rem; font-weight: 700; color: var(--text); }
+  </style>
 </head>
 <body>
+<header class="app-header">
+  <div class="inner">
+    <span class="brand">נוכחות חכמה</span>
+    <span class="row" style="gap:8px">
+      <label for="courseSelect">קורס:</label>
+      <select id="courseSelect"><option value="">— ללא קורס —</option></select>
+      <button id="newCourseToggle" class="secondary" type="button">➕ קורס חדש</button>
+    </span>
+  </div>
+</header>
+<div class="tab-bar">
+  <nav class="tabs" role="tablist" aria-label="אזורי המרצה">
+    <button class="tab" role="tab" type="button" data-tab="lecture" id="tabbtn-lecture" aria-controls="tab-lecture" aria-selected="true">🎓 הרצאה</button>
+    <button class="tab" role="tab" type="button" data-tab="homework" id="tabbtn-homework" aria-controls="tab-homework" aria-selected="false">📝 מטלות</button>
+    <button class="tab" role="tab" type="button" data-tab="course" id="tabbtn-course" aria-controls="tab-course" aria-selected="false">📊 הקורס</button>
+  </nav>
+</div>
+
 <div class="wrap">
-  <h1>🎓 נוכחות חכמה - מסך מרצה</h1>
-  <p class="sub">QR מתחלף + ספירת ראשים מתמונה = נוכחות שאפשר לסמוך עליה.</p>
   <!-- Shown only when this page is opened via localhost and PUBLIC_BASE_URL is empty:
        the projector's join QR would then point phones to "localhost". -->
   <div id="localWarn" class="msg bad" style="display:none">סטודנטים לא יוכלו להיכנס דרך localhost – פתחו דרך כתובת ה-https</div>
 
-  <!-- course: a lecture belongs to a course; the course key (secret) is kept on this device -->
-  <div id="courseCard" class="card">
-    <h2>📚 קורס</h2>
-    <label for="courseSelect">הקורס שלי</label>
-    <select id="courseSelect"><option value="">— ללא קורס —</option></select>
-    <div class="row" style="margin-top:8px">
-      <input id="newCourseName" type="text" maxlength="120" placeholder="שם קורס חדש" style="flex:1">
-      <button id="newCourseBtn" class="secondary" type="button">צור קורס</button>
-    </div>
+  <!-- first visit, no course yet -->
+  <div id="welcome" class="card hidden">
+    <h2>ברוכים הבאים ל"נוכחות חכמה"</h2>
+    <p class="steps">1. צרו קורס ← 2. פתחו הרצאה ← 3. הקרינו את ה-QR לכיתה</p>
+    <p class="hint">לחצו "➕ קורס חדש" למעלה כדי להתחיל.</p>
+  </div>
+
+  <!-- new course / course from another computer (opened by "➕ קורס חדש") -->
+  <div id="courseCard" class="card hidden">
+    <h2>➕ קורס חדש</h2>
+    <label for="newCourseName">שם הקורס</label>
+    <input id="newCourseName" type="text" maxlength="120" placeholder="למשל: מבוא להנדסת תוכנה">
+    <button id="newCourseBtn" type="button">צור קורס</button>
     <details style="margin-top:8px"><summary class="muted">יש לי קורס ממחשב אחר (מזהה + מפתח קורס)</summary>
-      <div class="row" style="margin-top:6px">
-        <input id="joinCourseId" type="text" placeholder="מזהה קורס" style="flex:1">
-        <input id="joinCourseKey" type="text" placeholder="מפתח קורס" style="flex:2">
-        <button id="joinCourseBtn" class="secondary" type="button">הוסף</button>
-      </div>
+      <label for="joinCourseId">מזהה קורס</label>
+      <input id="joinCourseId" type="text">
+      <label for="joinCourseKey">מפתח קורס</label>
+      <input id="joinCourseKey" type="text">
+      <button id="joinCourseBtn" class="secondary" type="button">הוסף</button>
     </details>
-    <p class="muted" id="courseInfo"></p>
-    <a id="courseDashLink" class="btn hidden" target="_blank">📊 לוח הקורס</a>
-    <div id="courseLinkBox" class="hidden" style="margin-top:8px">
-      <button id="courseLinkBtn" class="secondary" type="button">🔗 קישור כניסה לקורס</button>
-      <input id="courseLinkText" type="text" readonly dir="ltr" style="margin-top:6px">
-      <p class="muted" style="color:#b91c1c">⚠️ שמרו את הקישור – זה המפתח שלכם לקורס. אל תשתפו אותו עם סטודנטים</p>
-    </div>
   </div>
 
-  <!-- step 0: open a lecture -->
-  <div id="start" class="card">
-    <h2>פתיחת הרצאה</h2>
-    <label for="course">שם הקורס / ההרצאה</label>
-    <input id="course" type="text" placeholder="למשל: מבוא להנדסת תוכנה - הרצאה 6">
-    <button id="openBtn" class="big" style="margin-top:12px">פתח הרצאה</button>
-    <p id="startMsg" class="msg ok hidden"></p>
-  </div>
-
-  <div id="live" class="hidden">
-    <div class="card">
-      <h2 id="courseTitle"></h2>
-      <p class="muted"><span id="lectureCourse"></span> · מזהה הרצאה: <b id="sid"></b></p>
-      <button id="newBtnTop" class="secondary" type="button">➕ הרצאה חדשה</button>
-      <a id="projLink" class="btn" target="_blank">🖥️ פתח מסך מקרן</a>
-      <a id="sheetLink" class="btn" target="_blank">📊 גיליון אונליין</a>
-      <button id="closeBtn" class="secondary">⏹ סגור רישום</button>
+  <!-- ================= tab: lecture ================= -->
+  <section id="tab-lecture" role="tabpanel" aria-labelledby="tabbtn-lecture">
+    <!-- step 0: open a lecture -->
+    <div id="start" class="card">
+      <h2>פתיחת הרצאה</h2>
+      <p id="startMsg" class="hint hidden"></p>
+      <label for="course">שם ההרצאה</label>
+      <input id="course" type="text" maxlength="120" placeholder="למשל: הרצאה 6 - דיאגרמות רצף">
+      <button id="openBtn" class="big">פתח הרצאה</button>
     </div>
 
-    <div class="card">
-      <h2>1. סריקות בזמן אמת</h2>
-      <div class="stats">
-        <div class="stat"><b id="scans">0</b><span>סרקו QR</span></div>
-        <div class="stat"><b id="heads">—</b><span>ספירת ראשים</span></div>
-        <div class="stat"><b id="roster">—</b><span>ברשימת הקורס</span></div>
+    <div id="live" class="hidden">
+      <div class="card">
+        <h2 id="courseTitle"></h2>
+        <p class="muted"><span id="lectureCourse"></span> · מזהה הרצאה: <b id="sid"></b></p>
+        <div class="row">
+          <a id="projLink" class="btn" target="_blank">🖥️ פתח מסך מקרן</a>
+          <button id="closeBtn" class="secondary">⏹ סגור רישום</button>
+          <a id="sheetLink" class="btn tertiary" target="_blank">📊 גיליון אונליין</a>
+          <a id="reportLink" class="btn tertiary">⬇️ דוח אקסל של ההרצאה</a>
+          <button id="newBtnTop" class="tertiary" type="button">➕ הרצאה חדשה</button>
+        </div>
       </div>
-      <p class="muted">אחרונים שנרשמו:</p>
-      <ul class="recent" id="recent"></ul>
-    </div>
 
-    <div class="card">
-      <h2>2. צילום הכיתה וספירת ראשים</h2>
-      <p class="muted">התמונה נספרת בזיכרון ולא נשמרת. אין זיהוי פנים - רק מספר.</p>
-      <input id="photo" type="file" accept="image/*" capture="environment">
-      <button id="countBtn">ספור אנשים בתמונה</button>
-      <div class="row" style="margin-top:10px">
-        <input id="manual" type="number" min="0" placeholder="או הזנה ידנית" style="max-width:180px">
-        <button id="manualBtn" class="secondary">שמור מספר</button>
+      <div class="grid cols-2">
+        <div class="card">
+          <h2>1. סריקות בזמן אמת</h2>
+          <div class="stats">
+            <div class="stat"><b id="scans">0</b><span>סרקו QR</span></div>
+            <div class="stat"><b id="heads">—</b><span>ספירת ראשים</span></div>
+            <div class="stat"><b id="roster">—</b><span>ברשימת הקורס</span></div>
+          </div>
+          <p class="muted">אחרונים שנרשמו:</p>
+          <ul class="recent" id="recent"></ul>
+        </div>
+
+        <div class="card">
+          <h2>2. צילום הכיתה וספירת ראשים</h2>
+          <p class="hint">התמונה נספרת בזיכרון ולא נשמרת. אין זיהוי פנים - רק מספר.</p>
+          <input id="photo" type="file" accept="image/*" capture="environment">
+          <button id="countBtn">ספור אנשים בתמונה</button>
+          <label for="manual">או הזנה ידנית של מספר האנשים</label>
+          <div class="row">
+            <input id="manual" type="number" min="0" style="max-width:180px">
+            <button id="manualBtn" class="secondary">שמור מספר</button>
+          </div>
+          <p id="countMsg" class="muted"></p>
+        </div>
+
+        <div class="card">
+          <h2>3. בדיקת אמינות</h2>
+          <div id="trust" class="trust UNKNOWN">עדיין אין תמונה</div>
+          <p class="muted" id="flags"></p>
+        </div>
+
+        <div class="card">
+          <h2>4. דוח למרצה</h2>
+          <p class="hint">הדוח כולל סיכום, נוכחות, התראות, שאלות וסקרים של ההרצאה.</p>
+          <a id="reportLink2" class="btn big">⬇️ הורד דוח אקסל</a>
+          <button id="newBtn" class="tertiary">➕ הרצאה חדשה</button>
+        </div>
       </div>
-      <p id="countMsg" class="muted"></p>
-    </div>
 
-    <div class="card">
-      <h2>3. בדיקת אמינות</h2>
-      <div id="trust" class="trust UNKNOWN">עדיין אין תמונה</div>
-      <p class="muted" id="flags"></p>
+      <!-- features (comments, polls, lecture summary) add their cards here -->
+      <div id="pluginArea" class="grid cols-2" style="margin-top:16px"></div>
     </div>
+  </section>
 
-    <div class="card">
-      <h2>4. דוח למרצה</h2>
-      <a id="reportLink" class="btn big" style="text-align:center">⬇️ הורד דוח אקסל</a>
-      <button id="newBtn" class="secondary">הרצאה חדשה</button>
+  <!-- ================= tab: assignments ================= -->
+  <section id="tab-homework" role="tabpanel" aria-labelledby="tabbtn-homework" class="hidden">
+    <p id="hwNoCourse" class="hint">בחרו קורס למעלה (או צרו קורס חדש) כדי לראות את המטלות שלו.</p>
+    <div id="hwArea"></div>
+  </section>
+
+  <!-- ================= tab: course ================= -->
+  <section id="tab-course" role="tabpanel" aria-labelledby="tabbtn-course" class="hidden">
+    <p id="courseNoCourse" class="hint">בחרו קורס למעלה (או צרו קורס חדש) כדי לראות את ההרצאות והנוכחות שלו.</p>
+    <div id="courseBody" class="hidden">
+      <div class="grid cols-2">
+        <div class="card">
+          <h2>📚 <span id="courseName"></span></h2>
+          <p class="muted" id="courseInfo"></p>
+          <div id="courseLinkBox" class="hidden">
+            <p class="warn-text">⚠️ שמרו את הקישור – זה המפתח שלכם לקורס. אל תשתפו אותו עם סטודנטים</p>
+            <button id="courseLinkBtn" class="secondary" type="button">🔗 קישור כניסה לקורס</button>
+            <input id="courseLinkText" type="text" readonly dir="ltr" aria-label="קישור כניסה לקורס">
+          </div>
+          <a id="xlsx" class="btn">⬇️ הורד אקסל "סיכום קורס"</a>
+          <a id="courseDashLink" class="btn tertiary" target="_blank">↗️ פתח בחלון נפרד</a>
+        </div>
+        <div class="card">
+          <h2>הרצאות</h2>
+          <p id="noLectures" class="hint hidden">עדיין אין הרצאות בקורס. עברו ללשונית "🎓 הרצאה" ולחצו "פתח הרצאה".</p>
+          <table class="data"><thead><tr><th>תאריך</th><th>הרצאה</th><th>נרשמו</th><th>מצב</th><th>דוח</th></tr></thead>
+            <tbody id="lectures"></tbody></table>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h2>סיכום קורס – נוכחות לאורך ההרצאות</h2>
+        <div class="tools">
+          <div><label for="sumSearch">חיפוש לפי שם</label>
+            <input id="sumSearch" type="search" placeholder="הקלידו חלק מהשם"></div>
+          <div class="chips" role="group" aria-label="סינון">
+            <button class="chip" type="button" data-filter="all" aria-pressed="true">כולם</button>
+            <button class="chip" type="button" data-filter="present" aria-pressed="false">נוכחים</button>
+            <button class="chip" type="button" data-filter="absent" aria-pressed="false">נעדרים</button>
+            <button class="chip" type="button" data-filter="low" aria-pressed="false">מתחת ל-80% נוכחות</button>
+          </div>
+          <p class="muted" id="sumCount"></p>
+        </div>
+        <p class="hint">"נוכחים" / "נעדרים" = בהרצאה האחרונה. הטבלה המלאה (עמודה לכל הרצאה) נמצאת באקסל "סיכום קורס".</p>
+        <table class="data" id="sumTable">
+          <thead><tr>
+            <th data-sort="name" aria-sort="ascending">שם ⇅</th>
+            <th>סה"כ נוכחות</th>
+            <th data-sort="percent">% ⇅</th>
+            <th>5 הרצאות אחרונות</th>
+          </tr></thead>
+          <tbody id="sumBody"></tbody>
+        </table>
+        <p id="sumEmpty" class="hint hidden"></p>
+      </div>
     </div>
-
-    <!-- features (comments, polls, lecture summary, homework) add their cards here -->
-    <div id="pluginArea"></div>
-  </div>
+  </section>
 </div>
 
 <script>
+  let regClosed = false;   // FR-17: registration state (close / reopen button)
   const $ = (id) => document.getElementById(id);
   const store = {
     get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -118,6 +211,27 @@
   const api = (path, opts = {}) =>
     fetch(`/api/sessions/${S.sid}${path}`, { ...opts, headers: { ...(opts.headers || {}), "X-Admin-Key": S.key } });
 
+  // ---------------- tabs: 🎓 הרצאה | 📝 מטלות | 📊 הקורס ----------------
+  function showTab(name) {
+    if (!["lecture", "homework", "course"].includes(name)) name = "lecture";
+    document.querySelectorAll(".tab").forEach((b) => {
+      const on = b.dataset.tab === name;
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
+      $("tab-" + b.dataset.tab).classList.toggle("hidden", !on);
+    });
+    store.set("att_tab", name);
+    if (name === "course") loadCourse();
+  }
+  document.querySelectorAll(".tab").forEach((b) => {
+    b.onclick = () => showTab(b.dataset.tab);
+    b.onkeydown = (e) => {                       // arrow keys move between tabs (RTL: right = previous)
+      const tabs = [...document.querySelectorAll(".tab")], i = tabs.indexOf(b);
+      const j = e.key === "ArrowLeft" ? i + 1 : e.key === "ArrowRight" ? i - 1 : -1;
+      if (j >= 0 && j < tabs.length) { tabs[j].focus(); showTab(tabs[j].dataset.tab); }
+    };
+  });
+
   function showLive() {
     $("start").classList.add("hidden");
     $("live").classList.remove("hidden");
@@ -128,6 +242,7 @@
     $("projLink").href = `/projector#sid=${S.sid}&key=${encodeURIComponent(S.key)}`;
     $("sheetLink").href = `/sheet#sid=${S.sid}&key=${encodeURIComponent(S.key)}`;
     $("reportLink").href = `/api/sessions/${S.sid}/report.xlsx?key=${encodeURIComponent(S.key)}`;
+    $("reportLink2").href = $("reportLink").href;
     refresh();
     // Tell the feature plugins which lecture is open.
     ATT_EMIT("lecture", { sid: S.sid, key: S.key, course: S.course, courseId: S.courseId || null });
@@ -150,8 +265,8 @@
       (t.score !== null ? ` · ציון אמון ${t.score}/100` : "") + `<br><small>${t.message}</small>` +
       (t.hint ? `<br><b>📸 ${t.hint}</b>` : "");   // RED: suggest a retake of the photo
     $("flags").textContent = d.flags ? `🚩 ${d.flags} ניסיונות רישום חשודים (מפורטים בדוח)` : "";
-    $("closeBtn").disabled = d.closed;
-    $("closeBtn").textContent = d.closed ? "הרישום סגור" : "⏹ סגור רישום";
+    regClosed = d.closed;                        // FR-17: a closed registration can be reopened
+    $("closeBtn").textContent = d.closed ? "▶ פתח רישום מחדש" : "⏹ סגור רישום";
   }
 
   // ---------------- courses ----------------
@@ -170,63 +285,165 @@
     sel.value = selectId ?? (store.get("att_course_id") || "");
     showCourse();
   }
+  let emittedCid = null;
   function showCourse() {
     const c = currentCourse();
     store.set("att_course_id", c ? c.id : "");
     // The open lecture belongs to another course -> take it off this view (it stays in the DB)
-    // and reload, so no plugin keeps polling the old lecture (e.g. its comments).
-    if (S && (S.courseId || "") !== (c ? c.id : "")) {
+    // and reload, so no plugin keeps polling the old lecture (e.g. its comments). Same when the
+    // assignments of another course are already shown.
+    if ((S && (S.courseId || "") !== (c ? c.id : "")) || (emittedCid && (!c || emittedCid !== c.id))) {
       store.del("att_lecture");
       location.reload();
       return;
     }
+    $("welcome").classList.toggle("hidden", courses.length > 0 || !!S);
     if (!S && c) {
       $("startMsg").textContent = `פתחו הרצאה חדשה בקורס '${c.name}'`;
       $("startMsg").classList.remove("hidden");
     } else {
       $("startMsg").classList.add("hidden");
     }
+    $("hwNoCourse").classList.toggle("hidden", !!c);
+    $("courseNoCourse").classList.toggle("hidden", !!c);
+    $("courseBody").classList.toggle("hidden", !c);
     $("courseLinkBox").classList.toggle("hidden", !c);
-    if (c) $("courseLinkText").value = `${publicBase}/lecturer#course=${c.id}&ckey=${encodeURIComponent(c.key)}`;
-    $("courseInfo").textContent = c ? `מזהה קורס: ${c.id} · מפתח קורס: ${c.key} (שמרו אותם כדי לפתוח ממחשב אחר)` : "";
-    $("courseDashLink").classList.toggle("hidden", !c);
-    if (c) $("courseDashLink").href = `/course#cid=${c.id}&key=${encodeURIComponent(c.key)}`;
+    if (c) {
+      $("courseName").textContent = c.name;
+      $("courseLinkText").value = `${publicBase}/lecturer#course=${c.id}&ckey=${encodeURIComponent(c.key)}`;
+      $("courseInfo").textContent = `מזהה קורס: ${c.id} · מפתח קורס: ${c.key} (שמרו אותם כדי לפתוח ממחשב אחר)`;
+      $("courseDashLink").href = `/course#cid=${c.id}&key=${encodeURIComponent(c.key)}`;
+      $("xlsx").href = `/api/courses/${c.id}/report.xlsx?key=${encodeURIComponent(c.key)}`;
+      if (!emittedCid) { emittedCid = c.id; ATT_EMIT("course", { cid: c.id, key: c.key }); }
+      if (!$("tab-course").classList.contains("hidden")) loadCourse();
+    }
   }
   $("courseSelect").onchange = showCourse;
   $("courseLinkBtn").onclick = () => ATT_COPY($("courseLinkBtn"), $("courseLinkText").value, $("courseLinkText"));
+  $("newCourseToggle").onclick = () => {
+    $("courseCard").classList.toggle("hidden");
+    if (!$("courseCard").classList.contains("hidden")) $("newCourseName").focus();
+  };
 
   // Opening the course access link (#course=<id>&ckey=<key>) stores the course in this browser.
+  // The old course dashboard address /course#cid=<id>&key=<key> opens the "📊 הקורס" tab.
   async function openCourseFromLink() {
     const h = new URLSearchParams(location.hash.slice(1));
-    const id = h.get("course"), key = h.get("ckey");
+    const id = h.get("course") || h.get("cid"), key = h.get("ckey") || (location.pathname === "/course" ? h.get("key") : null);
+    const tab = h.get("tab") || (location.pathname === "/course" ? "course" : null);
+    if (tab) showTab(tab);
     if (!id || !key) return;
     history.replaceState(null, "", location.pathname);      // the key does not stay in the address bar
     const r = await fetch(`/api/courses/${encodeURIComponent(id)}`, { headers: { "X-Course-Key": key } });
-    if (!r.ok) { $("courseInfo").textContent = "קישור הכניסה לקורס לא תקין"; return; }
+    if (!r.ok) { $("courseCard").classList.remove("hidden"); ATT_FIELD_ERROR($("joinCourseId"), "קישור הכניסה לקורס לא תקין"); return; }
     const c = { id, key, name: (await r.json()).name };
     courses = courses.filter((x) => x.id !== id).concat([c]);
     store.set("att_courses", courses);
     renderCourses(id);
   }
   $("newCourseBtn").onclick = async () => {
+    const name = $("newCourseName").value.trim();
+    if (!name) return ATT_FIELD_ERROR($("newCourseName"), "חסר שם קורס");
     const r = await fetch("/api/courses", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: $("newCourseName").value }) });
+      body: JSON.stringify({ name }) });
     const d = await r.json();
-    if (!d.ok) return ($("courseInfo").textContent = d.error);
+    if (!d.ok) return ATT_FIELD_ERROR($("newCourseName"), d.error);
     courses.push({ id: d.course_id, name: d.name, key: d.course_key });
     store.set("att_courses", courses);
     $("newCourseName").value = "";
+    $("courseCard").classList.add("hidden");
     renderCourses(d.course_id);
   };
   $("joinCourseBtn").onclick = async () => {
     const c = { id: $("joinCourseId").value.trim(), key: $("joinCourseKey").value.trim() };
+    if (!c.id) return ATT_FIELD_ERROR($("joinCourseId"), "חסר מזהה קורס");
+    if (!c.key) return ATT_FIELD_ERROR($("joinCourseKey"), "חסר מפתח קורס");
     const r = await fetch(`/api/courses/${encodeURIComponent(c.id)}`, { headers: courseH(c) });
-    if (!r.ok) return ($("courseInfo").textContent = "מזהה או מפתח קורס שגויים");
+    if (!r.ok) return ATT_FIELD_ERROR($("joinCourseKey"), "מזהה או מפתח קורס שגויים");
     c.name = (await r.json()).name;
     courses = courses.filter((x) => x.id !== c.id).concat([c]);
     store.set("att_courses", courses);
+    $("courseCard").classList.add("hidden");
     renderCourses(c.id);
   };
+
+  // ---------------- tab "📊 הקורס": lectures + attendance across lectures ----------------
+  let sum = [], sumFilter = "all", sumSort = "name";
+  function cellRow(cells, labels) {             // textContent only: names are never HTML
+    const tr = document.createElement("tr");
+    cells.forEach((c, i) => {
+      const td = document.createElement("td");
+      if (labels) td.dataset.label = labels[i];
+      if (c instanceof Node) td.appendChild(c); else td.textContent = c;
+      tr.appendChild(td);
+    });
+    return tr;
+  }
+  async function loadCourse() {
+    const c = currentCourse();
+    if (!c) return;
+    const r = await fetch(`/api/courses/${c.id}`, { headers: { "X-Course-Key": c.key } });
+    if (!r.ok) { $("courseInfo").textContent = "אין הרשאה / הקורס לא נמצא"; return; }
+    const d = await r.json();
+    $("noLectures").classList.toggle("hidden", d.lectures.length > 0);
+    const L = ["תאריך", "הרצאה", "נרשמו", "מצב", "דוח"];
+    $("lectures").replaceChildren(...d.lectures.map((l) => {
+      const a = document.createElement("a");
+      a.href = `/api/sessions/${l.session_id}/report.xlsx?key=${encodeURIComponent(l.admin_key)}`;
+      a.textContent = "אקסל";
+      return cellRow([l.created_at.slice(0, 16), l.title, l.scans, l.closed ? "סגורה" : "פתוחה", a], L);
+    }));
+    sum = d.summary.students || [];
+    drawSummary();
+  }
+  function pctClass(p) { return p >= 80 ? "pct-good" : p >= 50 ? "pct-mid" : "pct-bad"; }
+  function drawSummary() {
+    const q = $("sumSearch").value.trim();
+    let rows = sum.filter((s) => !q || s.name.includes(q));
+    const lastPresent = (s) => s.last5.length && s.last5[s.last5.length - 1].present;
+    if (sumFilter === "present") rows = rows.filter(lastPresent);
+    if (sumFilter === "absent") rows = rows.filter((s) => s.last5.length && !lastPresent(s));
+    if (sumFilter === "low") rows = rows.filter((s) => s.percent < 80);
+    rows = rows.slice().sort(sumSort === "percent" ? (a, b) => a.percent - b.percent || a.name.localeCompare(b.name, "he")
+                                                    : (a, b) => a.name.localeCompare(b.name, "he"));
+    const L = ["שם", "סה\"כ נוכחות", "%", "5 הרצאות אחרונות"];
+    $("sumBody").replaceChildren(...rows.map((s) => {
+      const pct = document.createElement("span");
+      pct.className = pctClass(s.percent);
+      pct.textContent = s.percent + "%";
+      const dots = document.createElement("span");
+      s.last5.forEach((x) => {
+        const d = document.createElement("span");
+        d.className = "dot" + (x.present ? " on" : "");
+        d.title = `${x.date} · ${x.title} · ${x.present ? "נוכח/ת" : "נעדר/ת"}`;
+        d.setAttribute("aria-label", d.title);
+        dots.appendChild(d);
+      });
+      return cellRow([s.name, `${s.present} מתוך ${s.total}`, pct, dots], L);
+    }));
+    $("sumCount").textContent = `${rows.length} מתוך ${sum.length} סטודנטים`;
+    $("sumEmpty").classList.toggle("hidden", rows.length > 0);
+    $("sumEmpty").textContent = sum.length ? "אין סטודנטים שמתאימים לחיפוש או לסינון." :
+      "עדיין אין נתוני נוכחות. אחרי ההרצאה הראשונה יופיעו כאן כל הסטודנטים.";
+  }
+  $("sumSearch").oninput = drawSummary;
+  document.querySelectorAll("#tab-course .chip").forEach((b) => b.onclick = () => {
+    sumFilter = b.dataset.filter;
+    document.querySelectorAll("#tab-course .chip").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+    drawSummary();
+  });
+  document.querySelectorAll("#sumTable th[data-sort]").forEach((th) => {
+    th.tabIndex = 0;
+    th.onclick = th.onkeydown = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      sumSort = th.dataset.sort;
+      document.querySelectorAll("#sumTable th[data-sort]").forEach((x) => x.removeAttribute("aria-sort"));
+      th.setAttribute("aria-sort", "ascending");
+      drawSummary();
+    };
+  });
+  setInterval(() => { if (!$("tab-course").classList.contains("hidden")) loadCourse(); }, 10000);
+
   // Student/lecturer links use the public https address when set (PUBLIC_BASE_URL).
   let publicBase = location.origin;
   renderCourses();
@@ -234,18 +451,20 @@
     publicBase = c.public_base_url || location.origin;
     showCourse();
   }).catch(() => {});
+  showTab(location.pathname === "/course" ? "course" : (store.get("att_tab") || "lecture"));
   openCourseFromLink();
 
   $("openBtn").onclick = async () => {
     const c = currentCourse();
-    const title = $("course").value || (c ? c.name : "הרצאה");
+    if ($("course").value.length > 120) return ATT_FIELD_ERROR($("course"), `שם ההרצאה ארוך מדי (${$("course").value.length}/120 תווים)`);
+    const title = $("course").value.trim() || (c ? c.name : "הרצאה");
     // With a course: the lecture is opened inside it (needs the course key). Without: as before.
     const r = c
       ? await fetch(`/api/courses/${c.id}/sessions`, { method: "POST", headers: courseH(c), body: JSON.stringify({ title }) })
       : await fetch("/api/sessions", { method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ course: title }) });
     const d = await r.json();
-    if (!d.ok) return alert(d.error || "שגיאה");
+    if (!d.ok) return ATT_FIELD_ERROR($("course"), d.error || "שגיאה");
     S = { sid: d.session_id, key: d.admin_key, course: d.course, courseId: d.course_id || null,
           courseName: c ? c.name : "" };
     store.set("att_lecture", S);
@@ -255,7 +474,7 @@
   // Upload the class photo; the server counts people and forgets the photo.
   $("countBtn").onclick = async () => {
     const f = $("photo").files[0];
-    if (!f) return ($("countMsg").textContent = "בחר/י תמונה קודם.");
+    if (!f) return ATT_FIELD_ERROR($("photo"), "בחרו תמונה של הכיתה קודם.");
     // Gemini can take a while: block double uploads and tell the lecturer to wait.
     $("countBtn").disabled = true;
     $("countMsg").textContent = "סופר... זה יכול לקחת עד דקה";
@@ -263,7 +482,8 @@
       const fd = new FormData(); fd.append("photo", f);
       const r = await api("/headcount", { method: "POST", body: fd });
       const d = await r.json();
-      $("countMsg").textContent = d.ok ? `נספרו ${d.headcount} אנשים (שיטה: ${d.method})` : d.error;
+      $("countMsg").textContent = d.ok ? `נספרו ${d.headcount} אנשים (שיטה: ${d.method})` : "";
+      if (!d.ok) ATT_FIELD_ERROR($("photo"), d.error);
     } catch (e) {
       $("countMsg").textContent = "אין חיבור לשרת. אפשר להזין מספר ידנית.";
     } finally {
@@ -274,20 +494,27 @@
 
   // Fallback when the model fails or there is no internet: the lecturer types the number.
   $("manualBtn").onclick = async () => {
+    if ($("manual").value === "") return ATT_FIELD_ERROR($("manual"), "הקלידו מספר");
     const fd = new FormData(); fd.append("count", $("manual").value);
     const r = await api("/headcount", { method: "POST", body: fd });
     const d = await r.json();
-    $("countMsg").textContent = d.ok ? `נשמר: ${d.headcount} (ידני)` : d.error;
+    if (!d.ok) return ATT_FIELD_ERROR($("manual"), d.error);
+    $("countMsg").textContent = `נשמר: ${d.headcount} (ידני)`;
     refresh();
   };
 
-  $("closeBtn").onclick = async () => { await api("/close", { method: "POST" }); refresh(); };
-  $("newBtn").onclick = () => { store.del("att_lecture"); S = null; location.reload(); };
+  $("closeBtn").onclick = async () => {
+    if (regClosed && !confirm("לפתוח שוב את הרישום? סטודנטים יוכלו להירשם")) return;
+    await api(regClosed ? "/reopen" : "/close", { method: "POST" });
+    refresh();
+  };
+  $("newBtn").onclick = () => { store.del("att_lecture"); S = null; store.set("att_tab", "lecture"); location.reload(); };
   $("newBtnTop").onclick = $("newBtn").onclick;
 
   if (S) showLive();
   setInterval(refresh, 2000);
   ATT_LOAD_PLUGINS("lecturer");
+  ATT_LOAD_PLUGINS("course");
 </script>
 </body>
 </html>

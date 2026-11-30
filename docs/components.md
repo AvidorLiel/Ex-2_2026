@@ -10,7 +10,7 @@ One laptop runs a Flask server (Python) with one SQLite file. Phones and the pro
  Student phone (scan.html, homework.html) ─┐
  Projector (projector.html)                ├─ HTTPS ─ cloudflared ─ Flask app.py ─┬─ TokenManager
  Lecturer (lecturer.html, sheet.html,      │   (pages load static/plugins.js →     ├─ AttendanceRegistry ─ SQLite (attendance.db)
-           course.html)                   ─┘    static/plugins/<feature>.<page>.js) ├─ Roster ─ roster/students.csv
+           tabs in lecturer.html)         ─┘    static/plugins/<feature>.<page>.js) ├─ Roster ─ roster/students.csv
                                                                                    ├─ HeadcountService ─ Gemini API / YOLO / OpenCV
                                                                                    ├─ TrustEvaluator
                                                                                    ├─ AttendanceSheet (online sheet + CSV)
@@ -46,7 +46,7 @@ One laptop runs a Flask server (Python) with one SQLite file. Phones and the pro
 | **ReportGenerator** | `core/report.py` | Excel workbook (Hebrew, RTL) in memory: סיכום (Summary), נוכחות (Attendance: whole roster present/absent + names not in roster), התראות (Flags). Status row coloured like the lecturer screen. | `build(session, registrations, flags, roster, trust) -> bytes` | openpyxl, TrustResult |
 | **Feature loader** | `app.py` + `features/__init__.py` | Every `features/<name>.py` with `register(app, ctx)` is imported at start-up. `ctx` gives a feature the shared objects (`registry`, `roster`, `db_path`, `admin_session`, `is_checked_in`, `err`) and two hooks: `ctx.report_sheets` (callables `sid → [(title, headers, rows)]`, added to the Excel report) and `ctx.lecture_signals` (callables `sid → text`, extra input for the lecture summary). | `register(app, ctx)`; `GET /api/plugins?page=<page>` lists `static/plugins/*.<page>.js` | Flask Blueprints |
 | **Plugin loader (browser)** | `static/plugins.js` | Loaded by every page. `ATT_LOAD_PLUGINS(page)` adds the feature scripts; pages announce their context with `ATT_EMIT("lecture" / "checkin" / "course", data)` and scripts listen with `ATT_ON` (runs at once if the event already happened); `ATT_CARD(id, title)` creates a card; `escapeHtml(s)` for XSS-safe HTML (the scripts use `textContent`). | `ATT_ON`, `ATT_EMIT`, `ATT_CARD`, `ATT_LOAD_PLUGINS`, `escapeHtml` | — |
-| **Course dashboard page** | `static/course.html` | FR-16: course lectures (with report links) + attendance summary across lectures; "סיכום קורס" Excel; hosts the homework card. Course id + key in the `#hash`. | `GET /api/courses/<cid>`, `/report.xlsx` | Flask API |
+| **Course tab (lecturer page)** | `static/lecturer.html` (tab "📊 הקורס"; `/course` opens it) | FR-16: course lectures (with report links) + attendance summary across lectures; "סיכום קורס" Excel; hosts the homework card. Course id + key in the `#hash`. | `GET /api/courses/<cid>`, `/report.xlsx` | Flask API |
 | **Homework page** | `static/homework.html` | FR-29/31: student page `/homework/<id>`: criteria + deadline, name picker, GitHub link + note, "הבדיקה שלי" (own review + anonymized comparison). | `/api/homework/<id>/info`, `/submit`, `/mine` | Flask API |
 | **CourseRegistry** | `core/courses.py` (+ `features/courses.py`) | Repository for courses (`courses`) and the link lecture → course (`course_sessions`); random course key; constant-time key check. A lecture without a link is an old lecture and still works. | `create_course(name)`, `get(cid)`, `check_key(cid, key)`, `add_session(cid, sid)`, `session_ids(cid)`, `course_of(sid)` | SQLite |
 | **CourseSummary** | `core/courses.py` | Attendance across the lectures of a course: one row per roster student, ✔ per lecture, total, percent; Excel "סיכום קורס" (RTL). No SQL. | `headers(titles)`, `rows(names, lectures_present)`, `workbook(headers, rows)` | openpyxl |
@@ -83,7 +83,7 @@ One laptop runs a Flask server (Python) with one SQLite file. Phones and the pro
 | GET | `/api/sessions/<sid>/sheet` | Online sheet page | FR-15: `{course, closed, summary{total, present, absent, scans, headcount}, trust, rows[]}` | Admin key |
 | GET | `/api/sessions/<sid>/sheet.csv` | Online sheet page (button) | Download `attendance_<sid>.csv` | Admin key (`?key=` works for a plain link) |
 | GET | `/api/plugins?page=<page>` | All pages (`plugins.js`) | List of feature scripts `static/plugins/*.<page>.js` | None |
-| GET | `/course` | Lecturer | Course dashboard page; course id and key in `#hash` | None (the page's API calls need the course key) |
+| GET | `/course` | Lecturer | Lecturer page opened on the tab "📊 הקורס"; course id and key in `#hash` | None (the page's API calls need the course key) |
 | POST | `/api/courses` | Lecturer page | FR-16: create a course `{name}` → `course_id`, `course_key` | None |
 | POST | `/api/courses/<cid>/sessions` | Lecturer page | FR-16: open a lecture in the course `{title}` → `session_id`, `admin_key` | Course key (`X-Course-Key` or `?key=`) |
 | GET | `/api/courses/<cid>` | Course page | FR-16: lectures + attendance summary across lectures | Course key |
@@ -120,7 +120,7 @@ The admin key is accepted in the `X-Admin-Key` header or the `?key=` query param
 
 | Feature | Module + page scripts | Core classes | Excel sheet / hooks | FR |
 |---|---|---|---|---|
-| Courses | `features/courses.py`, `static/course.html` | `CourseRegistry`, `CourseSummary` | course Excel "סיכום קורס" | FR-16 |
+| Courses | `features/courses.py`, `static/lecturer.html` (tab "📊 הקורס") | `CourseRegistry`, `CourseSummary` | course Excel "סיכום קורס" | FR-16 |
 | 2 Comments | `features/comments.py`, `plugins/comments.{scan,lecturer,projector}.js` | `CommentBoard` | "הערות"; summary signal | FR-20..FR-22 |
 | 3 Polls | `features/polls.py`, `plugins/polls.{scan,lecturer,projector}.js` | `PollRepository` | "סקרים"; summary signal | FR-23..FR-25 |
 | 4 Lecture summary | `features/summary.py`, `plugins/summary.lecturer.js` | `LectureSummarizer`, `SummaryStore` (+ `core/llm.py`) | "סיכום הרצאה"; reads the signals | FR-26..FR-28 |

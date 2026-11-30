@@ -37,11 +37,12 @@ class ReportGenerator:
     (/api/sessions/<sid>/report.xlsx).
     """
 
-    def build(self, session, registrations, flags, roster, trust, extra_sheets=()) -> bytes:
+    def build(self, session, registrations, flags, roster, trust, extra_sheets=(), events=()) -> bytes:
         """Return the workbook as bytes (sent directly as a download, never saved to disk).
-        extra_sheets: (title, headers, rows) from the features (comments, polls, ...)."""
+        extra_sheets: (title, headers, rows) from the features (comments, polls, ...).
+        events: close / reopen events (times shown in the summary)."""
         wb = Workbook()
-        self._summary(wb.active, session, registrations, flags, roster, trust)
+        self._summary(wb.active, session, registrations, flags, roster, trust, events)
         self._attendance(wb.create_sheet("נוכחות"), registrations, roster)
         self._flags(wb.create_sheet("התראות"), flags)
         for title, headers, rows in extra_sheets:
@@ -54,7 +55,7 @@ class ReportGenerator:
         return buf.getvalue()
 
     # ---------- sheets ----------
-    def _summary(self, ws, session, registrations, flags, roster, trust):
+    def _summary(self, ws, session, registrations, flags, roster, trust, events=()):
         # Sheet 1 - the verdict: numbers, tolerance, trust score and coloured status row.
         ws.title = "סיכום"
         ws.sheet_view.rightToLeft = True
@@ -74,6 +75,13 @@ class ReportGenerator:
             ("הסבר", trust.message),
             ("התראות חשודות", len(flags)),
         ]
+        closes = [e.created_at for e in events if e.kind == "close"]
+        reopens = [e.created_at for e in events if e.kind == "reopen"]
+        at = [r[0] for r in rows].index("נפתחה ב-") + 1    # FR-17: right after "opened at"
+        times = [("רישום נסגר ב-", ", ".join(closes))] if closes else []
+        if reopens:
+            times.append(("רישום נפתח מחדש ב-", ", ".join(reopens)))
+        rows[at:at] = times
         if trust.hint:  # RED: the photo may have missed people -> suggest a retake
             rows.insert(rows.index(("הסבר", trust.message)) + 1, ("המלצה", trust.hint))
         for i, (k, v) in enumerate(rows, start=3):

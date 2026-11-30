@@ -8,9 +8,9 @@
 .poll-q { font-weight: 700; margin: 10px 0 6px; }
 .poll-bar { margin: 6px 0; }
 .poll-bar .lbl { display: flex; justify-content: space-between; gap: 8px; font-size: .95rem; }
-.poll-bar .track { height: 14px; background: #e6eaf3; border-radius: 7px; overflow: hidden; }
-.poll-bar .fill { height: 100%; background: #2457d6; transition: width .5s; }
-.poll-past { border-top: 1px solid #e6eaf3; margin-top: 10px; padding-top: 6px; }
+.poll-bar .track { height: 14px; background: var(--sky-tint); border-radius: 7px; overflow: hidden; }
+.poll-bar .fill { height: 100%; background: var(--primary); transition: width .5s; }
+.poll-past { border-top: 1px solid var(--sky-tint); margin-top: 10px; padding-top: 6px; }
 `;
   function injectStyle() {
     if (document.getElementById("pollsStyle")) return;
@@ -135,12 +135,22 @@
     }
 
     openBtn.onclick = async () => {
-      const options = Array.from(opts.querySelectorAll("input")).map((i) => i.value.trim());
+      const inputs = Array.from(opts.querySelectorAll("input"));
+      const options = inputs.map((i) => i.value.trim());
+      // Errors under the field they belong to (never one generic line under the button).
+      const q = qIn.value.trim();
+      if (!q) return ATT_FIELD_ERROR(qIn, "חסרה שאלה");
+      if (q.length > 200) return ATT_FIELD_ERROR(qIn, `השאלה ארוכה מדי (${q.length}/200 תווים)`);
+      const empty = inputs.find((i) => !i.value.trim());
+      if (empty) return ATT_FIELD_ERROR(empty, "האפשרות ריקה – מלאו אותה או מחקו אותה");
+      if (options.length < 2) return ATT_FIELD_ERROR(inputs[inputs.length - 1] || qIn, "צריך לפחות 2 אפשרויות");
+      const dup = inputs.find((i, k) => options.indexOf(options[k]) !== k);
+      if (dup) return ATT_FIELD_ERROR(dup, "האפשרות הזו כבר קיימת");
       try {
         const r = await fetch(base, { method: "POST", headers: H,
           body: JSON.stringify({ question: qIn.value.trim(), options }) });
         const d = await r.json();
-        if (!d.ok) return show(d.error, false);
+        if (!d.ok) return ATT_FIELD_ERROR(qIn, d.error);
         show("הסקר נפתח - הסטודנטים רואים אותו עכשיו.", true);
         qIn.value = "";
         opts.querySelectorAll("input").forEach((i) => { i.value = ""; });

@@ -21,7 +21,8 @@ def register(app, ctx):
 
     @bp.get("/course")
     def course_page():
-        return send_from_directory(ctx.base / "static", "course.html")
+        # The course dashboard is now the "📊 הקורס" tab of the lecturer page (same old URL).
+        return send_from_directory(ctx.base / "static", "lecturer.html")
 
     @bp.post("/api/courses")
     def create_course():
@@ -54,26 +55,27 @@ def register(app, ctx):
         lec = lectures_of(c)
         titles = [f"{s.created_at[:10]} {s.course}" for s, _ in lec]
         names = list(ctx.roster.names) or sorted({n for _, p in lec for n in p})
-        return lec, CourseSummary.headers(titles), CourseSummary.rows(names, [p for _, p in lec])
+        return lec, CourseSummary.headers(titles), CourseSummary.rows(names, [p for _, p in lec]), names
 
     @bp.get("/api/courses/<cid>")
     def dashboard(cid):
         c = course_or_none(cid)
         if not c:
             return forbidden()
-        lec, headers, rows = summary(c)
+        lec, headers, rows, names = summary(c)
+        students = CourseSummary.students(names, [(s.created_at[:10], s.course) for s, _ in lec], [p for _, p in lec])
         return jsonify({"name": c.name, "course_id": c.id,
                         "lectures": [{"session_id": s.id, "title": s.course, "created_at": s.created_at,
                                       "closed": s.closed, "scans": len(p), "admin_key": s.admin_key}
                                      for s, p in lec],
-                        "summary": {"headers": headers, "rows": rows}})
+                        "summary": {"headers": headers, "rows": rows, "students": students}})
 
     @bp.get("/api/courses/<cid>/report.xlsx")
     def course_report(cid):
         c = course_or_none(cid)
         if not c:
             return forbidden()
-        _, headers, rows = summary(c)
+        _, headers, rows, _ = summary(c)
         return send_file(io.BytesIO(CourseSummary.workbook(headers, rows)), as_attachment=True,
                          download_name=f"course_{c.id}.xlsx",
                          mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")

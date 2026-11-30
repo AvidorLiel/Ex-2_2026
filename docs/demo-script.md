@@ -37,7 +37,7 @@ Do this **before** the class starts. The tunnel must be up at least 10 minutes b
 - [ ] Roster loaded: the scan page finds a real name when typing part of it (`roster/students.csv` present locally).
 - [ ] **Course:** on the lecturer page create the course before class ("צור קורס"), keep it selected; open the demo lecture inside it.
 - [ ] **Summary file:** prepare a short transcript (`.txt` / `.vtt`) and/or a short recording on the laptop. Summarize **from the laptop via `http://localhost:5000/lecturer`** (a long recording can exceed Cloudflare's ~100 s proxy timeout).
-- [ ] **Homework:** on the course dashboard create an assignment, submit 2–3 demo repos in advance (Repo A/B/C, fake names) and **run "🔍 בדוק הגשות" BEFORE the demo** (≈1 minute for 3 repos). Keep one demo phone that submitted, to show the student view.
+- [ ] **Homework:** in the tab "📝 מטלות" click "➕ מטלה חדשה" and create an assignment, submit 2–3 demo repos in advance (Repo A/B/C, fake names) and **run "🔍 בדוק הגשות" BEFORE the demo** (≈1 minute for 3 repos). Keep one demo phone that submitted, to show the student view.
 - [ ] Each demo phone that will comment / vote must **check in to the demo lecture** first (comments and polls are only for checked-in phones).
 - [ ] Backup video of the full flow is ready on the laptop (and on a USB stick).
 - [ ] Projector window in full-screen (its URL contains the admin key - threat T3 in the [SRS](SRS.md)).
@@ -60,9 +60,9 @@ Do this **before** the class starts. The tunnel must be up at least 10 minutes b
 | 4:00-5:00 | Sagi + class | Feature 2: a phone sends a question with "אנונימי לכיתה"; Liel sees it with the name, marks "סמן כנענה", turns on the projector view → "אנונימי" | Only checked-in phones can write; 300 chars, one message per 10 s; anonymous hides the name from the class, not from the lecturer. |
 | 5:00-6:00 | Liel + class | Feature 3: open a poll (2–5 options), phones vote, bars move on the projector; a second vote is rejected; close the poll | One active poll per lecture, one vote per device and per name. |
 | 6:00-7:00 | Liel | Feature 4 (laptop, localhost): upload the short transcript → summary (7 sections, "לא מופיע במקור") → "⬇️ הורד .md" | A recording goes to the Gemini Files API and is deleted right after (measured: 30.6 MB in 62 s, then DELETE 200 / GET 403). Comments and poll results are extra signals. |
-| 7:00-8:00 | Liel → Sagi | Course dashboard: lectures + "סיכום קורס"; the assignment with the review already run (rank, reasons, common strengths, recurring mistakes); Sagi's phone shows the student view ("k מתוך n", third, no other names) | One review per submission + one listwise ranking (the POC's absolute grades clustered at 96–97). Prompts see only S1..Sn; a student sees only their own review, only from the submitting phone. |
+| 7:00-8:00 | Liel → Sagi | Tab "📊 הקורס": lectures + "סיכום קורס" (search, filter "מתחת ל-80% נוכחות", dots of the last 5 lectures); the assignment with the review already run (rank, reasons, common strengths, recurring mistakes); Sagi's phone shows the student view ("k מתוך n", third, no other names) | One review per submission + one listwise ranking (the POC's absolute grades clustered at 96–97). Prompts see only S1..Sn; a student sees only their own review, only from the submitting phone. |
 | 8:00-8:30 | Liel | Download the lecture Excel: סיכום, נוכחות, התראות, הערות, סקרים, סיכום הרצאה, מטלות | Extra sheets appear only when the feature has data; each feature adds its sheet through a hook. |
-| 8:30-9:30 | Sagi | Docs: SRS (FR-1..FR-31, threats T1-T11), diagrams (class + sequence), testing strategy, traceability tests, tools report | Every FR is mapped to tests; 486 automated tests run green; plugin architecture let us build the features in parallel. |
+| 8:30-9:30 | Sagi | Docs: SRS (FR-1..FR-31, threats T1-T11), diagrams (class + sequence), testing strategy, traceability tests, tools report | Every FR is mapped to tests; 542 automated tests run green; plugin architecture let us build the features in parallel. |
 | 9:30-10:00 | Liel + Sagi | Conclusion | What worked, honest limitations (synchronous summary/review, Cloudflare timeout, LLM variance), future work. Questions. |
 
 ---
@@ -78,7 +78,7 @@ Do this **before** the class starts. The tunnel must be up at least 10 minutes b
 - **Privacy.** The class photo is kept in memory only and never saved; no face recognition, only a number. The real roster (`roster/students.csv`) and `.env` are git-ignored and never committed; only names are used, no ID numbers.
 - **Feature modules.** Courses and features 2–5 are `features/<name>.py` with `register(app, ctx)` (own Blueprint, tables, Excel sheet) + `static/plugins/<name>.<page>.js`; `app.py` was not changed per feature.
 - **LLM privacy.** Recordings are deleted from Gemini after the summary; homework prompts contain only labels S1..Sn, student content is wrapped as data (prompt-injection guard).
-- **TDD.** Tests were written first; 486 automated tests, including docs traceability tests (SRS ↔ testing strategy ↔ diagrams ↔ SoW ↔ README links).
+- **TDD.** Tests were written first; 542 automated tests, including docs traceability tests (SRS ↔ testing strategy ↔ diagrams ↔ SoW ↔ README links).
 - **Real measured results.** Default model `gemini-3.5-flash-lite` with thinking `high`: 7.4-8.6 s per photo through the real endpoint, mean absolute error 2.6 people; OpenCV and YOLO found only about a third of the students ([headcount-results.md](headcount-results.md)).
 
 ---
@@ -95,7 +95,7 @@ Do this **before** the class starts. The tunnel must be up at least 10 minutes b
 | Projector shows "אין הרשאה / ההרצאה לא נמצאה" | A real answer from our server: wrong key or unknown lecture (for example the server was restarted from another folder). Open a new lecture and reopen the projector from the lecturer page. |
 | A phone shows "no network connection" | It is probably on cellular data; switch it to the campus Wi-Fi. |
 | Summary request fails or times out through the tunnel | Run it from the laptop via `http://localhost:5000/lecturer`; use the short transcript instead of the recording; or show a summary made before class. |
-| Homework review is slow / fails during the demo | Do not run it live: it was run before the demo; just open the results on the course dashboard. If Gemini is down, show the tools report results. |
+| Homework review is slow / fails during the demo | Do not run it live: it was run before the demo; just open the results in the tab "📝 מטלות" ("הצג הגשות"). If Gemini is down, show the tools report results. |
 | A phone cannot comment / vote (403) | It did not check in to this lecture from this phone: check in first. |
 | A student is not in the roster | They cannot check in; mention it as a known limitation (the lecturer edits the CSV). |
 
@@ -116,7 +116,7 @@ Do this **before** the class starts. The tunnel must be up at least 10 minutes b
 6. **Q: Can one student check in several friends from one phone?**
    A: No. One student per device per lecture; the attempt is rejected and appears in the Flags sheet. Clearing browser data creates a new device id, but then the headcount catches the extra scans.
 7. **Q: How did you test it?**
-   A: TDD with pytest: 486 automated tests (unit, API integration, robustness, docs traceability), plus real tests on a phone and on real class photos.
+   A: TDD with pytest: 542 automated tests (unit, API integration, robustness, docs traceability), plus real tests on a phone and on real class photos.
 8. **Q: Why not integrate with Moodle or the university portal?**
    A: The assignment guidelines exclude Moodle, Zoom and "מידע אישי". The lecturer gets a plain Excel file that can be uploaded anywhere.
 9. **Q: What happened to the Docker / React platform in the repository?**

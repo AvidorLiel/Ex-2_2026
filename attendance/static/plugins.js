@@ -24,7 +24,7 @@
     const label = button.textContent, bg = button.style.background, fg = button.style.color;
     const done = (ok) => {
       button.textContent = ok ? "✓ הועתק!" : "לא הועתק – סמנו והעתיקו ידנית";
-      button.style.background = ok ? "#16a34a" : "#dc2626";
+      button.style.background = ok ? "#14653A" : "#8A1F1F";   // success / danger text colours (>= 4.5:1 with white)
       button.style.color = "#fff";
       if (!ok && selectEl && selectEl.select) { selectEl.focus(); selectEl.select(); }
       setTimeout(() => { button.textContent = label; button.style.background = bg; button.style.color = fg; },
@@ -39,8 +39,28 @@
       } catch (e) { done(false); }
     }
   };
-  // A card inside #pluginArea for a feature (created once).
-  global.ATT_CARD = function (id, title) {
+  // Form error in red directly UNDER the field (never one generic line under the button);
+  // it disappears as soon as the user edits the field. msg "" clears it.
+  global.ATT_FIELD_ERROR = function (field, msg) {
+    if (!field) return;
+    let p = field._errEl;
+    if (!p) {
+      p = document.createElement("p");
+      p.className = "field-error";
+      p.setAttribute("role", "alert");
+      if (field.id) { p.id = field.id + "-err"; field.setAttribute("aria-describedby", p.id); }
+      field.insertAdjacentElement("afterend", p);
+      field._errEl = p;
+      const clear = () => { p.textContent = ""; field.classList.remove("invalid"); };
+      field.addEventListener("input", clear);
+      field.addEventListener("change", clear);
+    }
+    p.textContent = msg || "";
+    field.classList.toggle("invalid", !!msg);
+    if (msg && field.focus) field.focus();
+  };
+  // A card inside #pluginArea (or the element with id `area`) for a feature (created once).
+  global.ATT_CARD = function (id, title, area) {
     let el = document.getElementById(id);
     if (!el) {
       el = document.createElement("div");
@@ -49,7 +69,7 @@
       const h = document.createElement("h2");
       h.textContent = title;
       el.appendChild(h);
-      (document.getElementById("pluginArea") || document.body).appendChild(el);
+      (document.getElementById(area || "pluginArea") || document.getElementById("pluginArea") || document.body).appendChild(el);
     }
     return el;
   };

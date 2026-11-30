@@ -11,10 +11,10 @@
 
     const style = document.createElement("style");
     style.textContent = "#commentsCard textarea{width:100%;box-sizing:border-box;min-height:90px;font-size:1.05rem;" +
-      "padding:10px;border-radius:10px;border:1px solid #c9d1e0;font-family:inherit}" +
+      "padding:10px;border-radius:10px;border:1px solid var(--border);font-family:inherit}" +
       "#commentsCard label{display:flex;gap:8px;align-items:center;min-height:44px}" +
       "#commentsCard input[type=checkbox]{width:24px;height:24px}" +
-      "#commentsCard .cm-mine{margin:6px 0;padding:8px;background:#f2f5fb;border-radius:8px;white-space:pre-wrap}";
+      "#commentsCard .cm-mine{margin:6px 0;padding:8px;background:var(--sky-tint);border-radius:8px;white-space:pre-wrap}";
     card.appendChild(style);
 
     const ta = document.createElement("textarea");

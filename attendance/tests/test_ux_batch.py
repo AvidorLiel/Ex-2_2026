@@ -87,12 +87,12 @@ def test_answered_comments_hidden_by_default_but_kept_in_excel(client):
     rows = [[x.value for x in r] for r in wb["הערות"].iter_rows()]
     assert "נענה" in rows[0] and any("נענתה" in r and "כן" in r for r in rows[1:])
     js = _read("plugins/comments.lecturer.js")
-    assert "הצג גם שאלות שנענו" in js and "בטל סימון" in js and "showAnswered" in js
+    assert "לא נענו" in js and "בטל סימון" in js and 'let filter = "open"' in js   # ui-theme: filter tabs, answered hidden by default
 
 
 # ---------------- c) d) e) course page, access link, copy ----------------
 def test_empty_course_dashboard_message():
-    assert "עדיין אין הרצאות בקורס" in _read("course.html")
+    assert "עדיין אין הרצאות בקורס" in _read("lecturer.html")
 
 
 def test_course_access_link():

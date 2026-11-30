@@ -65,6 +65,8 @@ classDiagram
         +create_session(course) AttendanceSession
         +get_session(sid) AttendanceSession
         +close_session(sid) None
+        +reopen_session(sid) None
+        +events(sid) List~SessionEvent~
         +set_headcount(sid, count, method) None
         +register(sid, student_name, device_id) Registration
         +registrations(sid) List~Registration~
@@ -89,6 +91,13 @@ classDiagram
         <<dataclass>>
         +student_name str
         +device_id str
+        +created_at str
+        +after_close bool
+    }
+
+    class SessionEvent {
+        <<dataclass>>
+        +kind str
         +created_at str
     }
 
@@ -159,6 +168,7 @@ classDiagram
     AttendanceRegistry ..> AttendanceSession : creates
     AttendanceRegistry ..> Registration : creates
     AttendanceRegistry ..> Flag : creates
+    AttendanceRegistry ..> SessionEvent : creates
     AttendanceRegistry ..> RegistrationError : raises
     TrustEvaluator ..> TrustResult : creates
     ReportGenerator ..> AttendanceSession : reads
@@ -770,7 +780,7 @@ in the prompt. On a Gemini error the file is still deleted and the page gets HTT
 sequenceDiagram
     actor Lecturer
     actor Student
-    participant Course as course.html + homework.course.js
+    participant Course as lecturer.html (tab 📝 מטלות) + homework.course.js
     participant HWPage as homework.html
     participant App as features/homework.py
     participant Repo as HomeworkRepository

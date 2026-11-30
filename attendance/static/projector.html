@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>מסך מקרן - נוכחות</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="/static/theme.css">
   <link rel="stylesheet" href="/static/style.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="/static/plugins.js"></script>
@@ -76,6 +79,7 @@
     }
     if (regClosed !== d.closed) { regClosed = d.closed; layout(); }
     if (d.closed) {
+      last = null;                 // forget the old QR: after a reopen a fresh one is drawn
       setStatus("הרישום נסגר");
     } else {
       setStatus("");               // a good answer clears an old error message

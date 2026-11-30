@@ -98,6 +98,21 @@ class CourseSummary:
         return out
 
     @staticmethod
+    def students(roster_names, lectures, lectures_present) -> list:
+        """Compact rows for the course tab (the full matrix stays in the Excel): per student the
+        number of lectures attended, the percentage and the last 5 lectures (oldest first).
+        lectures: (date, title) per lecture, in lecture order."""
+        sets = [set(p) for p in lectures_present]
+        out = []
+        for name in roster_names:
+            marks = [name in s for s in sets]
+            present = sum(marks)
+            last = [{"date": d, "title": t, "present": m} for (d, t), m in zip(lectures, marks)][-5:]
+            out.append({"name": name, "present": present, "total": len(sets),
+                        "percent": round(100 * present / len(sets)) if sets else 0, "last5": last})
+        return out
+
+    @staticmethod
     def workbook(headers, rows) -> bytes:
         """Excel with one sheet "סיכום קורס" (Hebrew, right-to-left)."""
         wb = Workbook()

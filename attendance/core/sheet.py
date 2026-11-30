@@ -6,6 +6,7 @@ from dataclasses import dataclass
 PRESENT, ABSENT = "נוכח/ת", "נעדר/ת"
 NOT_IN_ROSTER = "לא ברשימת הקורס"
 HEADERS = ["#", "שם הסטודנט", "סטטוס", "שעת סריקה", "הערה"]
+AFTER_CLOSE = "נרשם אחרי סגירה"      # checked in after the lecturer reopened registration
 FORMULA_START = ("=", "+", "-", "@")
 
 
@@ -16,7 +17,7 @@ class SheetRow:
     name: str
     present: bool
     time: str   # check-in time, "" when absent
-    note: str   # NOT_IN_ROSTER for a checked-in name that is not in the course list
+    note: str   # NOT_IN_ROSTER (not in the course list) and/or AFTER_CLOSE (after a reopen)
 
     @property
     def status(self) -> str:
@@ -39,7 +40,10 @@ class AttendanceSheet:
         out = []
         for i, name in enumerate(list(roster.names) + extra, start=1):
             reg = by_name.get(name)
-            note = NOT_IN_ROSTER if name in extra and not roster.is_empty() else ""
+            notes = [NOT_IN_ROSTER] if name in extra and not roster.is_empty() else []
+            if reg is not None and getattr(reg, "after_close", False):
+                notes.append(AFTER_CLOSE)
+            note = " · ".join(notes)
             out.append(SheetRow(i, name, reg is not None, reg.created_at if reg else "", note))
         return out
 
