@@ -169,8 +169,14 @@ def register(app, ctx):
             return ctx.err("רק מי שנרשם להרצאה הזו", 403, "not_checked_in")
         courses = getattr(ctx, "courses", None)
         cid = courses.course_of(sid) if courses else None
-        items = repo.open_assignments(cid) if cid else []
-        return jsonify({"assignments": [{"id": a.id, "title": a.title, "deadline": a.deadline} for a in items]})
+        course = courses.get(cid) if cid else None
+        items = repo.open_assignments(cid) if course else []
+        # session_id + course name: the phone shows "...בקורס '<name>'" and ignores an answer that
+        # belongs to an older check-in. no-store: Safari must not reuse a cached list.
+        resp = jsonify({"session_id": sid, "course": course.name if course else "",
+                        "assignments": [{"id": a.id, "title": a.title, "deadline": a.deadline} for a in items]})
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
 
     @bp.get("/api/homework/<aid>/mine")
     def mine(aid):
