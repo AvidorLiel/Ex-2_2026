@@ -45,27 +45,46 @@
     { text: "loading", width: size, height: size, correctLevel: QRCode.CorrectLevel.M });
   let last = "";
 
+  const NET_MSG = "בעיית רשת – מנסה שוב...";
+  const AUTH_MSG = "אין הרשאה / ההרצאה לא נמצאה";
+  function setStatus(text) { document.getElementById("status").textContent = text; }
+
+  // Which message for a failed answer. Only OUR server answers with JSON, so a JSON 403/404
+  // is a real permission / unknown-lecture error. Anything else (an HTML error page from the
+  // tunnel, a 5xx) is a network problem that the next refresh may fix.
+  function statusMessage(status, isJson) {
+    return isJson && (status === 403 || status === 404) ? AUTH_MSG : NET_MSG;
+  }
+
   // Runs every second: asks the server for the current code (with the admin key) and
   // redraws the QR only when the code changed. The server decides the code; the page
   // never computes tokens, so the secret never leaves the server.
   async function tick() {
+    let r, d;
     try {
-      const r = await fetch(`/api/sessions/${sid}/qr`, { headers: { "X-Admin-Key": key } });
-      if (!r.ok) { document.getElementById("status").textContent = "אין הרשאה / ההרצאה לא נמצאה"; return; }
-      const d = await r.json();
-      if (d.closed) {
-        document.getElementById("qr").style.opacity = .15;
-        document.getElementById("status").textContent = "הרישום נסגר";
-      } else if (d.payload !== last) {
-        last = d.payload; qr.clear(); qr.makeCode(d.payload);
-      }
-      document.getElementById("bar").style.width = (100 * d.seconds_left / d.period) + "%";
-      document.getElementById("count").textContent = d.scans;
+      r = await fetch(`/api/sessions/${sid}/qr`, { headers: { "X-Admin-Key": key } });
+      const isJson = (r.headers.get("Content-Type") || "").includes("application/json");
+      if (!r.ok) { setStatus(statusMessage(r.status, isJson)); return; }
+      if (!isJson) { setStatus(NET_MSG); return; }
+      d = await r.json();
     } catch (e) {
-      document.getElementById("status").textContent = "אין חיבור לשרת...";
+      setStatus(NET_MSG);          // no answer at all (tunnel / Wi-Fi drop): keep retrying
+      return;
     }
+    if (d.closed) {
+      document.getElementById("qr").style.opacity = .15;
+      setStatus("הרישום נסגר");
+    } else {
+      setStatus("");               // a good answer clears an old error message
+      if (d.payload !== last) { last = d.payload; qr.clear(); qr.makeCode(d.payload); }
+    }
+    document.getElementById("bar").style.width = (100 * d.seconds_left / d.period) + "%";
+    document.getElementById("count").textContent = d.scans;
   }
   tick(); setInterval(tick, 1000);
+  // Browsers slow down timers in a hidden tab (once a minute), so refresh at once when the
+  // projector tab is shown again.
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
 </script>
 </body>
 </html>

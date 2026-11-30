@@ -36,7 +36,7 @@ Requirements coverage: feature 1 (Smart Verifiable Attendance, FR-1..FR-14) is i
 - **Anti-fraud rules:** one check-in per student and per device per lecture; rejected attempts are kept as flags in the report. The QR token lives 10-20 s and is plain text (`ATT:<session>:<token>`), not a URL.
 - **KISS architecture:** Flask + one SQLite file, plain HTML/JS pages, no Docker, no database server. Runs with `pip install -r requirements.txt` and `python app.py`.
 - **Strategy pattern for the headcount** made it easy to measure three models on the same photos and switch the default by configuration only.
-- **TDD and traceability:** 201 automated tests pass, including tests that keep the SRS, testing strategy, diagrams, SoW and README consistent with each other and with the code.
+- **TDD and traceability:** 207 automated tests pass, including tests that keep the SRS, testing strategy, diagrams, SoW and README consistent with each other and with the code.
 - **Public URL support:** `PUBLIC_BASE_URL` in `attendance/.env` makes the projector's join QR and printed URL point to the https tunnel address (`GET /api/config`); otherwise the page's own origin is used. The lecturer page warns when it is opened via `localhost` and no public URL is set ("סטודנטים לא יוכלו להיכנס דרך localhost – פתחו דרך כתובת ה-https").
 - **RED retake hint:** when the trust level is RED, the lecturer page and the Excel Summary sheet add "ייתכן שהספירה מהתמונה חסרה – מומלץ לצלם שוב מזווית שרואים את כל השורות", because a RED can come from an undercount in the photo, not only from fraud.
 
@@ -74,13 +74,13 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 | Projector "join" QR shows the `https://` address | **Confirmed**: `https://formed-photo-pharmacy-everyone.trycloudflare.com/scan`, not localhost |
 | Samsung Galaxy S23 Ultra / Chrome: check-in | **Succeeded** (one of the 2 scans); its later attempt to register a second name was blocked |
 | iPhone 13 Pro / Safari (iOS version not recorded) | Check-in **succeeded** (the second of the 2 scans), so the name picker and the camera worked. Opening the page via the normal camera + join QR: not recorded – TBD |
-| Device reuse (same phone, second name) | **Blocked**; **1 suspicious attempt** shown on the lecturer page and in the Flags sheet |
+| Device reuse (same phone, second name) | **Blocked**; **1 suspicious attempt** shown on the lecturer page ("1 ניסיונות רישום חשודים") and counted in the Excel Summary sheet (1). Flags sheet: not checked – TBD |
 | Photo `class_p32` (true count 45) | 1st try failed with "אין חיבור לשרת" (transient; cause not investigated); 2nd try succeeded: **41 people** (error −4), method `gemini` |
 | Trust level after the photo | **YELLOW**, trust score **5/100** (more people in the photo than check-ins, as FR-12 defines) |
 | GREEN after a manual count of 2 | **GREEN**, trust score **100**, explanation "difference 0, tolerance ±2" (seen in the Excel Summary sheet) |
-| Excel report | **Summary sheet correct** (104 in the roster, 2 scans, manual count 2, GREEN, 1 suspicious attempt). Attendance sheet: not recorded – TBD. Flags sheet: the suspicious attempt was reported in it; the rest was not recorded – TBD |
+| Excel report | **Summary sheet correct** (104 in the roster, 2 scans, manual count 2, GREEN, 1 suspicious attempt). Attendance sheet: not recorded – TBD. Flags sheet: not checked – TBD |
 | Other problems | None besides the one transient "אין חיבור לשרת" on the first photo count |
-| Projector after the rehearsal | Later showed "אין הרשאה / ההרצאה לא נמצאה" and the QR stopped changing. The server was **not** restarted and the lecture was still open in `attendance.db`. Server log + tunnel log: the tunnel lost its network connection for ~36 s (12:44:18–12:44:54); during the drop Cloudflare answered with an error page, and the projector shows this message for any failed answer and does not clear it afterwards. From 12:45 the projector asked for a new QR only once a minute: the browser slows timers of a hidden / background tab. The first, failed photo count is not in the server log at all, so it most likely happened during the same tunnel drop. |
+| Projector after the rehearsal | Later showed "אין הרשאה / ההרצאה לא נמצאה" and the QR stopped changing. The server was **not** restarted and the lecture was still open in `attendance.db`. Cause (server log + tunnel log): the tunnel lost its network connection for ~36 s (12:44:18–12:44:54); Cloudflare answered with an error page, and the projector showed this message for any failed answer and never cleared it; a hidden tab refreshed only once a minute. The first, failed photo count is not in the server log, so it most likely happened during the same drop. **Fixed** (branch `fix/projector-network-error`): network / non-JSON / 5xx answers show "בעיית רשת – מנסה שוב...", the message clears after the next good refresh, and the projector refreshes at once when its tab becomes visible again. |
 
 ---
 
@@ -94,7 +94,7 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 | Admin key in the Excel download link (`report.xlsx?key=...`) | Anyone who later reads that browser history can use the key of that one lecture | Accepted for the KISS demo; threat **T7** in the [SRS](SRS.md). Key is random per lecture. |
 | Students not on the roster cannot check in | A late-registered student is rejected | The lecturer must edit `roster/students.csv`. |
 | iPhone tested only once | iPhone 13 Pro / Safari checked in on the university Wi-Fi; the iOS version and the normal-camera path were not recorded | Test more iPhones (TBD) |
-| Projector error after a short tunnel drop | The projector showed "אין הרשאה / ההרצאה לא נמצאה" after a ~36 s tunnel drop and kept the message; a hidden projector tab refreshes the QR only once a minute | Keep the projector tab in front (full screen); reload the projector page if the message appears |
+| Projector error after a short tunnel drop – **fixed** | Seen once in the rehearsal: after a ~36 s tunnel drop the projector showed "אין הרשאה / ההרצאה לא נמצאה" and kept it; a hidden tab refreshed only once a minute | Fixed in `fix/projector-network-error`: "בעיית רשת – מנסה שוב..." for network / non-JSON / 5xx answers, the message clears after the next good refresh, immediate refresh when the tab becomes visible. Still keep the projector tab in front, full screen |
 | Internet required | The tunnel, the CDN libraries and Gemini need internet | Backup video; manual headcount; laptop demo over `localhost`. |
 | Small frauds inside the tolerance | ±2 or ±10% is not detected | By design, to avoid false alarms from the model's error. |
 
@@ -117,4 +117,3 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 - **"Add student" button for the lecturer**, so a student who is not on the roster can be added during the lecture without editing the CSV.
 - **YOLO with a larger model** (instead of YOLOv8n), to check whether an offline counter can become accurate enough to serve as a real fallback when there is no internet.
 - Finish the open real-life tests: Phone 2 (Sagi), more iPhones, and the rehearsal items marked "not recorded" (campus Wi-Fi rehearsal done 2026-11-30).
-- Projector: show a network error (not "no permission") when a request fails, and clear the message after the next successful refresh.

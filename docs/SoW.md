@@ -78,7 +78,7 @@ The attendance module and this documentation are the final deliverable. The exac
 | Milestone | Status |
 |---|---|
 | Alternative architectures explored; KISS module selected | Done |
-| Attendance MVP implemented; 201 automated tests passing | Done |
+| Attendance MVP implemented; 207 automated tests passing | Done |
 | SoW and SRS | Done |
 | Use cases, components, diagrams, testing strategy | Done |
 | Real-life tools tests (phones, headcount models, tunnel) | Planned |
@@ -98,7 +98,7 @@ The attendance module and this documentation are the final deliverable. The exac
 ## 7. Acceptance criteria
 | ID | Criterion | How it is verified |
 |---|---|---|
-| AC-1 | All automated tests pass (`python -m pytest`: 201 passed) | Run the tests |
+| AC-1 | All automated tests pass (`python -m pytest`: 207 passed) | Run the tests |
 | AC-2 | A student whose name is already saved on the phone checks in with **1 tap** ("Scan") plus pointing the camera. A first-time student needs at most **3 taps**: open the link, pick a name, tap Scan. | Manual test on a phone: TBD |
 | AC-3 | A QR code older than two periods (more than 20 s with the default setting) is rejected | Automated test + manual |
 | AC-4 | The report downloads as `.xlsx` with the sheets Summary, Attendance and Flags. The Attendance sheet lists **every roster student** as present or absent. | Automated test + open the file |
