@@ -333,7 +333,7 @@ class _FakeResponse:
 
 
 def test_gemini_counter_with_mocked_http(monkeypatch):
-    """FR-10 / NFR-3 / NFR-7: Gemini gets a JPEG + count-only prompt, 60 s timeout; errors -> HeadcountError."""
+    """FR-10 / NFR-3 / NFR-7: Gemini gets a JPEG + count-only prompt, 90 s timeout; errors -> HeadcountError."""
     import requests
     calls = []
 
@@ -352,7 +352,7 @@ def test_gemini_counter_with_mocked_http(monkeypatch):
     assert g.count(png_bytes((3000, 2000))) == 12
     url, params, body, timeout = calls[0]
     assert "models/m1:generateContent" in url and params == {"key": "fake-key"}
-    assert timeout == 60
+    assert timeout == 90
     parts = body["contents"][0]["parts"]
     assert "Count the number of people" in parts[0]["text"]
     assert parts[1]["inline_data"]["mime_type"] == "image/jpeg"

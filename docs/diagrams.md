@@ -173,7 +173,7 @@ classDiagram
         +PROMPT str
         -_key str
         -_model str
-        +GeminiCounter(api_key, model=gemini-3.5-flash)
+        +GeminiCounter(api_key, model=gemini-3.5-flash-lite, thinking=high)
         +count(image_bytes) int
     }
 
@@ -328,7 +328,7 @@ sequenceDiagram
         end
         App->>HC: count(photo bytes in memory)
         opt strategy is GeminiCounter
-            HC->>Gem: POST generateContent with downsized JPEG, timeout 60 s
+            HC->>Gem: POST generateContent with downsized JPEG, thinking level, timeout 90 s
             Gem-->>HC: text answer
             HC->>HC: parse_count(text)
         end
