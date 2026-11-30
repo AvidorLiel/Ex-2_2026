@@ -78,6 +78,7 @@ Real class roster: `attendance/roster/students.csv` (one column `name`); start f
 | [Diagrams](docs/diagrams.md) | Class, sequence and deployment diagrams (Mermaid) |
 | [Testing strategy](docs/testing-strategy.md) | Per-class testing, FR → tests mapping |
 | [Headcount results](docs/headcount-results.md) | Real measurements: Gemini vs. YOLO vs. OpenCV on class photos |
+| [Feature 4 analysis](docs/feature4-video-summary-analysis.md) | Zoom summary vs. lecturer needs; Gemini restructuring POC (designed FR-26..FR-28) |
 | [Tools report](docs/tools-report.md) | Tools tested in real life |
 | [Demo script](docs/demo-script.md) | 10-minute class demo, checklist, backup plan |
 | [Conclusion](docs/conclusion.md) | Results vs. requirements, limitations, lessons, future work |
