@@ -76,8 +76,7 @@ ATT_ON("course", ({ cid, key }) => {
         qrBox.replaceChildren();
         new QRCode(qrBox, { text: link, width: 220, height: 220 });
       });
-      copy.onclick = () => { linkEl.select(); (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject())
-        .then(() => { copy.textContent = "הועתק ✔"; }).catch(() => document.execCommand("copy")); };
+      copy.onclick = () => ATT_COPY(copy, link, linkEl);
       const show = el("button", "הצג הגשות", "secondary");
       show.onclick = () => loadDetail(a.id);
       const run = el("button", "🔍 בדוק הגשות");

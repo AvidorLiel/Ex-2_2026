@@ -18,6 +18,27 @@
     return String(s ?? "").replace(/[&<>"']/g, (c) =>
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   };
+  // Copy text with clear feedback on the button: green "✓ הועתק!" for 2 s, or red
+  // "לא הועתק – סמנו והעתיקו ידנית" + the text auto-selected (selectEl) for manual copy.
+  global.ATT_COPY = function (button, text, selectEl) {
+    const label = button.textContent, bg = button.style.background, fg = button.style.color;
+    const done = (ok) => {
+      button.textContent = ok ? "✓ הועתק!" : "לא הועתק – סמנו והעתיקו ידנית";
+      button.style.background = ok ? "#16a34a" : "#dc2626";
+      button.style.color = "#fff";
+      if (!ok && selectEl && selectEl.select) { selectEl.focus(); selectEl.select(); }
+      setTimeout(() => { button.textContent = label; button.style.background = bg; button.style.color = fg; },
+        ok ? 2000 : 4000);
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(() => done(true), () => done(false));
+    } else {
+      try {
+        if (selectEl && selectEl.select) selectEl.select();
+        done(document.execCommand("copy"));
+      } catch (e) { done(false); }
+    }
+  };
   // A card inside #pluginArea for a feature (created once).
   global.ATT_CARD = function (id, title) {
     let el = document.getElementById(id);

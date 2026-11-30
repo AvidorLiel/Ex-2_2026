@@ -2,6 +2,7 @@
 // and a "show on projector" toggle. User text goes on the page only via textContent.
 (function () {
   let cur = null, timer = null;
+  let showAnswered = false;   // toggle: answered questions are hidden by default
   ATT_ON("lecture", (lec) => {
     if (!lec || !lec.sid) return;
     cur = lec;
@@ -24,9 +25,18 @@
       const lt = document.createElement("span");
       lt.textContent = "הצג במקרן (שמות אנונימיים מוסתרים)";
       label.append(proj, lt);
+      // Answered questions are hidden by default (never deleted: the Excel keeps them all).
+      const label2 = document.createElement("label");
+      const ans = document.createElement("input");
+      ans.type = "checkbox";
+      ans.id = "commentsShowAnswered";
+      const lt2 = document.createElement("span");
+      lt2.textContent = "הצג גם שאלות שנענו";
+      label2.append(ans, lt2);
+      ans.onchange = () => { showAnswered = ans.checked; load(); };
       const list = document.createElement("div");
       list.id = "commentsList";
-      card.append(label, list);
+      card.append(label, label2, list);
       proj.onchange = () => call("/projector", { on: proj.checked }).then(load).catch(() => {});
     }
     load();
@@ -49,6 +59,14 @@
     document.getElementById("commentsProj").checked = !!d.projector;
     const list = document.getElementById("commentsList");
     list.replaceChildren();
+    const hidden = d.items.filter((c) => c.answered).length;
+    if (!showAnswered) d.items = d.items.filter((c) => !c.answered);
+    if (!showAnswered && hidden) {
+      const h = document.createElement("div");
+      h.className = "muted";
+      h.textContent = `${hidden} שאלות שנענו מוסתרות`;
+      list.appendChild(h);
+    }
     if (!d.items.length) {
       const e = document.createElement("div");
       e.className = "muted";
