@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/static/style.css">
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="/static/name_match.js"></script>
+  <script src="/static/plugins.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -34,6 +35,8 @@
   <button id="stopBtn" class="big secondary hidden">ביטול</button>
   <div id="reader"></div>
   <div id="msg" class="msg"></div>
+  <!-- after check-in, features (comments, polls) add their cards here -->
+  <div id="pluginArea"></div>
 </div>
 
 <script>
@@ -166,6 +169,13 @@
       });
       const d = await r.json();
       show(d.ok ? d.message : d.error, d.ok);
+      if (d.ok) {
+        // Remember the check-in (lecture id from the QR text ATT:<session>:<token>) and tell
+        // the feature plugins: only a name+device checked in to THIS lecture may use them.
+        const ci = { sid: String(text).split(":")[1], name: currentName(), device_id: deviceId(), at: Date.now() };
+        store.set("att_checkin", JSON.stringify(ci));
+        ATT_EMIT("checkin", ci);
+      }
       if (d.code === "unknown_student") {   // saved name no longer in the roster
         try { localStorage.removeItem("att_name"); } catch {}
         showSearch();
@@ -195,6 +205,13 @@
     }
   };
   $("stopBtn").onclick = stopScanner;
+
+  // A check-in from the last 4 hours is still valid for the plugins after a page reload.
+  try {
+    const ci = JSON.parse(store.get("att_checkin") || "null");
+    if (ci && Date.now() - ci.at < 4 * 3600 * 1000) ATT_EMIT("checkin", ci);
+  } catch {}
+  ATT_LOAD_PLUGINS("scan");
 </script>
 </body>
 </html>

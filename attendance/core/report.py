@@ -37,12 +37,15 @@ class ReportGenerator:
     (/api/sessions/<sid>/report.xlsx).
     """
 
-    def build(self, session, registrations, flags, roster, trust) -> bytes:
-        """Return the workbook as bytes (sent directly as a download, never saved to disk)."""
+    def build(self, session, registrations, flags, roster, trust, extra_sheets=()) -> bytes:
+        """Return the workbook as bytes (sent directly as a download, never saved to disk).
+        extra_sheets: (title, headers, rows) from the features (comments, polls, ...)."""
         wb = Workbook()
         self._summary(wb.active, session, registrations, flags, roster, trust)
         self._attendance(wb.create_sheet("נוכחות"), registrations, roster)
         self._flags(wb.create_sheet("התראות"), flags)
+        for title, headers, rows in extra_sheets:
+            self._extra(wb.create_sheet(title[:31]), headers, rows)
         for ws in wb.worksheets:  # print each sheet on one page width
             ws.sheet_properties.pageSetUpPr.fitToPage = True
             ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
@@ -111,6 +114,19 @@ class ReportGenerator:
         if not flags:
             ws.cell(row=2, column=1, value="אין התראות ✔")
         self._widths(ws, [22, 26, 70])
+
+    def _extra(self, ws, headers, rows):
+        # A feature's sheet: header row + data rows. Text that starts like a formula gets a
+        # leading ' (user text must never run as an Excel formula).
+        ws.sheet_view.rightToLeft = True
+        self._header(ws, headers)
+        for r, row in enumerate(rows, start=2):
+            for c, v in enumerate(row, start=1):
+                if isinstance(v, str) and v.startswith(("=", "+", "-", "@")):
+                    v = "'" + v
+                ws.cell(row=r, column=c, value=v)
+        self._widths(ws, [24] * len(headers))
+        ws.freeze_panes = "A2"
 
     # ---------- helpers ----------
     @staticmethod
