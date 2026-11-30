@@ -10,7 +10,7 @@
 
 ### 1.1 Purpose
 This document specifies the requirements of the Smart Classroom Tools.
-- **Feature 1 (Smart Verifiable Attendance)** is implemented. Its requirements (FR-1..FR-14) describe the code in `attendance/` as it is.
+- **Feature 1 (Smart Verifiable Attendance)** is implemented. Its requirements (FR-1..FR-15) describe the code in `attendance/` as it is.
 - **Features 2–5** are *designed, not implemented* (FR-20..FR-31).
 
 ### 1.2 Scope
@@ -62,6 +62,7 @@ This document follows the scope in the [SoW](SoW.md) §2:
 | **FR-12 Trust evaluation** | From the number of check-ins and the headcount, the system computes the tolerance max(2, ⌈10%⌉): RED if check-ins − headcount > tolerance, YELLOW if headcount − check-ins > tolerance, else GREEN, and UNKNOWN when there is no headcount. It also computes the trust score and a Hebrew explanation. With RED, the lecturer page and the Excel summary add the hint "ייתכן שהספירה מהתמונה חסרה – מומלץ לצלם שוב מזווית שרואים את כל השורות" (the photo may have missed people). |
 | **FR-13 Close registration** | The lecturer can close a session. After that, check-ins are rejected with code `closed` and the projector dims the QR and shows "registration closed". |
 | **FR-14 Excel report** | The lecturer downloads `attendance_<session>.xlsx` (Hebrew, right-to-left) with three sheets. **Summary:** course, session id, open time, roster size, check-ins, headcount, method, tolerance, score, coloured status, explanation, flag count. **Attendance:** every roster student marked present (with scan time) or absent, plus checked-in names not in the roster, marked as such. **Flags:** time, kind and detail of each flag. |
+| **FR-15 Online spreadsheet** | The lecturer opens a live "online spreadsheet" page (`/sheet`, opened from the lecturer page; session id and admin key in the URL `#hash`). It shows a table of ALL roster students (number, name, present/absent, check-in time, note "לא ברשימת הקורס" for checked-in names not in the roster), the counts (present / absent / total, scans, headcount) and the trust status (level, score, message, retake hint). It refreshes every 3 s (and at once when the tab becomes visible). A "הורדת CSV" button downloads the same table as `attendance_<session>.csv` (UTF-8 with BOM, opens in Google Sheets / Excel; cells that start like a formula get a leading `'`). Both endpoints need the admin key (403 otherwise). The Excel report (FR-14) is the offline copy of the same table. |
 
 ## 3. Functional requirements: Features 2–5, designed, not implemented
 
@@ -115,7 +116,7 @@ This document follows the scope in the [SoW](SoW.md) §2:
 | **NFR-8** | Concurrency | The server runs threaded, and all database writes go through one lock, so simultaneous check-ins cannot break the duplicate rules. Target: a full class of 104 students checks in within 2 minutes. Measured: TBD. |
 | **NFR-9** | Portability | Python 3 + `pip install -r requirements.txt`. One SQLite file, no database server, no Docker. Runs on Windows, macOS and Linux. YOLO is an optional extra install. |
 | **NFR-10** | Maintainability | Thin HTTP layer (`app.py`) over core classes, each with a single responsibility. Strategy + Factory for headcount, so a provider can be added without changing other code. Dependencies are injected through `create_app(...)`. |
-| **NFR-11** | Testability | 207 automated pytest tests (unit + API integration + docs traceability) must pass before every commit. Time and the headcount model are injectable, so tests need no sleeping and no ML model. |
+| **NFR-11** | Testability | 223 automated pytest tests (unit + API integration + docs traceability) must pass before every commit. Time and the headcount model are injectable, so tests need no sleeping and no ML model. |
 | **NFR-12** | Demo reliability | Fallbacks need no internet or API key: manual headcount and OpenCV. Sessions survive a server restart because they are in SQLite, and the lecturer page restores the open lecture from browser storage. A recorded backup video of the flow is part of the demo plan (TBD). |
 
 ---

@@ -11,6 +11,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from .sheet import HEADERS, AttendanceSheet
 from .trust import GREEN, RED, UNKNOWN, YELLOW
 
 # Same traffic-light colours as the lecturer screen, so the meaning is recognised at a glance.
@@ -87,18 +88,13 @@ class ReportGenerator:
         # Sheet 2 - one row per student: the whole roster (so absent students appear too),
         # then any checked-in name that is not in the roster, marked with a note.
         ws.sheet_view.rightToLeft = True
-        by_name = {r.student_name: r for r in registrations}
-        self._header(ws, ["#", "שם הסטודנט", "סטטוס", "שעת סריקה", "הערה"])
-        names = list(roster.names)
-        extra = [n for n in by_name if n not in roster.names]
+        # Same rows as the online spreadsheet (FR-15): built once, in AttendanceSheet.
+        self._header(ws, list(HEADERS))
         row = 2
-        for i, name in enumerate(names + extra, start=1):
-            reg = by_name.get(name)
-            note = "לא ברשימת הקורס" if name in extra and not roster.is_empty() else ""
-            values = [i, name, "נוכח/ת" if reg else "נעדר/ת", reg.created_at if reg else "", note]
-            for c, v in enumerate(values, start=1):
+        for r in AttendanceSheet().rows(roster, registrations):
+            for c, v in enumerate([r.number, r.name, r.status, r.time, r.note], start=1):
                 cell = ws.cell(row=row, column=c, value=v)
-                cell.fill = PRESENT_FILL if reg else ABSENT_FILL
+                cell.fill = PRESENT_FILL if r.present else ABSENT_FILL
             row += 1
         self._widths(ws, [6, 30, 12, 22, 22])
         ws.freeze_panes = "A2"

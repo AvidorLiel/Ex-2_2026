@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>גיליון נוכחות אונליין</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="wrap">
+  <h1>📊 גיליון נוכחות אונליין</h1>
+  <p class="sub"><span id="course"></span> · מתעדכן כל 3 שניות · <span id="updated" class="muted"></span></p>
+
+  <div class="card">
+    <div class="stats">
+      <div class="stat"><b id="present">–</b><span>נוכחים</span></div>
+      <div class="stat"><b id="absent">–</b><span>נעדרים</span></div>
+      <div class="stat"><b id="heads">–</b><span>ספירה מהתמונה</span></div>
+    </div>
+    <div id="trust" class="trust UNKNOWN" style="margin-top:12px">טוען...</div>
+    <a id="csvLink" class="btn big" style="margin-top:12px;text-align:center">⬇️ הורדת CSV (Google Sheets / Excel)</a>
+    <p id="msg" class="muted"></p>
+  </div>
+
+  <div class="card sheet-card">
+    <table class="sheet">
+      <thead><tr><th>#</th><th>שם הסטודנט</th><th>סטטוס</th><th>שעת סריקה</th><th>הערה</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</div>
+<script>
+  // Session id and admin key arrive in the URL #hash (opened from the lecturer page), like the
+  // projector. A #hash is never sent to the server in requests or logs.
+  const p = new URLSearchParams(location.hash.slice(1));
+  const sid = p.get("sid"), key = p.get("key");
+  const $ = (id) => document.getElementById(id);
+  const TRUST_TEXT = { GREEN: "✅ תקין", YELLOW: "⚠️ יש נוכחים שלא סרקו", RED: "🚨 חשד לזיוף נוכחות", UNKNOWN: "עדיין אין תמונה" };
+  $("csvLink").href = `/api/sessions/${sid}/sheet.csv?key=${encodeURIComponent(key || "")}`;
+
+  function cell(tr, text) {          // textContent: names are never parsed as HTML
+    const td = document.createElement("td");
+    td.textContent = text;
+    tr.appendChild(td);
+  }
+
+  // Every 3 s: the server builds the table (AttendanceSheet); this page only draws it.
+  async function refresh() {
+    try {
+      const r = await fetch(`/api/sessions/${sid}/sheet`, { headers: { "X-Admin-Key": key } });
+      if (!r.ok) { $("msg").textContent = r.status === 403 ? "אין הרשאה / ההרצאה לא נמצאה" : "בעיית רשת – מנסה שוב..."; return; }
+      const d = await r.json();
+      $("msg").textContent = "";
+      $("course").textContent = d.course + (d.closed ? " (הרישום סגור)" : "");
+      $("present").textContent = `${d.summary.present} / ${d.summary.total}`;
+      $("absent").textContent = d.summary.absent;
+      $("heads").textContent = d.summary.headcount ?? "—";
+      $("trust").className = "trust " + d.trust.level;
+      $("trust").textContent = TRUST_TEXT[d.trust.level] +
+        (d.trust.score !== null ? ` · ציון אמון ${d.trust.score}/100` : "") + " · " + d.trust.message +
+        (d.trust.hint ? " · 📸 " + d.trust.hint : "");
+      const body = document.createElement("tbody");
+      body.id = "rows";
+      for (const row of d.rows) {
+        const tr = document.createElement("tr");
+        tr.className = row.present ? "present" : "absent";
+        [row.number, row.name, row.status, row.time, row.note].forEach((v) => cell(tr, v));
+        body.appendChild(tr);
+      }
+      $("rows").replaceWith(body);
+      $("updated").textContent = "עודכן " + new Date().toLocaleTimeString("he-IL");
+    } catch (e) {
+      $("msg").textContent = "בעיית רשת – מנסה שוב...";
+    }
+  }
+  refresh(); setInterval(refresh, 3000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+</script>
+</body>
+</html>

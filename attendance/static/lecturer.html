@@ -27,6 +27,7 @@
       <h2 id="courseTitle"></h2>
       <p class="muted">מזהה הרצאה: <b id="sid"></b></p>
       <a id="projLink" class="btn" target="_blank">🖥️ פתח מסך מקרן</a>
+      <a id="sheetLink" class="btn" target="_blank">📊 גיליון אונליין</a>
       <button id="closeBtn" class="secondary">⏹ סגור רישום</button>
     </div>
 
@@ -92,6 +93,7 @@
     $("courseTitle").textContent = S.course;
     $("sid").textContent = S.sid;
     $("projLink").href = `/projector#sid=${S.sid}&key=${encodeURIComponent(S.key)}`;
+    $("sheetLink").href = `/sheet#sid=${S.sid}&key=${encodeURIComponent(S.key)}`;
     $("reportLink").href = `/api/sessions/${S.sid}/report.xlsx?key=${encodeURIComponent(S.key)}`;
     refresh();
   }
