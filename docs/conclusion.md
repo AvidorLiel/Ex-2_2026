@@ -135,7 +135,7 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 ---
 
 ## 6. Future work
-- **Sagi's prototype as the login layer:** Sagi's platform prototype (`backend/`, `frontend/`, Docker) is **complementary infrastructure**, not a competitor: what is in its code is a login layer (passwords hashed with bcrypt + JWT tokens), roles and permissions (RBAC), and courses / lessons / tutorial groups; it also contains endpoints for polls and comments and 9 test files (63 test functions) that we did not run. We kept our KISS module for the demo. Next step: connect our features to his login / roles layer instead of secret keys.
+- **Sagi's prototype as the login layer:** Sagi's platform prototype (`alternative-platform/`: `backend/`, `frontend/`, Docker) is **complementary infrastructure**, not a competitor: what is in its code is a login layer (passwords hashed with bcrypt + JWT tokens), roles and permissions (RBAC), and courses / lessons / tutorial groups; it also contains endpoints for polls and comments and 9 test files (63 test functions) that we did not run. We kept our KISS module for the demo. Next step: connect our features to his login / roles layer instead of secret keys.
 
 - **Features 2–5:** run the summary and the homework review in the background (no waiting request, no Cloudflare timeout); a points rubric calibrated by the lecturer; more repos per run; a full manual browser test of all plugin cards on real phones.
 - **"Add student" button for the lecturer**, so a student who is not on the roster can be added during the lecture without editing the CSV.

@@ -30,8 +30,9 @@
     (do not integrate with it), NOT "personal data".
 
 ## Decisions already made (do not reopen)
-- **Sagi's platform prototype is in the repo** (`backend/`, `frontend/`, docker-compose*.yml,
-  IMPLEMENTATION_STATUS.md, GEMINI_*.md, master_prompt.txt ...). Keep it **exactly as is** —
+- **Sagi's platform prototype is in the repo** under `alternative-platform/` (`backend/`, `frontend/`,
+  docker-compose*.yml, .env.example, IMPLEMENTATION_STATUS.md, GEMINI_*.md, master_prompt.txt ...); moved there with
+  `git mv` on 2026-11-30 with Sagi's agreement (history kept). Otherwise keep it **exactly as is** —
   do not delete, move or edit his files. It is documented as "platform prototype – alternative
   architecture considered and rejected (KISS)". We do not build on it.
 - In the docs, Sagi's Docker/Postgres/React platform is presented as **"an alternative

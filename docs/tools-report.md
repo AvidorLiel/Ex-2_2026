@@ -212,7 +212,7 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 
 **Why rejected** (SoW §9): it is **heavy** (6 Docker services, Postgres, Redis, MinIO, React) and **over-scoped** (GPS, Moodle sync, a QR that refreshes every 500 ms). This conflicts with KISS and with "no Moodle integration".
 
-**Decision.** Rejected in favour of the KISS module (Flask + SQLite, Python only). The prototype is kept in the repository unchanged (`backend/`, `frontend/`, `docker-compose*.yml`) as the alternative considered.
+**Decision.** Rejected in favour of the KISS module (Flask + SQLite, Python only). The prototype is kept in the repository unchanged in `alternative-platform/` (`backend/`, `frontend/`, `docker-compose*.yml`) as the alternative considered.
 
 ## 13. Proof of concept: LLM homework review (feature 5)
 

@@ -62,13 +62,14 @@ Do this **before** the class starts. The tunnel must be up at least 10 minutes b
 | 6:00-7:00 | Liel | Feature 4 (laptop, localhost): upload the short transcript → summary (7 sections, "לא מופיע במקור") → "⬇️ הורד .md" | A recording goes to the Gemini Files API and is deleted right after (measured: 30.6 MB in 62 s, then DELETE 200 / GET 403). Comments and poll results are extra signals. |
 | 7:00-8:00 | Liel → Sagi | Tab "📊 הקורס": lectures + "סיכום קורס" (search, filter "מתחת ל-80% נוכחות", dots of the last 5 lectures); the assignment with the review already run (rank, reasons, common strengths, recurring mistakes); Sagi's phone shows the student view ("k מתוך n", third, no other names) | One review per submission + one listwise ranking (the POC's absolute grades clustered at 96–97). Prompts see only S1..Sn; a student sees only their own review, only from the submitting phone. |
 | 8:00-8:30 | Liel | Download the lecture Excel: סיכום, נוכחות, התראות, הערות, סקרים, סיכום הרצאה, מטלות | Extra sheets appear only when the feature has data; each feature adds its sheet through a hook. |
-| 8:30-9:30 | Sagi | Docs: SRS (FR-1..FR-31, threats T1-T11), diagrams (class + sequence), testing strategy, traceability tests, tools report | Every FR is mapped to tests; 542 automated tests run green; plugin architecture let us build the features in parallel. |
+| 8:30-9:30 | Sagi | Docs: SRS (FR-1..FR-31, threats T1-T12), diagrams (class + sequence), testing strategy, traceability tests, tools report | Every FR is mapped to tests; 542 automated tests run green; plugin architecture let us build the features in parallel. |
 | 9:30-10:00 | Liel + Sagi | Conclusion | What worked, honest limitations (synchronous summary/review, Cloudflare timeout, LLM variance), future work. Questions. |
 
 ---
 
 ## (c) Talking points
 
+- **Live relay (threat T12).** "What if a student video-calls the QR to a friend at home?" The rotating token alone cannot stop that – the friend scans a fresh, valid code. The class photo does: the friend is not in the photo, so there are more scans than heads → RED. (Test: `test_live_relay.py`, 20 in the photo, 23 scans → RED.)
 - **HMAC rotating QR.** The token is an HMAC-SHA256 of the session and the current 10-second window, using the server's `SECRET_KEY`. The token of the **previous window is also accepted**, so a token lives 10-20 s. A photo forwarded to a friend at home expires.
 - **Plain-text QR.** The payload is `ATT:<session>:<token>`, not a URL. Only our scan page understands it and sends it to the server.
 - **Admin key.** Each lecture gets a random admin key. The QR, status, headcount, close and report endpoints return 403 without it, so nobody can fetch the current token from home.
