@@ -319,7 +319,38 @@ classDiagram
 ```
 
 
-<!-- FEATURE-DIAGRAM: polls (feature/quick-polls) -->
+#### Polls (FR-23..FR-25)
+
+`features/polls.py` (Blueprint, `/api/polls/...`) is a thin HTTP layer over `PollRepository`
+(own tables `polls_polls`, `polls_votes`; UNIQUE per device and per name + a lock).
+It adds a "סקרים" sheet via `report_sheets` and a text block via `lecture_signals`.
+
+```mermaid
+classDiagram
+    class PollRepository {
+        +create(sid, question, options) Poll
+        +close(sid, poll_id)
+        +active(sid) Poll
+        +vote(sid, poll_id, name, device_id, option)
+        +results(sid) list
+        +report_rows(sid) list
+        +signal_text(sid) str
+    }
+    class Poll {
+        +id: int
+        +session_id: str
+        +question: str
+        +options: list
+        +active: bool
+    }
+    class PollError {
+        +code: str
+        +message: str
+    }
+    PollRepository ..> Poll : creates
+    PollRepository ..> PollError : raises
+    FeatureContext --> PollRepository : polls
+```
 
 
 <!-- FEATURE-DIAGRAM: summary (feature/lecture-summary) -->
