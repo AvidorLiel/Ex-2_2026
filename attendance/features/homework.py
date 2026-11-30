@@ -1,0 +1,150 @@
+"""Homework review feature (SRS FR-29..FR-31): assignments per course, student submissions of a
+public GitHub repo, LLM review + anonymized listwise ranking, Excel sheet "מטלות"."""
+import threading
+from types import SimpleNamespace
+
+from flask import Blueprint, jsonify, request, send_from_directory
+
+from core.homework import HomeworkError, HomeworkRepository, HomeworkReviewer
+
+
+def register(app, ctx):
+    repo = HomeworkRepository(ctx.db_path)
+    ctx.homework = SimpleNamespace(repo=repo, reviewer=HomeworkReviewer())
+    running, running_lock = set(), threading.Lock()
+    bp = Blueprint("homework", __name__)
+
+    def course_or_none(cid):
+        courses = getattr(ctx, "courses", None)
+        key = request.headers.get("X-Course-Key") or request.args.get("key") or ""
+        return courses.check_key(cid, key) if courses else None
+
+    def lecturer_assignment(cid, aid):
+        """(course, assignment) if the key is right and the assignment belongs to this course."""
+        c = course_or_none(cid)
+        a = repo.get_assignment(aid) if c else None
+        return (c, a) if a and a.course_id == c.id else (c, None)
+
+    def forbidden():
+        return ctx.err("unauthorized", 403, "forbidden")
+
+    def hw_error(e: HomeworkError):
+        return ctx.err(e.message, e.status, e.code)
+
+    def lecturer_row(s):
+        return {"name": s.name, "repo_url": s.repo_url, "text": s.text, "submitted_at": s.submitted_at,
+                "status": s.status, "status_text": s.status_text, "review": s.review, "rank": s.rank,
+                "reason": s.reason}
+
+    def full(a):
+        subs = repo.submissions(a.id)
+        subs.sort(key=lambda s: (s.rank is None, s.rank or 0, s.submitted_at))
+        return {"ok": True, "id": a.id, "title": a.title, "criteria": a.criteria, "deadline": a.deadline,
+                "comparison": a.comparison, "submissions": [lecturer_row(s) for s in subs]}
+
+    # ---------------- pages ----------------
+    @bp.get("/homework/<aid>")
+    def homework_page(aid):
+        return send_from_directory(ctx.base / "static", "homework.html")
+
+    # ---------------- lecturer API (course key) ----------------
+    @bp.post("/api/courses/<cid>/assignments")
+    def create_assignment(cid):
+        c = course_or_none(cid)
+        if not c:
+            return forbidden()
+        d = request.get_json(silent=True) or {}
+        try:
+            a = repo.create_assignment(c.id, d.get("title"), d.get("criteria"), d.get("deadline"))
+        except HomeworkError as e:
+            return hw_error(e)
+        return jsonify({"ok": True, "assignment_id": a.id, "deadline": a.deadline})
+
+    @bp.get("/api/courses/<cid>/assignments")
+    def list_assignments(cid):
+        c = course_or_none(cid)
+        if not c:
+            return forbidden()
+        out = []
+        for a in repo.assignments(c.id):
+            subs = repo.submissions(a.id)
+            out.append({"id": a.id, "title": a.title, "deadline": a.deadline, "submissions": len(subs),
+                        "reviewed": sum(s.status == "reviewed" for s in subs),
+                        "pending": sum(s.status == "pending" for s in subs)})
+        return jsonify({"ok": True, "assignments": out})
+
+    @bp.get("/api/courses/<cid>/assignments/<aid>")
+    def assignment_detail(cid, aid):
+        _, a = lecturer_assignment(cid, aid)
+        return jsonify(full(a)) if a else forbidden()
+
+    @bp.post("/api/courses/<cid>/assignments/<aid>/review")
+    def run_review(cid, aid):
+        """Synchronous review (KISS): may take a few minutes for a big class."""
+        _, a = lecturer_assignment(cid, aid)
+        if not a:
+            return forbidden()
+        with running_lock:
+            if a.id in running:
+                return ctx.err("הבדיקה כבר רצה", 409, "running")
+            running.add(a.id)
+        try:
+            ctx.homework.reviewer.review(repo, a)
+        finally:
+            with running_lock:
+                running.discard(a.id)
+        return jsonify(full(repo.get_assignment(a.id)))
+
+    # ---------------- student API (public) ----------------
+    @bp.get("/api/homework/<aid>/info")
+    def info(aid):
+        a = repo.get_assignment(aid)
+        if not a:
+            return ctx.err("המטלה לא נמצאה", 404, "no_assignment")
+        return jsonify({"title": a.title, "criteria": a.criteria, "deadline": a.deadline})
+
+    @bp.post("/api/homework/<aid>/submit")
+    def submit(aid):
+        d = request.get_json(silent=True) or {}
+        name = (d.get("name") or "").strip()
+        if not repo.get_assignment(aid):
+            return ctx.err("המטלה לא נמצאה", 404, "no_assignment")
+        if name and ctx.roster.names and not ctx.roster.contains(name):
+            return ctx.err("השם לא נמצא ברשימת הקורס.", 400, "unknown_student")
+        try:
+            s = repo.submit(aid, name, d.get("device_id"), d.get("repo_url"), d.get("text"))
+        except HomeworkError as e:
+            return hw_error(e)
+        return jsonify({"ok": True, "message": f"ההגשה נקלטה, {s.name} ✔", "repo_url": s.repo_url})
+
+    @bp.get("/api/homework/<aid>/mine")
+    def mine(aid):
+        """Only the device that submitted sees the review: own review + anonymized comparison."""
+        a = repo.get_assignment(aid)
+        s = repo.get_submission(aid, (request.args.get("name") or "").strip()) if a else None
+        if not s:
+            return ctx.err("לא נמצאה הגשה", 404, "not_found")
+        if s.device_id != (request.args.get("device_id") or "").strip():
+            return forbidden()
+        return jsonify({"ok": True, **repo.student_view(a, s, repo.submissions(aid))})
+
+    # ---------------- Excel sheet "מטלות" ----------------
+    def sheet(sid):
+        courses = getattr(ctx, "courses", None)
+        cid = courses.course_of(sid) if courses else None
+        assignments = repo.assignments(cid) if cid else []
+        if not assignments:
+            return []
+        rows = []
+        for a in assignments:
+            subs = {s.name: s for s in repo.submissions(a.id)}
+            names = list(ctx.roster.names) + [n for n in subs if n not in ctx.roster.names]
+            for n in names:
+                s = subs.get(n)
+                rows.append([a.title, n, "כן" if s else "לא", (s.rank if s and s.rank else ""),
+                             (s.status_text if s else ""),
+                             ((s.review or {}).get("summary") or "") if s and s.status == "reviewed" else ""])
+        return [("מטלות", ["מטלה", "סטודנט", "הוגש מאגר", "דירוג", "מצב", "סיכום הבדיקה"], rows)]
+
+    ctx.report_sheets.append(sheet)
+    app.register_blueprint(bp)
