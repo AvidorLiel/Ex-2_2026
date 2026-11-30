@@ -50,3 +50,9 @@ def test_home_link_first_on_every_page_and_projector_text():
         assert "/static/auth.js" in _read(p), p                                  # the bar (with the link) is on every page
     proj = _read("projector.html")
     assert "🏠 חזרה למסך המרצה" in proj and "⌂ מסך המרצה" not in proj
+
+
+def test_scan_subtitle_for_logged_in_student():
+    html = _read("scan.html")
+    assert 'id="scanSub">בחר/י את שמך פעם אחת, ואז סרוק/י את הקוד שעל הלוח.' in html      # guest text stays
+    assert '$("scanSub").textContent = `נרשמים כ-${u.full_name}. סרוק/י את הקוד שעל הלוח.`' in html

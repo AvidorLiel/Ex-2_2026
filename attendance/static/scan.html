@@ -17,7 +17,8 @@
 <header class="app-header"><div class="inner"><span class="brand">נוכחות חכמה</span><span class="page-name">רישום נוכחות</span></div></header>
 <div class="wrap narrow">
   <h1>📱 רישום נוכחות</h1>
-  <p class="sub">בחר/י את שמך פעם אחת, ואז סרוק/י את הקוד שעל הלוח.</p>
+  <!-- guest: pick the name; logged-in + linked student: the account is the identity -->
+  <p class="sub" id="scanSub">בחר/י את שמך פעם אחת, ואז סרוק/י את הקוד שעל הלוח.</p>
 
   <!-- Remembered name (shown instead of the search when a saved name is in the roster) -->
   <div class="card hidden" id="rememberedCard">
@@ -80,6 +81,7 @@
     account = u;
     selected = u.full_name;
     $("accountName").textContent = u.full_name;
+    $("scanSub").textContent = `נרשמים כ-${u.full_name}. סרוק/י את הקוד שעל הלוח.`;
     $("accountCard").classList.remove("hidden");
     $("searchCard").classList.add("hidden");
     $("rememberedCard").classList.add("hidden");
