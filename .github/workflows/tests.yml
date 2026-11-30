@@ -25,4 +25,8 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
       - name: Run tests
-        run: python -m pytest -q
+        shell: bash
+        run: |
+          set -o pipefail
+          # failed test names also become annotations (visible on the run page without opening the log)
+          python -m pytest -q -rfE 2>&1 | tee pytest.txt || { grep -E "^(FAILED|ERROR)" pytest.txt | head -30 | sed 's/^/::error::/'; exit 1; }
