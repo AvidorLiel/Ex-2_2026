@@ -175,7 +175,7 @@ Secondary actors: **Headcount model** (Gemini API / local YOLO / local OpenCV), 
   1. In the card "הקורס שלי" the lecturer types a course name and taps "צור קורס" (create course).
   2. The page sends `POST /api/courses` with `{name}`; the server returns the course id and a random course key. The page keeps `{id, name, key}` in browser storage and shows "מזהה קורס: … · מפתח קורס: …".
   3. With the course selected, the lecturer opens a lecture (UC-1); the page calls `POST /api/courses/<cid>/sessions` with `X-Course-Key`, so the lecture belongs to the course.
-  4. The lecturer taps "📊 לוח הקורס"; `/course#cid=..&key=..` opens and calls `GET /api/courses/<cid>` with the key.
+  4. The lecturer opens the tab "📊 הקורס" (the old link `/course#cid=..&key=..` opens the same tab) and calls `GET /api/courses/<cid>` with the key.
   5. The dashboard shows the lectures (date, title, scans, report link) and the course summary: one row per roster student, ✔ per lecture, total and percentage.
   6. The lecturer taps "⬇️ הורד אקסל "סיכום קורס"" → `GET /api/courses/<cid>/report.xlsx?key=..` → `course_<cid>.xlsx`.
 - **Alternative flows:**
@@ -202,7 +202,7 @@ These use cases are **implemented** as feature modules. They reuse the session i
   2. The page sends `POST /api/comments/<sid>` with `{name, device_id, text, anonymous}`.
   3. The server checks: lecture exists → same name **and** device checked in → text 1–300 chars → at most one message per device per 10 s; it stores the comment and returns "ההודעה נשלחה ✔".
   4. Every 3 s the lecturer page loads `GET /api/comments/<sid>` (admin key) and shows the list, newest first, with the name, time and the badge "אנונימי לכיתה".
-  5. The lecturer taps "סמן כנענה" (`POST …/<id>/answered`) and may switch on "הצג במקרן (שמות אנונימיים מוסתרים)"; the projector then shows the latest 5 unanswered comments, with "אנונימי" instead of hidden names.
+  5. The lecturer taps "סמן כנענה" (`POST …/<id>/answered`) and may switch on "הצג שאלות על המקרן" (badge "מוצג עכשיו לכיתה"; שמות אנונימיים מוסתרים)"; the projector then shows the latest 5 unanswered comments, with "אנונימי" instead of hidden names.
 - **Alternative flows:** Empty text → "אי אפשר לשלוח הודעה ריקה."; more than 300 chars → "ההודעה ארוכה מדי"; second message within 10 s → HTTP 429 "לאט לאט 🙂 …"; not checked in / other device → HTTP 403; unknown lecture → 404; lecturer endpoints without the admin key → 403.
 - **Postconditions:** The comment is stored with the lecture; the Excel report gets the sheet "הערות"; the comments (without names) go to the lecture summary as a signal (UC-10).
 - **Related FR:** FR-20, FR-21, FR-22.
@@ -244,7 +244,7 @@ These use cases are **implemented** as feature modules. They reuse the session i
 - **Actors:** Lecturer, Student. Secondary: GitHub REST API, Gemini.
 - **Preconditions:** A course exists (UC-13); the lecturer opened its dashboard with the course key.
 - **Main flow:**
-  1. In the card "📝 מטלות" on `/course` the lecturer types the title, the criteria ("קריטריונים לבדיקה (רובריקה)") and the deadline, and taps "➕ צור מטלה" → `POST /api/courses/<cid>/assignments`.
+  1. In the tab "📝 מטלות" the lecturer clicks "➕ מטלה חדשה" and types the title, the criteria ("קריטריונים לבדיקה (רובריקה)") and the deadline, and taps "➕ צור מטלה" → `POST /api/courses/<cid>/assignments`.
   2. The lecturer taps "📋 העתק קישור לסטודנטים" and shares `/homework/<id>`.
   3. The student opens the link, sees the title, criteria and deadline, picks their name (same name picker as the scan page), pastes a public GitHub link (+ optional note) and taps "📤 הגש" → `POST /api/homework/<id>/submit`.
   4. The lecturer taps "🔍 בדוק הגשות" → `POST …/assignments/<id>/review` ("בודק... זה יכול לקחת כמה דקות"). For each pending submission the server reads the README + up to 8 source files from GitHub and asks Gemini for a review (label `S1..Sn` only); then one listwise ranking call ranks all reviewed submissions.
@@ -367,7 +367,7 @@ The use cases above describe *how* the system behaves step by step. The client s
 - Links: UC-13; FR-16. Status: Implemented.
 
 **CS-27 Course attendance summary.** As a lecturer, I want one table of all students across all lectures of my course, so that I can see who attends regularly.
-- Given a course with lectures, when I open the course dashboard, then I see its lectures and one row per roster student with ✔ per lecture, the total and the percentage.
+- Given a course with lectures, when I open the tab "📊 הקורס", then I see its lectures and one row per roster student with ✔ per lecture, the total and the percentage.
 - Given the dashboard, when I download the course Excel, then it has the sheet "סיכום קורס".
 - Links: UC-13; FR-16. Status: Implemented.
 
@@ -428,7 +428,7 @@ The earlier POC is kept in docs/feature5-homework-poc.md.
 
 **CS-23 Compare submissions.** As a lecturer, I want a ranking across all submissions, so that I can grade consistently and see what separates them.
 - Given the reviews, then one listwise ranking orders all reviewed submissions with a one-sentence reason each, plus common strengths and recurring mistakes.
-- Given the course dashboard, then I see all submissions with names, ranks, reasons and reviews; the lecture report of the course has the sheet "מטלות".
+- Given the tab "📝 מטלות", then I see all submissions with names, ranks, reasons and reviews; the lecture report of the course has the sheet "מטלות".
 - Given a wrong course key, then the assignment is not reachable (HTTP 403).
 - Links: UC-11; FR-31. Status: Implemented.
 
@@ -450,7 +450,7 @@ The earlier POC is kept in docs/feature5-homework-poc.md.
 - Given a PDF that cannot be read, then my review says so and does not invent content.
 - Links: UC-11; FR-29, FR-30. Status: Implemented.
 
-**CS-29 Manage assignments safely.** As a lecturer, I want clear deadline messages, a duplicate-title warning and the option to close or delete an assignment, so that I do not publish wrong assignments.
+**CS-29 Manage assignments safely.** As a lecturer, I want clear deadline messages, duplicate titles blocked and the option to close or delete an assignment, so that I do not publish wrong assignments.
 - Given a deadline in the past or more than a year ahead, then I see the exact reason (e.g. "השעה שבחרת (10:00) כבר עברה...") under the field and from the server.
 - Given "סגור מטלה", then students cannot submit any more; "מחק מטלה" asks for confirmation and removes the submissions and uploaded files.
 - Links: UC-11; FR-29. Status: Implemented.

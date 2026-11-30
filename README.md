@@ -19,14 +19,15 @@ Attendance shows the problem clearly: calling out names wastes class time, a pap
 - The lecturer sees a live **online spreadsheet** of all students (present/absent, time, trust status; refreshes every 3 s; CSV download for Google Sheets / Excel) and downloads an Excel report (Summary / Attendance / Flags).
 
 **Also implemented** (feature modules in `attendance/features/`) - [SRS](docs/SRS.md) FR-16, FR-20..FR-31:
-- **Courses:** lectures grouped in a course with a secret course key; course dashboard with attendance across lectures and the Excel "סיכום קורס".
+- **Look and navigation:** one theme (`static/theme.css`, blue + sky accent, Hebrew RTL, mobile-first, contrast ≥ 4.5:1); the lecturer page has a course selector "קורס: ... ▾" and three tabs "🎓 הרצאה" / "📝 מטלות" / "📊 הקורס".
+- **Courses:** lectures grouped in a course with a secret course key; course tab ("📊 הקורס") with attendance across lectures and the Excel "סיכום קורס".
 - **Feature 2, comments:** checked-in students send short questions (optionally anonymous to the class); live list for the lecturer, optional projector view.
 - **Feature 3, polls:** the lecturer opens a 2–5 option poll; phones vote once; live bars on the lecturer page and projector.
 - **Feature 4, lecture summary:** upload a recording (Gemini Files API, deleted afterwards) or a transcript → structured Hebrew summary, `.md` download ([earlier analysis](docs/feature4-video-summary-analysis.md)).
 - **Feature 5, homework review:** students submit a public GitHub repo; one LLM review per submission + one anonymized listwise ranking; each student sees only their own review and an anonymized comparison ([earlier POC](docs/feature5-homework-poc.md)).
 - The lecture Excel report gets extra sheets when a feature has data: הערות, סקרים, סיכום הרצאה, מטלות.
 
-**Pages:** `/lecturer` (lecturer), `/scan` (students), `/projector` (class screen), `/sheet` (online spreadsheet), `/course` (course dashboard), `/homework/<id>` (homework submission and own review).
+**Pages:** `/lecturer` (lecturer), `/scan` (students), `/projector` (class screen), `/sheet` (online spreadsheet), `/course` (opens the "📊 הקורס" tab of the lecturer page; course dashboard), `/homework/<id>` (homework submission and own review).
 
 **Out of scope**
 - No integration with Moodle, Zoom, or the university's "מידע אישי" student portal.
@@ -37,7 +38,7 @@ Attendance shows the problem clearly: calling out names wastes class time, a pap
 
 1. **Flask + SQLite**: one Python server (`attendance/app.py`, a thin HTTP layer) and one SQLite file - no Docker, no database server.
 2. **Core classes** in `attendance/core/`: `TokenManager` (HMAC QR tokens), `AttendanceRegistry` (sessions, check-ins, flags), `Roster`, `TrustEvaluator`, `ReportGenerator` (Excel); for the features `CourseRegistry`, `CommentBoard`, `PollRepository`, `LectureSummarizer`, `HomeworkRepository` / `HomeworkReviewer`, and `core/llm.py` (shared Gemini helper).
-3. **Static pages** in `attendance/static/`: `lecturer.html`, `projector.html`, `scan.html`, `sheet.html`, `course.html`, `homework.html` (plain HTML/JS, Hebrew RTL).
+3. **Static pages** in `attendance/static/`: `lecturer.html`, `projector.html`, `scan.html`, `sheet.html`, `homework.html`, `theme.css` (one theme for all pages) (plain HTML/JS, Hebrew RTL).
 4. **Feature modules (plugins)**: each `attendance/features/<name>.py` has `register(app, ctx)` (own Flask Blueprint, own SQLite tables, optional Excel sheet); its page scripts are `static/plugins/<name>.<page>.js`, loaded by `static/plugins.js`.
 5. **Headcount via the Strategy pattern**: `HeadcountService` with `GeminiCounter` (default: `gemini-3.5-flash-lite`, thinking `high`), `YoloCounter`, `OpenCVFaceCounter`, plus manual entry.
 6. **HTTPS for phones** (needed for the camera) through a `cloudflared` quick tunnel; its URL goes into `PUBLIC_BASE_URL`.
@@ -92,7 +93,7 @@ Real class roster: `attendance/roster/students.csv` (one column `name`); start f
 
 ## Tests
 
-496 automated pytest tests (unit, API integration, robustness, features 2-5, docs traceability, README links):
+542 automated pytest tests (unit, API integration, robustness, features 2-5, docs traceability, README links):
 
 ```
 cd attendance

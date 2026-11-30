@@ -780,7 +780,7 @@ in the prompt. On a Gemini error the file is still deleted and the page gets HTT
 sequenceDiagram
     actor Lecturer
     actor Student
-    participant Course as course.html + homework.course.js
+    participant Course as lecturer.html (tab 📝 מטלות) + homework.course.js
     participant HWPage as homework.html
     participant App as features/homework.py
     participant Repo as HomeworkRepository
