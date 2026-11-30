@@ -3,7 +3,8 @@
 These diagrams describe the attendance demo in `attendance/` as it is implemented
 (Flask + SQLite, Python only). Class, method and route names are the real names from
 `attendance/app.py` and `attendance/core/*.py`. In routes, `SID` is the session id.
-Features 2-5 are designed only (see `docs/SRS.md`) and are not shown here.
+Courses and features 2-5 are implemented as feature modules (`attendance/features/`) and are shown
+in §1c (classes) and §3c-3f (sequences).
 
 All diagrams use [Mermaid](https://mermaid.js.org/); GitHub renders them directly.
 
@@ -628,18 +629,207 @@ sequenceDiagram
 
 ---
 
+## 3c. Sequence diagram - student posts a comment (FR-20..FR-22)
+
+```mermaid
+sequenceDiagram
+    actor Student
+    participant Scan as scan.html + comments.scan.js
+    participant App as features/comments.py
+    participant Reg as AttendanceRegistry
+    participant CB as CommentBoard
+    participant Lect as lecturer.html + comments.lecturer.js
+    participant Proj as projector.html + comments.projector.js
+
+    Scan->>Scan: ATT_EMIT("checkin", sid, name, device_id) after UC-3
+    Student->>Scan: types text (max 300), ticks "אנונימי לכיתה", taps "שליחה"
+    Scan->>App: POST /api/comments/SID {name, device_id, text, anonymous}
+    App->>Reg: is_checked_in(SID, name, device_id)
+    alt not checked in to this lecture from this device
+        App-->>Scan: 403 not_checked_in
+    else checked in
+        App->>CB: add(SID, name, device, text, anonymous)
+        alt empty / longer than 300
+            CB-->>App: CommentError 400
+        else same device less than 10 s ago
+            CB-->>App: CommentError too_fast 429
+        else ok
+            CB-->>App: Comment
+            App-->>Scan: 200 "ההודעה נשלחה ✔"
+        end
+    end
+    loop every 3 s
+        Lect->>App: GET /api/comments/SID (X-Admin-Key)
+        App->>CB: list(SID)
+        App-->>Lect: items newest first (real names) + projector flag
+    end
+    Lect->>App: POST /api/comments/SID/ID/answered
+    Lect->>App: POST /api/comments/SID/projector {on: true}
+    loop every 3 s
+        Proj->>App: GET /api/comments/SID/projector (X-Admin-Key)
+        App->>CB: projector_items(SID)
+        App-->>Proj: latest 5 unanswered, anonymous name = "אנונימי"
+    end
+```
+
+---
+
+## 3d. Sequence diagram - student votes in a poll (FR-23..FR-25)
+
+```mermaid
+sequenceDiagram
+    actor Lecturer
+    actor Student
+    participant Lect as lecturer.html + polls.lecturer.js
+    participant Scan as scan.html + polls.scan.js
+    participant App as features/polls.py
+    participant Reg as AttendanceRegistry
+    participant PR as PollRepository
+    participant Proj as projector.html + polls.projector.js
+
+    Lecturer->>Lect: question + 2-5 options, "פתח סקר"
+    Lect->>App: POST /api/polls/SID {question, options} (X-Admin-Key)
+    App->>PR: create(SID, question, options)
+    alt another poll is active
+        PR-->>App: PollError poll_active
+        App-->>Lect: 409
+    else ok
+        App-->>Lect: poll id
+    end
+    loop every 3 s
+        Scan->>App: GET /api/polls/SID/active
+        App-->>Scan: question + options
+    end
+    Student->>Scan: taps an option
+    Scan->>App: POST /api/polls/SID/PID/vote {name, device_id, option}
+    App->>Reg: is_checked_in(SID, name, device_id)
+    alt not checked in
+        App-->>Scan: 403
+    else checked in
+        App->>PR: vote(SID, PID, name, device, option)
+        alt same device or same name already voted, or poll closed
+            PR-->>App: PollError already_voted / closed
+            App-->>Scan: 409
+        else ok
+            App-->>Scan: 200 "ההצבעה נקלטה"
+        end
+    end
+    loop every 2 s
+        Lect->>App: GET /api/polls/SID/results
+        Proj->>App: GET /api/polls/SID/results
+        App->>PR: results(SID)
+        App-->>Proj: votes + percent per option
+    end
+    Lecturer->>Lect: "סגור סקר"
+    Lect->>App: POST /api/polls/SID/PID/close
+```
+
+---
+
+## 3e. Sequence diagram - lecturer uploads a recording, summary, delete (FR-26..FR-28)
+
+```mermaid
+sequenceDiagram
+    actor Lecturer
+    participant Page as lecturer.html + summary.lecturer.js
+    participant App as features/summary.py
+    participant LS as LectureSummarizer
+    participant Files as Gemini Files API
+    participant Gem as Gemini generateContent
+    participant Store as SummaryStore
+
+    Lecturer->>Page: chooses lecture.mp4, "סכם הרצאה"
+    Page->>App: POST /api/summary/SID multipart file (X-Admin-Key)
+    App->>App: classify_upload, size check (100 MB), file kept in memory only
+    App->>App: collect lecture_signals (comments + poll results)
+    App->>LS: summarize_recording(bytes, mime, name, signals)
+    LS->>Files: resumable upload (start, then upload + finalize)
+    Files-->>LS: file name + uri
+    loop until state ACTIVE (every 2 s, max 300 s)
+        LS->>Files: GET files/NAME
+    end
+    LS->>Gem: file_data uri + prompt (7 sections, "לא מופיע במקור")
+    Gem-->>LS: JSON summary
+    LS->>Files: DELETE files/NAME (always, in finally)
+    LS-->>App: normalized summary
+    App->>Store: save(SID, "recording", summary, duration)
+    App-->>Page: summary + duration
+    Lecturer->>Page: "⬇️ הורד .md"
+    Page->>App: GET /api/summary/SID.md
+    App-->>Page: summary_SID.md
+```
+
+A transcript (`.txt` / `.vtt`) skips the Files API: `summarize_transcript` sends the text
+in the prompt. On a Gemini error the file is still deleted and the page gets HTTP 502.
+
+---
+
+## 3f. Sequence diagram - homework review, ranking, student reads own result (FR-29..FR-31)
+
+```mermaid
+sequenceDiagram
+    actor Lecturer
+    actor Student
+    participant Course as course.html + homework.course.js
+    participant HWPage as homework.html
+    participant App as features/homework.py
+    participant Repo as HomeworkRepository
+    participant Rev as HomeworkReviewer
+    participant GH as GitHub REST API
+    participant Gem as Gemini (core/llm.py)
+
+    Lecturer->>Course: title, criteria, deadline, "➕ צור מטלה"
+    Course->>App: POST /api/courses/CID/assignments (X-Course-Key)
+    App->>Repo: create_assignment(...)
+    Student->>HWPage: opens /homework/AID, picks name, pastes GitHub link
+    HWPage->>App: POST /api/homework/AID/submit {name, device_id, repo_url, text}
+    App->>Repo: submit(...) status pending
+    Lecturer->>Course: "🔍 בדוק הגשות"
+    Course->>App: POST /api/courses/CID/assignments/AID/review
+    App->>Rev: review(repo, assignment)
+    loop each pending submission (label S1..Sn)
+        Rev->>GH: tree + README + up to 8 source files
+        alt unreadable (private / missing)
+            Rev->>Repo: save_review(status unreadable)
+        else readable
+            Rev->>Gem: review prompt (label only, DATA guard)
+            Gem-->>Rev: strengths, issues, suggestions, summary
+            Rev->>Repo: save_review(status reviewed)
+        end
+    end
+    Rev->>Gem: ONE listwise ranking prompt (anonymized, scrubbed reviews)
+    Gem-->>Rev: ranking + reasons, common strengths, recurring mistakes
+    Rev->>Repo: save_review(rank, reason), set_comparison(...)
+    App-->>Course: all submissions with names, ranks, reasons
+    Student->>HWPage: opens the link again on the same phone
+    HWPage->>App: GET /api/homework/AID/mine?name=..&device_id=..
+    alt other device
+        App-->>HWPage: 403
+    else submitting device
+        App->>Repo: student_view(assignment, mine, all)
+        App-->>HWPage: own review + "k מתוך n", third, distribution, no other names
+    end
+```
+
+---
+
 ## 4. Deployment diagram - lecture-hall setup
 
 Everything runs on the lecturer's laptop: one Python process (Flask) and one SQLite
 file, no Docker and no database server. `cloudflared` gives the laptop a public HTTPS
 address, because phone browsers allow the camera only over HTTPS. The Gemini API is
-optional and is the only external service; the photo is sent from memory and never stored.
+optional; the photo is sent from memory and never stored. The lecture summary and the homework
+review also use Gemini (a recording is deleted from the Gemini Files API afterwards), and the
+homework review reads public repositories through the GitHub REST API.
 
 ```mermaid
 flowchart LR
     subgraph Laptop["Lecturer laptop"]
         Flask["Flask app.py on port 5000"]
-        Core["core classes: TokenManager, Roster, AttendanceRegistry, HeadcountService, TrustEvaluator, AttendanceSheet, ReportGenerator"]
+        Core["core classes: TokenManager, Roster, AttendanceRegistry, HeadcountService, TrustEvaluator, AttendanceSheet, ReportGenerator, CourseRegistry, CourseSummary, CommentBoard, PollRepository, LectureSummarizer, SummaryStore, HomeworkRepository, HomeworkReviewer, llm helper"]
+        Features["features/: courses, comments, polls, summary, homework (Blueprints)"]
+        Flask --> Features
+        Features --> Core
         DB[("SQLite attendance.db")]
         CSV[/"roster/students.csv, git-ignored"/]
         Env[/".env with SECRET_KEY and GEMINI_API_KEY, git-ignored"/]
@@ -657,12 +847,15 @@ flowchart LR
 
     Cloud["Cloudflare edge: public HTTPS URL trycloudflare.com"]
     Phones["Student phones: /scan page, html5-qrcode camera"]
-    Gemini["Google Gemini API, optional"]
+    Gemini["Google Gemini API + Files API, optional"]
+    GitHub["GitHub REST API, public repos"]
 
     Phones -- "HTTPS GET /scan, GET /api/roster, POST /api/attend" --> Cloud
     Cloud -- "outbound tunnel" --> Tunnel
     Phones -. "camera reads QR from projector" .-> Proj
     Core -. "HTTPS photo bytes in memory, only a number comes back" .-> Gemini
+    Core -. "recording upload, deleted after the summary; review prompts" .-> Gemini
+    Core -. "HTTPS read README + source files" .-> GitHub
 ```
 
 Notes:

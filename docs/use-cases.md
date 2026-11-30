@@ -2,7 +2,7 @@
 
 **Related:** [SoW](SoW.md) · [SRS](SRS.md) · [Components](components.md) · implementation in [`attendance/`](../attendance/)
 
-UC-1..UC-7 describe Feature 1 (attendance) as it is implemented in `attendance/`. Messages shown to users are quoted from the code (Hebrew, with an English gloss). UC-8..UC-11 describe features 2–5, which are **designed, not implemented**.
+UC-1..UC-7 describe Feature 1 (attendance) as it is implemented in `attendance/`. Messages shown to users are quoted from the code (Hebrew, with an English gloss). UC-13 describes courses (FR-16). UC-8..UC-11 describe features 2–5, which are now **implemented** as feature modules (`attendance/features/`).
 
 ## Overview
 
@@ -16,12 +16,13 @@ UC-1..UC-7 describe Feature 1 (attendance) as it is implemented in `attendance/`
 | UC-6 | Close registration | Lecturer | Implemented | FR-13 |
 | UC-7 | Download the Excel report | Lecturer | Implemented | FR-8, FR-12, FR-14 |
 | UC-12 | View the online spreadsheet | Lecturer | Implemented | FR-12, FR-15 |
-| UC-8 | Send a comment or suggestion | Student | Designed, not implemented | FR-20..FR-22 |
-| UC-9 | Run an on-the-spot poll | Lecturer, Student | Designed, not implemented | FR-23..FR-25 |
-| UC-10 | Summarize a recorded class | Lecturer | Designed, not implemented | FR-26..FR-28 |
-| UC-11 | Review homework with an LLM | Lecturer, Student | Designed, not implemented | FR-29..FR-31 |
+| UC-13 | Manage a course | Lecturer | Implemented | FR-16 |
+| UC-8 | Send a comment or suggestion | Student, Lecturer | Implemented | FR-20..FR-22 |
+| UC-9 | Run an on-the-spot poll | Lecturer, Student | Implemented | FR-23..FR-25 |
+| UC-10 | Summarize a recorded class | Lecturer | Implemented | FR-26..FR-28 |
+| UC-11 | Review homework with an LLM | Lecturer, Student | Implemented | FR-29..FR-31 |
 
-Secondary actors: **Headcount model** (Gemini API / local YOLO / local OpenCV), **cloudflared tunnel** (gives the laptop server a public HTTPS address).
+Secondary actors: **Headcount model** (Gemini API / local YOLO / local OpenCV), **LLM** (Gemini, for the summary and the homework review), **GitHub REST API** (reads public homework repositories), **cloudflared tunnel** (gives the laptop server a public HTTPS address).
 
 ---
 
@@ -166,48 +167,91 @@ Secondary actors: **Headcount model** (Gemini API / local YOLO / local OpenCV), 
 
 ---
 
-## Designed-only use cases (features 2–5)
+## UC-13 Manage a course
 
-These use cases are **Designed, not implemented**. They reuse the session id, the "join" QR, the device id, the admin key, and the Strategy pattern (see [components](components.md#designed-components-for-features-25)).
+- **Actor:** Lecturer.
+- **Preconditions:** The server is running; the lecturer page is open.
+- **Main flow:**
+  1. In the card "הקורס שלי" the lecturer types a course name and taps "צור קורס" (create course).
+  2. The page sends `POST /api/courses` with `{name}`; the server returns the course id and a random course key. The page keeps `{id, name, key}` in browser storage and shows "מזהה קורס: … · מפתח קורס: …".
+  3. With the course selected, the lecturer opens a lecture (UC-1); the page calls `POST /api/courses/<cid>/sessions` with `X-Course-Key`, so the lecture belongs to the course.
+  4. The lecturer taps "📊 לוח הקורס"; `/course#cid=..&key=..` opens and calls `GET /api/courses/<cid>` with the key.
+  5. The dashboard shows the lectures (date, title, scans, report link) and the course summary: one row per roster student, ✔ per lecture, total and percentage.
+  6. The lecturer taps "⬇️ הורד אקסל "סיכום קורס"" → `GET /api/courses/<cid>/report.xlsx?key=..` → `course_<cid>.xlsx`.
+- **Alternative flows:**
+  - **A1 Another device:** the lecturer types the course id + key under "add" ("הוסף") and the course appears in the list.
+  - **A2 Wrong or missing key:** every course endpoint returns HTTP 403 (another lecturer cannot open the course).
+  - **A3 Empty or too long name (>120):** HTTP 400, "שם קורס חסר או ארוך מדי".
+  - **A4 No course selected ("— ללא קורס —"):** the lecture is opened as before with `POST /api/sessions` (FR-1).
+- **Postconditions:** The course and the lecture → course link are stored in SQLite (`courses`, `course_sessions`).
+- **Related FR:** FR-16 (and FR-1, FR-14).
+
+---
+
+## Use cases of features 2–5 (implemented)
+
+These use cases are **implemented** as feature modules. They reuse the session id, the "join" QR, the check-in (name + device), the admin key and the course key (see [components](components.md#5-feature-modules-features-25-and-courses)). The cards appear on the existing pages through `static/plugins/<feature>.<page>.js`.
 
 ## UC-8 Send a comment or suggestion
 
-**Status: Designed, not implemented.**
-- **Actor:** Student; the lecturer reads.
-- **Preconditions:** A session exists and is not closed.
-- **Main flow:** 1. The student writes a short comment (anonymous by default, length-limited) on the scan page and sends it. 2. The lecturer page shows the session's comments live, newest first. 3. Comments can still be added after class until the lecturer closes the session, and are exported as an extra report sheet.
-- **Alternative flows:** Text too long → rejected with a message. Session closed → rejected.
-- **Postconditions:** The comment is stored with the session (no name unless the student adds one).
+**Status: Implemented.**
+- **Actors:** Student (sends); Lecturer (reads, marks answered, shows on projector).
+- **Preconditions:** The student checked in to this lecture from this phone (UC-3); the scan page announces the check-in to the plugins.
+- **Main flow:**
+  1. After the check-in, the card "שאלות והערות" appears on the scan page: a text box (counter "n/300"), the checkbox "אנונימי לכיתה (המרצה עדיין רואה את השם)" and "שליחה".
+  2. The page sends `POST /api/comments/<sid>` with `{name, device_id, text, anonymous}`.
+  3. The server checks: lecture exists → same name **and** device checked in → text 1–300 chars → at most one message per device per 10 s; it stores the comment and returns "ההודעה נשלחה ✔".
+  4. Every 3 s the lecturer page loads `GET /api/comments/<sid>` (admin key) and shows the list, newest first, with the name, time and the badge "אנונימי לכיתה".
+  5. The lecturer taps "סמן כנענה" (`POST …/<id>/answered`) and may switch on "הצג במקרן (שמות אנונימיים מוסתרים)"; the projector then shows the latest 5 unanswered comments, with "אנונימי" instead of hidden names.
+- **Alternative flows:** Empty text → "אי אפשר לשלוח הודעה ריקה."; more than 300 chars → "ההודעה ארוכה מדי"; second message within 10 s → HTTP 429 "לאט לאט 🙂 …"; not checked in / other device → HTTP 403; unknown lecture → 404; lecturer endpoints without the admin key → 403.
+- **Postconditions:** The comment is stored with the lecture; the Excel report gets the sheet "הערות"; the comments (without names) go to the lecture summary as a signal (UC-10).
 - **Related FR:** FR-20, FR-21, FR-22.
 
 ## UC-9 Run an on-the-spot poll
 
-**Status: Designed, not implemented.**
-- **Actors:** Lecturer (creates), Student (answers).
-- **Preconditions:** A session is open; no other poll is active.
-- **Main flow:** 1. The lecturer creates a poll: one question and 2–4 options. 2. Students answer from the scan page. 3. The lecturer and projector show live counts. 4. The lecturer closes the poll; results go into the report.
-- **Alternative flows:** A second vote from the same device → rejected (one vote per device per poll). Creating a poll while one is active → rejected.
-- **Postconditions:** Poll results are stored with the session.
+**Status: Implemented.**
+- **Actors:** Lecturer (creates, closes), Student (votes).
+- **Preconditions:** A lecture is open in the lecturer page; voters checked in from their phones.
+- **Main flow:**
+  1. In the card "סקר מהיר" on the lecturer page, the lecturer types a question, 2–5 options ("+ הוסף אפשרות") and taps "פתח סקר" → `POST /api/polls/<sid>` (admin key).
+  2. Every 3 s the scan page asks `GET /api/polls/<sid>/active` and shows the question with big option buttons.
+  3. The student taps an option → `POST /api/polls/<sid>/<poll_id>/vote` with `{name, device_id, option}`; the server checks the check-in and the one-vote rules → "ההצבעה נקלטה ✔".
+  4. Every 2 s the lecturer page and the projector show the result bars (votes, percent, total) from `GET /api/polls/<sid>/results`.
+  5. The lecturer taps "סגור סקר" → `POST …/<poll_id>/close`; the poll moves to "סקרים קודמים".
+- **Alternative flows:** A second active poll → HTTP 409 "כבר יש סקר פתוח…"; invalid question/options → 400; a second vote from the same device or the same name → 409 "כבר הצבעת בסקר הזה."; vote on a closed poll → 409 "הסקר נסגר."; not checked in → 403; unknown poll → 404.
+- **Postconditions:** Polls and votes are stored; the Excel report gets the sheet "סקרים"; the results go to the lecture summary as a signal.
 - **Related FR:** FR-23, FR-24, FR-25.
 
 ## UC-10 Summarize a recorded class
 
-**Status: Designed, not implemented.**
-- **Actor:** Lecturer. Secondary: LLM (through a replaceable summarizer interface).
-- **Preconditions:** The lecturer has a transcript file exported manually from Zoom/Meet/Classroom (`.vtt` / `.txt`). No API integration.
-- **Main flow:** 1. The lecturer uploads the transcript. 2. The system sends it to the summarizer. 3. The system shows a structured summary: main topics, key points, open questions. 4. The lecturer downloads it as Markdown/text.
-- **Alternative flows:** LLM error → error message; the lecturer can retry or switch provider.
-- **Postconditions:** The transcript is not stored after the summary is created.
+**Status: Implemented.**
+- **Actor:** Lecturer. Secondary: Gemini (Files API for recordings).
+- **Preconditions:** A lecture is open in the lecturer page. The lecturer has a recording (`.mp3 .m4a .wav .mp4`, up to 100 MB) or a transcript exported by hand from Zoom/Meet (`.txt .vtt`, up to 2 MB). No API integration.
+- **Main flow:**
+  1. In the card "סיכום הרצאה" the lecturer chooses the file and taps "סכם הרצאה"; the page shows "מסכם... זה יכול לקחת כמה דקות".
+  2. The page sends `POST /api/summary/<sid>` (multipart `file`, admin key). The server keeps the file in memory only.
+  3. Transcript: the text (VTT cleaned) + the prompt go to Gemini. Recording: upload to the Gemini Files API → wait until ACTIVE → generate → **delete the file** (always, in `finally`).
+  4. The prompt also holds the lecture's comments and poll results as extra signals.
+  5. The page shows the 7 sections (topics, key concepts, student questions, unclear points, pacing, action items, teaching feedback); missing information says "לא מופיע במקור".
+  6. The lecturer taps "⬇️ הורד .md" → `GET /api/summary/<sid>.md`.
+- **Alternative flows:** Wrong file type / no file → 400; too big → 413 (Hebrew message); Gemini error → HTTP 502 "הסיכום נכשל: …" and the lecturer can retry; a long recording through cloudflared may hit the ~100 s proxy timeout → summarize from the laptop via `http://localhost:5000`.
+- **Postconditions:** Only the summary JSON, source type, time and duration are stored (`summary_results`); the Excel report gets the sheet "סיכום הרצאה". The recording / transcript is not stored.
 - **Related FR:** FR-26, FR-27, FR-28.
 
 ## UC-11 Review homework with an LLM
 
-**Status: Designed, not implemented.**
-- **Actors:** Lecturer, Student. Secondary: LLM reviewer.
-- **Preconditions:** The lecturer has a short rubric and a list of submissions (repository URLs or files); or a student submits their own repository / files.
-- **Main flow:** 1. The lecturer provides submissions and the rubric. 2. For each submission the system produces a review: strengths, issues, suggestions. 3. The system produces a comparison table across submissions (rubric scores side by side, similar solutions highlighted). 4. The lecturer sees all reviews and the identified comparison and exports it as Excel. 5. Each student opens their own private result: their own review plus an anonymized class comparison (score distribution, common strengths, recurring mistakes) with no other student's name, review or code.
-- **Alternative flows:** A submission cannot be read → marked as failed in the table; the others continue.
-- **Postconditions:** The lecturer sees all reviews (identified); a student sees only their own review and the anonymized comparison.
+**Status: Implemented.**
+- **Actors:** Lecturer, Student. Secondary: GitHub REST API, Gemini.
+- **Preconditions:** A course exists (UC-13); the lecturer opened its dashboard with the course key.
+- **Main flow:**
+  1. In the card "📝 מטלות" on `/course` the lecturer types the title, the criteria ("קריטריונים לבדיקה (רובריקה)") and the deadline, and taps "➕ צור מטלה" → `POST /api/courses/<cid>/assignments`.
+  2. The lecturer taps "📋 העתק קישור לסטודנטים" and shares `/homework/<id>`.
+  3. The student opens the link, sees the title, criteria and deadline, picks their name (same name picker as the scan page), pastes a public GitHub link (+ optional note) and taps "📤 הגש" → `POST /api/homework/<id>/submit`.
+  4. The lecturer taps "🔍 בדוק הגשות" → `POST …/assignments/<id>/review` ("בודק... זה יכול לקחת כמה דקות"). For each pending submission the server reads the README + up to 8 source files from GitHub and asks Gemini for a review (label `S1..Sn` only); then one listwise ranking call ranks all reviewed submissions.
+  5. The lecturer sees the table (rank, name, status, reason, review summary, repository) + "חוזקות נפוצות" and "טעויות חוזרות".
+  6. The student opens the same link on the same phone; "הבדיקה שלי" (`GET /api/homework/<id>/mine?name=..&device_id=..`) shows the own review (strengths, issues, suggestions) and "השוואה לכיתה (אנונימית)": "k מתוך n", third, distribution, common strengths, recurring mistakes.
+- **Alternative flows:** Bad repository link → 400; same name from another device → 409; resubmission after review → 409; after the deadline → 409 "מועד ההגשה עבר"; name not in the roster → 400; unreadable (e.g. private) repository → status "לא ניתן לקרוא", the others continue; Gemini error → "שגיאה בבדיקה"; review already running → 409; "mine" from another device → 403; wrong course key → 403.
+- **Postconditions:** Reviews, ranks and the comparison are stored (`hw_assignments`, `hw_submissions`); the lecture reports of the course get the sheet "מטלות". A student sees only their own review and the anonymized comparison.
 - **Related FR:** FR-29, FR-30, FR-31.
 
 ---
@@ -218,7 +262,7 @@ The use cases above describe *how* the system behaves step by step. The client s
 
 - **Format:** "As a <role>, I want <goal>, so that <benefit>." Each story has 2–4 testable acceptance criteria (Given / When / Then), the related use case(s) and FR ids from [SRS.md](SRS.md), and a status.
 - **Roles:** **Lecturer** (uses the lecturer page, the projector page and the online spreadsheet) and **Student** (uses the scan page on a smartphone).
-- **Status:** **Implemented** = feature 1, works in `attendance/` and is covered by tests. **Designed only** = features 2–5, specified in the SRS but not implemented; their acceptance criteria repeat the SRS text.
+- **Status:** **Implemented** = works in `attendance/` and is covered by automated tests (all stories, features 1–5 and courses).
 
 ### Feature 1: Smart Verifiable Attendance (implemented)
 
@@ -314,72 +358,92 @@ The use cases above describe *how* the system behaves step by step. The client s
 - Given my data, then no ID number is stored: only my name from the roster and a random device id.
 - Links: UC-5, UC-3; FR-10 (NFR-3, NFR-4). Status: Implemented.
 
-### Feature 2: Comments and suggestions (designed only)
+### Courses (implemented)
 
-**CS-16 Send a comment.** As a student, I want to send a short anonymous question or comment from my phone, so that I can ask something without speaking in front of the whole class.
-- Given an open session, when I send a short text from the scan page, then it is saved, anonymous by default, and its length is limited (e.g. 280 characters).
-- Given the lecture has ended but the lecturer has not closed the session, when I send a comment, then it is still accepted ("offline" feedback).
-- Links: UC-8; FR-20, FR-22. Status: Designed only.
+**CS-26 Group my lectures in a course.** As a lecturer, I want my lectures grouped in a course with its own secret key, so that I see attendance across the semester and no other lecturer can open my data.
+- Given the lecturer page, when I create a course, then I get a course id and a secret course key, and lectures I open with the course selected belong to it.
+- Given a request to any course endpoint with a wrong or missing course key, then HTTP 403 is returned.
+- Given a lecture opened without a course, then it still works as before.
+- Links: UC-13; FR-16. Status: Implemented.
+
+**CS-27 Course attendance summary.** As a lecturer, I want one table of all students across all lectures of my course, so that I can see who attends regularly.
+- Given a course with lectures, when I open the course dashboard, then I see its lectures and one row per roster student with ✔ per lecture, the total and the percentage.
+- Given the dashboard, when I download the course Excel, then it has the sheet "סיכום קורס".
+- Links: UC-13; FR-16. Status: Implemented.
+
+### Feature 2: Comments and suggestions (implemented)
+
+**CS-16 Send a comment.** As a student, I want to send a short question or comment from my phone, optionally hidden from the class, so that I can ask something without speaking in front of everybody.
+- Given I checked in to this lecture from this phone, when I send 1–300 characters, then the comment is saved and I see "ההודעה נשלחה ✔".
+- Given I tick "אנונימי לכיתה", then the projector shows "אנונימי" instead of my name, but the lecturer still sees it.
+- Given I sent a comment less than 10 s ago from this phone, then the next one is rejected (HTTP 429).
+- Given I did not check in to this lecture from this phone, then the comment is rejected (HTTP 403).
+- Links: UC-8; FR-20, FR-22. Status: Implemented.
 
 **CS-17 Read the comments.** As a lecturer, I want to see the students' comments in a live list and in the report, so that I can answer questions during the lecture and read the feedback later.
-- Given comments were sent, then the lecturer page shows them in a live list, newest first.
-- Given the report is downloaded, then the comments appear in an extra sheet.
-- Links: UC-8; FR-21, FR-22. Status: Designed only.
+- Given comments were sent, then the lecturer page shows them newest first (refresh every 3 s) and I can mark each one answered.
+- Given I switch on the projector display, then the projector shows the latest 5 unanswered comments.
+- Given the report is downloaded, then it has the sheet "הערות".
+- Links: UC-8; FR-21, FR-22. Status: Implemented.
 
-### Feature 3: On-the-spot polls (designed only)
+### Feature 3: On-the-spot polls (implemented)
 
 **CS-18 Run a poll.** As a lecturer, I want to ask the class a quick multiple-choice question and see the results live, so that I can check understanding during the lecture.
-- Given an open session, when I create a poll with one question and 2–4 options, then it becomes the only active poll of the session.
-- Given students answer, then the lecturer page and the projector show live result counts.
-- Given I close the poll, then the results are included in the report.
-- Links: UC-9; FR-23, FR-25. Status: Designed only.
+- Given an open lecture, when I create a poll with one question and 2–5 options, then it becomes the only active poll (a second one → HTTP 409).
+- Given students vote, then the lecturer page and the projector show votes and percent per option, refreshed every 2 s.
+- Given polls were run, then the report has the sheet "סקרים".
+- Links: UC-9; FR-23, FR-25. Status: Implemented.
 
 **CS-19 Answer a poll.** As a student, I want to answer the poll from the same scan page, so that I do not need another app.
-- Given an active poll, when I choose an option on the scan page, then my vote is counted.
-- Given my device already voted in this poll, when I vote again, then the second vote is rejected (one vote per device per poll).
-- Links: UC-9; FR-24. Status: Designed only.
+- Given I checked in and a poll is active, then the scan page shows its options as big buttons within about 3 s, and my vote is counted.
+- Given my device or my name already voted in this poll, when I vote again, then the vote is rejected (HTTP 409).
+- Given the poll is closed, then a vote is rejected (HTTP 409).
+- Links: UC-9; FR-24. Status: Implemented.
 
-### Feature 4: Summary of a recorded class (designed only)
+### Feature 4: Summary of a recorded class (implemented)
 
-A proof of concept exists: see docs/feature4-video-summary-analysis.md.
+The earlier analysis and POC are kept in docs/feature4-video-summary-analysis.md.
 
-**CS-20 Summarize a recording.** As a lecturer, I want to upload the transcript of a recorded class and get a structured summary, so that students who missed the class can get the main points quickly.
-- Given a transcript file exported manually from Zoom, Meet or Classroom (e.g. `.vtt` / `.txt`), when I upload it, then the system accepts it; there is no API integration with these platforms.
-- Given the transcript, then the system returns a summary with main topics, key points and open questions, produced through a replaceable summarizer interface.
-- Links: UC-10; FR-26, FR-27. Status: Designed only.
+**CS-20 Summarize a recording or a transcript.** As a lecturer, I want to upload the recording or the transcript of a class and get a structured summary, so that students who missed the class can get the main points quickly and I get feedback on my teaching.
+- Given a recording (`.mp3 .m4a .wav .mp4`, up to 100 MB) or a transcript (`.txt .vtt`, up to 2 MB), when I upload it, then I get a summary with 7 sections (topics, key concepts, student questions, unclear points, pacing, action items, teaching feedback).
+- Given information that is not in the source, then its section says "לא מופיע במקור".
+- Given the lecture had comments or polls, then they are added to the prompt as extra signals.
+- Links: UC-10; FR-26, FR-27. Status: Implemented.
 
-**CS-21 Download the summary, do not keep the transcript.** As a lecturer, I want to download the summary as a file while the transcript is not kept, so that I can share the summary and the full text of the class does not stay on the server.
-- Given a summary, when I download it, then I get a Markdown or text file.
-- Given the summary was created, then the transcript is no longer stored.
-- Links: UC-10; FR-28. Status: Designed only.
+**CS-21 Download the summary, do not keep the recording.** As a lecturer, I want to download the summary as a file while the recording is not kept, so that I can share the summary and the class audio does not stay anywhere.
+- Given a summary, when I download it, then I get `summary_<sid>.md`, and the Excel report has the sheet "סיכום הרצאה".
+- Given a recording was uploaded to Gemini, then it is deleted there afterwards, also when the summary fails.
+- Given the summary was created, then the database holds only the summary, not the source.
+- Links: UC-10; FR-28. Status: Implemented.
 
-### Feature 5: LLM homework review (designed only)
+### Feature 5: LLM homework review (implemented)
 
-A proof of concept exists: see docs/feature5-homework-poc.md.
+The earlier POC is kept in docs/feature5-homework-poc.md.
 
-**CS-22 Review each submission.** As a lecturer, I want an LLM to review every submission against my rubric, so that I get a first review of many submissions quickly.
-- Given a list of submissions (repository URLs or uploaded files) and a short rubric, when I start the review, then each submission gets a review with strengths, issues and suggestions.
-- Given a submission that cannot be read, then it is marked as failed and the others continue (alternative flow of UC-11).
-- Links: UC-11; FR-29, FR-30. Status: Designed only.
+**CS-22 Review each submission.** As a lecturer, I want an LLM to review every submission against my criteria, so that I get a first review of many submissions quickly.
+- Given an assignment with criteria and submitted public GitHub links, when I press "בדוק הגשות", then each pending submission gets a review with strengths, issues, suggestions and a summary.
+- Given a repository that cannot be read, then it is marked "לא ניתן לקרוא" and the others continue.
+- Given the prompts, then they contain only labels `S1..Sn`, not student names, URLs or GitHub owners.
+- Links: UC-11; FR-29, FR-30. Status: Implemented.
 
-**CS-23 Compare submissions.** As a lecturer, I want a comparison table across all submissions, so that I can grade consistently and notice similar solutions.
-- Given the reviews, then the system produces a table with the rubric scores side by side and similar solutions highlighted.
-- Given the table, when I export it, then I get an Excel file.
-- Given the reviews, then the identified comparison (names, every review) is shown only to the lecturer.
-- Links: UC-11; FR-31. Status: Designed only.
+**CS-23 Compare submissions.** As a lecturer, I want a ranking across all submissions, so that I can grade consistently and see what separates them.
+- Given the reviews, then one listwise ranking orders all reviewed submissions with a one-sentence reason each, plus common strengths and recurring mistakes.
+- Given the course dashboard, then I see all submissions with names, ranks, reasons and reviews; the lecture report of the course has the sheet "מטלות".
+- Given a wrong course key, then the assignment is not reachable (HTTP 403).
+- Links: UC-11; FR-31. Status: Implemented.
 
 #### Student stories
 
-**CS-24 Get a deep review of my own homework.** As a student, I want an LLM review of my own homework against the lecturer's rubric, so that I can improve my work before or after the deadline.
-- Given the lecturer's rubric, when I submit my own repository URL or files (picking my name from the roster), then I get a review with strengths, issues and suggestions for my submission.
-- Given my review, then only I and the lecturer can see it; other students cannot.
-- Given a repository that cannot be read (e.g. private), then I get a clear error and can upload the files instead.
-- Links: UC-11; FR-29, FR-30, FR-31. Status: Designed only.
+**CS-24 Submit and get a review of my own homework.** As a student, I want to submit my repository and read an LLM review of it, so that I can improve my work.
+- Given the assignment link, when I pick my name and submit a public GitHub link before the deadline, then I see "ההגשה נקלטה, <name> ✔".
+- Given the review ran, when I open the link on the same phone, then I see my own strengths, issues and suggestions.
+- Given another device asks for my review, then HTTP 403 is returned.
+- Links: UC-11; FR-29, FR-30, FR-31. Status: Implemented.
 
 **CS-25 See how my work compares to the class.** As a student, I want an anonymized comparison with the other submissions, so that I know where my work stands and which mistakes are common.
-- Given the class comparison, then I see the rubric score distribution, common strengths and recurring mistakes, and where my own submission stands.
+- Given the ranking, then I see "k מתוך n", my third (top / middle / bottom), the distribution of thirds, common strengths and recurring mistakes.
 - Given the comparison, then it contains no other student's name, review or code.
-- Links: UC-11; FR-31. Status: Designed only.
+- Links: UC-11; FR-31. Status: Implemented.
 
 ### Story traceability
 
@@ -400,13 +464,15 @@ A proof of concept exists: see docs/feature5-homework-poc.md.
 | CS-13 | Student | UC-3, UC-6 | FR-3, FR-5, FR-13 | Implemented |
 | CS-14 | Student | UC-3 | FR-6 | Implemented |
 | CS-15 | Student | UC-5, UC-3 | FR-10 (NFR-3, NFR-4) | Implemented |
-| CS-16 | Student | UC-8 | FR-20, FR-22 | Designed only |
-| CS-17 | Lecturer | UC-8 | FR-21, FR-22 | Designed only |
-| CS-18 | Lecturer | UC-9 | FR-23, FR-25 | Designed only |
-| CS-19 | Student | UC-9 | FR-24 | Designed only |
-| CS-20 | Lecturer | UC-10 | FR-26, FR-27 | Designed only |
-| CS-21 | Lecturer | UC-10 | FR-28 | Designed only |
-| CS-22 | Lecturer | UC-11 | FR-29, FR-30 | Designed only |
-| CS-23 | Lecturer | UC-11 | FR-31 | Designed only |
-| CS-24 | Student | UC-11 | FR-29, FR-30, FR-31 | Designed only |
-| CS-25 | Student | UC-11 | FR-31 | Designed only |
+| CS-16 | Student | UC-8 | FR-20, FR-22 | Implemented |
+| CS-17 | Lecturer | UC-8 | FR-21, FR-22 | Implemented |
+| CS-18 | Lecturer | UC-9 | FR-23, FR-25 | Implemented |
+| CS-19 | Student | UC-9 | FR-24 | Implemented |
+| CS-20 | Lecturer | UC-10 | FR-26, FR-27 | Implemented |
+| CS-21 | Lecturer | UC-10 | FR-28 | Implemented |
+| CS-22 | Lecturer | UC-11 | FR-29, FR-30 | Implemented |
+| CS-23 | Lecturer | UC-11 | FR-31 | Implemented |
+| CS-24 | Student | UC-11 | FR-29, FR-30, FR-31 | Implemented |
+| CS-25 | Student | UC-11 | FR-31 | Implemented |
+| CS-26 | Lecturer | UC-13 | FR-16 | Implemented |
+| CS-27 | Lecturer | UC-13 | FR-16 | Implemented |

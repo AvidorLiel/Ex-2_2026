@@ -39,10 +39,18 @@
 | `attendance/tests/test_projector_network_error.py` | Projector: network / non-JSON / 5xx → "בעיית רשת – מנסה שוב...", "אין הרשאה" only for a JSON 403/404, message cleared after a good refresh, refresh when the tab becomes visible (see §6) | 6 |
 | `attendance/tests/test_online_sheet.py` | FR-15 online spreadsheet: `AttendanceSheet` rows/counts/CSV, sheet API + CSV download with admin key, sheet page (3 s refresh, CSV button), link from the lecturer page | 13 |
 | `attendance/tests/test_homework_review_poc.py` | Feature 5 proof of concept (`tools/homework_review_poc.py`, not part of the web app): repo column found by content, URL parsing, file choice, GitHub + Gemini faked, key never in errors, grade clamped, anonymous report (Repo A/B/C) | 23 |
-| `attendance/tests/test_docs_traceability.py` | Docs traceability checks (from branch `feature/traceability-tests`) | 48 |
+| `attendance/tests/test_docs_traceability.py` | Docs traceability checks (from branch `feature/traceability-tests`); the count grows with the number of FR ids and core classes | 67 |
+| `attendance/tests/test_plugin_hooks.py` | Feature-module foundation: features discovered with a context, `is_checked_in` needs name + device, extra Excel sheets, pages load `plugins.js`, `/api/plugins`, pages emit `lecture` / `checkin` | 11 |
+| `attendance/tests/test_courses.py` | FR-16 courses: `CourseRegistry`, `CourseSummary`, course API, isolation (403), course Excel, old flow without a course | 11 |
+| `attendance/tests/test_llm.py` | `core/llm.py`: settings sent, JSON mode, errors never contain the key, missing key, bad JSON | 7 |
+| `attendance/tests/test_comments.py` | FR-20..22: `CommentBoard` rules (length, rate limit with a fake clock, anonymous, projector) + API + Excel sheet + summary signal + plugin files (textContent) | 32 |
+| `attendance/tests/test_polls.py` | FR-23..25: `PollRepository` rules + API (409/403/404) + Excel sheet + summary signal + plugin files | 39 |
+| `attendance/tests/test_lecture_summary.py` | FR-26..28: VTT cleaning, prompt, Files API order upload → ACTIVE → generate → delete (also on failure), size/type limits, nothing written to disk, only the summary in the DB, .md, Excel sheet (Gemini faked) | 40 |
+| `attendance/tests/test_homework.py` | FR-29..31: assignments, submission rules, one review per submission + one anonymized ranking, unreadable repo, key never leaked, "mine" only from the same device, course isolation, Excel sheet (GitHub + Gemini faked) | 25 |
 
-**Measured result** (2026-11-30, Windows, Python venv, opencv-python 4.14.0):
-`21 + 6 + 33 + 14 + 6 + 10 + 28 + 6 + 8 + 28 + 6 + 13 + 23 + 48 = 250 tests → 250 passed, 0 xfailed` (`python -m pytest -q`).
+**Measured result** (2026-11-30, Windows, Python venv): `21 + 6 + 33 + 14 + 6 + 10 + 28 + 6 + 8 + 28 + 6 + 13 + 23 + 67 + 11 + 11 + 7 + 32 + 39 + 40 + 25 = 434 tests → 434 passed, 0 xfailed` (`python -m pytest -q`).
+
+**Integration / browser smoke (manual script, not in pytest).** On 2026-11-30 the integrated app was checked with a smoke script (temporary DB, the fake example roster, real Gemini): **35 of 35 checks passed** – course + lecture, 2 check-ins, device reuse blocked, comment posted / rate limit 429 / other device 403 / anonymous name hidden on the projector but visible to the lecturer, poll create / second active poll 409 / 2 votes / double vote 409 / results, summary from a short transcript in 5.2 s, .md download, assignment + student page + submission + other device cannot read "mine" (403) + course isolation (403), lecture report with all 7 sheets, course report sheet, online sheet, course dashboard. Every page (lecturer, scan, sheet, projector, course, homework) was loaded in **headless Microsoft Edge** with no JavaScript console errors (the check was verified to catch a deliberate error), and all JS files + inline scripts parse in Edge. **Limitation:** the browser check loads the pages without an open lecture, so plugin cards that appear only after a lecture / check-in event were not clicked through in a browser – manual demo test TBD (§8, M22–M26).
 
 How to run:
 1. `cd attendance`
@@ -75,24 +83,30 @@ File prefixes: `test_core.py`, `test_api.py`, `test_fr_coverage.py` are all in `
 | **FR-14** Excel report | `test_core.py::test_report_has_all_students_and_status`, `test_api.py::test_full_lecture_flow`, `test_fr_coverage.py::test_fr14_report_filename_rtl_and_summary_fields`, `test_fr_coverage.py::test_fr14_report_marks_names_not_in_roster_and_empty_flags` | File opens in Excel, Hebrew text and right-to-left layout look correct |
 | **FR-15** Online spreadsheet | `test_online_sheet.py::test_rows_list_whole_roster_in_order_then_extra_names`, `::test_empty_roster_lists_only_checked_in_names_without_note`, `::test_summary_counts`, `::test_csv_has_bom_hebrew_headers_and_all_rows`, `::test_csv_neutralizes_formula_names` (4 cases), `::test_sheet_api_requires_admin_key`, `::test_sheet_api_returns_all_students_summary_and_trust`, `::test_sheet_csv_download`, `::test_sheet_page_refreshes_every_3_seconds_and_offers_csv`, `::test_lecturer_page_links_to_the_online_sheet` | The live refresh in a real browser: manual (demo) |
 
-### 4.2 Functional requirements, Features 2–5 (designed only)
+### 4.1b Courses (implemented)
 
-| FR | Status |
-|---|---|
-| FR-20 | designed only — no automated test (not implemented) |
-| FR-21 | designed only — no automated test (not implemented) |
-| FR-22 | designed only — no automated test (not implemented) |
-| FR-23 | designed only — no automated test (not implemented) |
-| FR-24 | designed only — no automated test (not implemented) |
-| FR-25 | designed only — no automated test (not implemented) |
-| FR-26 | designed only — no automated test (not implemented) |
-| FR-27 | designed only — no automated test (not implemented) |
-| FR-28 | designed only — no automated test (not implemented) |
-| FR-29 | designed only — no automated test (not implemented) |
-| FR-30 | designed only — no automated test (not implemented) |
-| FR-31 | designed only — no automated test (not implemented). Planned: a student's result contains only their own review; the anonymized comparison contains no other student's name, review or code; the identified comparison needs the admin key |
+| FR | Automated tests (file::function) | Not automated → manual (§8) |
+|---|---|---|
+| **FR-16** Courses | `test_courses.py::test_course_registry_create_check_key_and_link`, `::test_course_name_is_validated`, `::test_course_summary_counts_each_student_across_lectures`, `::test_create_course_and_open_lectures_in_it`, `::test_course_isolation_between_lecturers`, `::test_course_report_has_course_summary_sheet`, `::test_course_name_required`, `::test_old_flow_without_course_still_works`, `::test_pages` | Course card on the lecturer page and the dashboard in a browser (M22) |
 
-Planned approach if implemented: the same pattern as Feature 1. Unit tests per new core class, Flask test-client tests per endpoint, and a fake summarizer / reviewer Strategy instead of a real LLM (like `FakeCounter`).
+### 4.2 Functional requirements, Features 2–5 (implemented)
+
+Gemini and GitHub are always faked (`FakeGemini`, fake `get`/`post`), so no test uses the network. The foundation (`features/` loader, `ctx.report_sheets`, `is_checked_in`, `plugins.js`) is tested in `test_plugin_hooks.py`; the shared LLM helper in `test_llm.py`.
+
+| FR | Automated tests (file::function) | Not automated → manual (§8) |
+|---|---|---|
+| **FR-20** Send a comment | `test_comments.py::test_add_strips_and_stores_raw_text`, `::test_length_rules`, `::test_300_chars_is_ok`, `::test_rate_limit_per_device_with_fake_clock`, `::test_failed_validation_does_not_start_rate_limit`, `::test_post_comment_ok`, `::test_post_unknown_lecture`, `::test_post_requires_checkin_of_same_name_and_device`, `::test_post_checked_in_to_other_lecture_only`, `::test_post_bad_length`, `::test_post_rate_limit_http`, `::test_post_rate_limit_resets_with_injected_clock`; `test_plugin_hooks.py::test_is_checked_in_needs_same_name_and_device` | Comment card on a real phone after check-in (M23) |
+| **FR-21** Lecturer list / projector | `test_comments.py::test_list_newest_first_and_per_session`, `::test_answered_toggle_and_set`, `::test_projector_items_hide_anonymous_names_and_answered`, `::test_lecturer_list_needs_admin_key`, `::test_answered_endpoint`, `::test_projector_toggle_and_anonymous_hidden`, `::test_plugin_files`, `::test_plugins_listed_for_pages` | Live list and projector view in a browser (M23) |
+| **FR-22** Stored + Excel + signal | `test_comments.py::test_report_rows_and_signal_text`, `::test_report_has_comments_sheet`, `::test_lecture_signal_via_ctx`, `::test_feature_is_registered_with_a_signal`; `test_plugin_hooks.py::test_report_includes_extra_sheets_from_features` | — |
+| **FR-23** Create poll | `test_polls.py::test_create_and_get_active`, `::test_create_validation`, `::test_five_options_allowed`, `::test_only_one_active_poll_per_lecture`, `::test_close_unknown_poll`, `::test_api_create_poll_and_active`, `::test_api_create_validation`, `::test_api_second_active_poll_409`, `::test_api_admin_key_required` | Poll card on the lecturer page (M24) |
+| **FR-24** Vote | `test_polls.py::test_vote_rules`, `::test_api_vote_flow_and_results`, `::test_api_same_name_other_device_already_voted`, `::test_api_close_then_vote_409`, `::test_api_vote_unknown_poll_404` | Voting on real phones (M24) |
+| **FR-25** Live results + Excel | `test_polls.py::test_results_counts_and_percent`, `::test_results_empty_poll_has_zero_percent`, `::test_signal_text`, `::test_report_has_polls_sheet`, `::test_report_without_polls_has_no_polls_sheet`, `::test_lecture_signals`, `::test_plugin_files_exist_and_safe`, `::test_plugin_pages_reference_their_endpoints`, `::test_plugins_listed_for_pages` | Result bars on the projector (M24) |
+| **FR-26** Upload recording / transcript | `test_lecture_summary.py::test_classify_accepts`, `::test_classify_rejects`, `::test_clean_vtt_removes_header_numbers_timestamps_and_tags`, `::test_admin_required`, `::test_transcript_not_utf8_rejected`, `::test_transcript_too_big_rejected`, `::test_recording_over_limit_413_json_hebrew`, `::test_recording_above_global_15mb_allowed`, `::test_bad_type_and_missing_file`, `::test_request_bigger_than_route_limit_gives_own_413` | Real recording: tools report (62.0 s for ~30.6 MB) |
+| **FR-27** Structured summary | `test_lecture_summary.py::test_normalize_fills_missing_keys_and_lists`, `::test_prompt_rules_and_signals`, `::test_transcript_summary_sends_text_and_normalizes`, `::test_recording_upload_active_generate_delete_order`, `::test_no_key_gives_llm_error`, `::test_llm_error_returns_502_hebrew`, `::test_signals_from_other_features_in_prompt`, `::test_transcript_upload_flow_vtt_cleaned_and_stored`, `::test_feature_registered`; `test_llm.py` (all) | Summary quality: tools report (real runs) |
+| **FR-28** Download, privacy, Excel | `test_lecture_summary.py::test_recording_file_deleted_even_when_generate_fails_and_key_masked`, `::test_recording_failed_processing_still_deletes`, `::test_recording_poll_timeout_deletes`, `::test_recording_flow_via_http_and_nothing_written_to_disk`, `::test_db_stores_only_summary_not_source`, `::test_get_before_any_summary_is_null`, `::test_markdown_has_hebrew_headings`, `::test_markdown_download`, `::test_report_sheet`, `::test_plugin_file_uses_text_content_only`, `::test_plugin_listed_for_lecturer_page` | Real delete measured: DELETE 200, then GET 403 (tools report) |
+| **FR-29** Assignments + submissions | `test_homework.py::test_repository_assignment_and_submission_roundtrip`, `::test_assignment_validation`, `::test_date_only_deadline_means_end_of_that_day`, `::test_create_and_list_assignments_needs_course_key`, `::test_assignments_are_isolated_between_courses`, `::test_create_assignment_validation_returns_400`, `::test_info_is_public_and_minimal`, `::test_submit_rules`, `::test_submit_after_deadline_is_closed`, `::test_resubmit_after_review_is_rejected`, `::test_pages_exist_and_use_text_content` | Submitting from a real phone (M26) |
+| **FR-30** Per-submission review | `test_homework.py::test_review_one_call_per_submission_plus_one_anonymized_ranking`, `::test_review_does_not_redo_reviewed_submissions_but_reranks`, `::test_unreadable_repo_is_marked_and_excluded_from_ranking`, `::test_review_with_llm_error_never_leaks_key`, `::test_review_with_no_submissions`, `::test_reviewer_uses_more_source_files_than_poc_default`; POC helpers: `test_homework_review_poc.py` | Review quality: tools report (real run, Repo A/B/C) |
+| **FR-31** Ranking + visibility | `test_homework.py::test_review_one_call_per_submission_plus_one_anonymized_ranking` (labels only, no names in prompts), `::test_mine_only_from_same_device_and_anonymized`, `::test_mine_before_submission_or_review`, `::test_report_sheet_for_course_lectures_only`, `::test_assignments_are_isolated_between_courses` | Student view on a phone (M26) |
 
 ### 4.3 Non-functional requirements
 
@@ -106,8 +120,8 @@ Planned approach if implemented: the same pattern as Feature 1. Unit tests per n
 | NFR-7 Performance | Not measured by tests. `test_gemini_counter_with_mocked_http` checks the 90 s timeout is passed; `test_gemini_latency.py` checks the thinking level. Measured headcount latency: [headcount-results.md](headcount-results.md) §7 (5–23 s, endpoint 7.4–8.6 s). Measured values: TBD. |
 | NFR-8 Concurrency | `test_fr_coverage.py::test_nfr8_parallel_checkins_keep_duplicate_rule` (20 threads, one device → exactly 1 accepted, 19 flagged). "104 students in 2 minutes": TBD (manual). |
 | NFR-9 Portability | Tests run on Windows (measured). macOS/Linux: TBD. |
-| NFR-10 Maintainability | `test_fr_coverage.py::test_headcount_service_is_abstract`, `test_fr_coverage.py::test_fr10_build_counter_factory_choice`; all API tests inject dependencies through `create_app(...)`. |
-| NFR-11 Testability | The whole suite: no sleeping (fake clock), no ML model (fake counter). |
+| NFR-10 Maintainability | `test_fr_coverage.py::test_headcount_service_is_abstract`, `test_fr_coverage.py::test_fr10_build_counter_factory_choice`; all API tests inject dependencies through `create_app(...)`; feature modules: `test_plugin_hooks.py::test_features_are_discovered_and_get_a_context`, `::test_plugins_endpoint_lists_page_scripts`. |
+| NFR-11 Testability | The whole suite (434 tests): no sleeping (fake clock), no ML model (fake counter), no Gemini / GitHub (fake HTTP functions). |
 | NFR-12 Demo reliability | `test_fr_coverage.py::test_nfr12_sessions_survive_restart`; manual fallback: `test_api.py::test_closed_session_and_manual_headcount`, `test_fr_coverage.py::test_fr10_failing_model_returns_502_and_saves_nothing`. OpenCV fallback: `test_fr_coverage.py::test_opencv_counter_offline`, `test_robustness.py::test_auto_falls_back_to_opencv_when_yolo_fails_to_load` (fixed bugs, §6). Backup video: TBD. |
 
 ## 5. Per-class test plan (`attendance/core`)
@@ -131,6 +145,13 @@ Planned approach if implemented: the same pattern as Feature 1. Unit tests per n
 | `YoloCounter` | Asks for class 0 (person) with confidence 0.25, returns number of boxes; `ImportError` when ultralytics is missing (used by the factory) | `test_fr_coverage.py::test_yolo_counter_with_fake_ultralytics` (fake `ultralytics` module); fallback in `::test_fr10_build_counter_factory_choice` | Real model (not installed in the venv) and accuracy: TBD |
 | `OpenCVFaceCounter` | Loads the Haar cascade; blank image → 0; unreadable bytes → `HeadcountError` | `test_fr_coverage.py::test_opencv_counter_offline` (real cv2, no network) | Needs opencv-python 4.x (pinned `<5`, §6) |
 | `build_counter` (factory function) | `gemini` / `yolo` / `opencv` explicit; case-insensitive; `None` → auto; auto = Gemini if key, else YOLO, else OpenCV; YOLO installed but fails to load → OpenCV (auto only); explicit gemini without key → error | `test_fr_coverage.py::test_fr10_build_counter_factory_choice` (OpenCV/YOLO replaced by fakes), `::test_fr10_build_counter_real_opencv`; `test_robustness.py::test_auto_falls_back_to_opencv_when_yolo_fails_to_load`, `::test_explicit_yolo_still_reports_its_error` | — |
+
+| `Course` / `CourseRegistry` / `CourseSummary` (courses.py) | Create course, key check (constant time), link lecture → course, name validation; summary rows ✔ / total / percent; Excel "סיכום קורס" | `test_courses.py` (all) | Concurrent course creation not tested |
+| `Comment` / `CommentError` / `CommentBoard` (comments.py) | Length 1–300, trim, rate limit per device (fake clock), newest first, answered toggle, projector hides anonymous + answered, Excel rows, signal text without names | `test_comments.py` (unit part) | — |
+| `Poll` / `PollError` / `PollRepository` (polls.py) | Question/option validation (2–5), one active poll, one vote per device and per name, closed poll, results + percent, Excel rows, signal text | `test_polls.py` (unit part) | Parallel votes not tested under threads |
+| `LectureSummarizer` / `SummaryStore` / `InputError` (lecture_summary.py) | Upload classification, VTT cleaning, prompt rules, normalize, Files API order and delete in every failure path, only the summary stored | `test_lecture_summary.py` | Real Gemini: tools report |
+| `Assignment` / `Submission` / `HomeworkError` / `HomeworkRepository` / `HomeworkReviewer` (homework.py) | Validation, deadline, submission rules, review per submission, one anonymized ranking, unreadable repo, key never leaked, student view (thirds, no names) | `test_homework.py`, `test_homework_review_poc.py` | Real GitHub + Gemini: tools report |
+| `LLMError` + `generate` / `generate_json` (llm.py) | Settings and JSON mode sent, key never in errors, missing key, bad JSON | `test_llm.py` | — |
 
 `parse_count` (helper function) is covered by `test_core.py::test_parse_count`. `app.py` routes are covered by the integration tests listed in §4.
 
@@ -165,7 +186,7 @@ Planned approach if implemented: the same pattern as Feature 1. Unit tests per n
 - `POST /api/sessions` with `{"course": null}` would raise a server error (`None.strip()`). The lecturer page always sends a string, so this cannot happen from the UI.
 
 **Not covered by automated tests:**
-- Browser JavaScript in `static/*.html` (camera scanning, QR drawing, polling, `localStorage`). → manual §8.
+- Browser JavaScript in `static/*.html` and `static/plugins/*.js` (camera scanning, QR drawing, polling, `localStorage`, plugin cards). Only syntax- and console-checked in headless Edge (§3); clicking through → manual §8.
 - Real accuracy of the headcount models on real photos. → tools report, values TBD.
 - Performance targets (NFR-7) and a real 104-student load (NFR-8). → TBD.
 - HTTPS / cloudflared, real Android and iPhone browsers. → manual §8.
@@ -180,7 +201,7 @@ Planned approach if implemented: the same pattern as Feature 1. Unit tests per n
 
 | AC | Check | Result |
 |---|---|---|
-| AC-1 All automated tests pass | `python -m pytest -q` | 250 passed, 0 xfailed (incl. the 27 original tests) |
+| AC-1 All automated tests pass | `python -m pytest -q` | 434 passed, 0 xfailed (incl. the 27 original tests) |
 | AC-2 1 tap (saved name) / ≤3 taps (first time) | Manual on a phone | TBD |
 | AC-3 QR older than two periods rejected | `test_core.py::test_token_valid_now_and_in_grace_window` + manual | Automated: pass. Manual: TBD |
 | AC-4 Report with Summary/Attendance/Flags, every roster student | `test_core.py::test_report_has_all_students_and_status`, `test_fr_coverage.py::test_fr14_report_filename_rtl_and_summary_fields` + open the file | Automated: pass. Manual: TBD |
@@ -219,3 +240,8 @@ Setup: `python app.py`, then `cloudflared tunnel --url http://localhost:5000`; o
 | M19 | Restart the server during a lecture | Lecturer page restores the open lecture; check-ins kept (NFR-12) | TBD |
 | M20 | Full flow timed | ≤10 minutes (AC-8) | TBD |
 | M21 | Backup: recorded video of the flow exists | Plays on the class computer | TBD |
+| M22 | Create a course, open a lecture in it, open the course dashboard + course Excel | FR-16 | TBD |
+| M23 | Phone sends a comment (anonymous); lecturer list, "סמן כנענה", projector toggle | FR-20..FR-22 | TBD |
+| M24 | Open a poll; 2 phones vote; bars on lecturer + projector; close | FR-23..FR-25 | TBD |
+| M25 | Upload a short transcript in the lecturer page; .md download | FR-26..FR-28 | TBD (API path passed in the smoke script) |
+| M26 | Student submits on `/homework/<id>` from a phone; lecturer runs the review; student sees own result | FR-29..FR-31 | TBD (API path passed in the smoke script) |
