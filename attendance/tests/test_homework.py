@@ -18,7 +18,11 @@ from core.homework import (Assignment, HomeworkError, HomeworkRepository, Homewo
 from tools import homework_review_poc as poc
 
 ROSTER = ["דנה כהן", "יוסי לוי", "מאיה ישראלי", "רון אבן"]
-FUTURE = "2099-12-31"
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+# A valid deadline: 30 days from now (Israel time). Deadlines must be in the future and <= 1 year.
+FUTURE = (datetime.now(ZoneInfo("Asia/Jerusalem")) + timedelta(days=30)).strftime("%Y-%m-%d")
 PAST = "2020-01-01"
 
 
@@ -146,8 +150,8 @@ def test_assignment_validation(tmp_path, title, criteria, deadline):
 
 
 def test_date_only_deadline_means_end_of_that_day(tmp_path):
-    a = HomeworkRepository(str(tmp_path / "h.db")).create_assignment("c", "t", "c", "2026-12-01")
-    assert a.deadline == "2026-12-01T23:59:59"
+    a = HomeworkRepository(str(tmp_path / "h.db")).create_assignment("c", "t", "c", FUTURE)
+    assert a.deadline == f"{FUTURE}T23:59:59"
 
 
 # ---------------- lecturer API ----------------
@@ -158,7 +162,7 @@ def test_create_and_list_assignments_needs_course_key(client):
     aid = r.get_json()["assignment_id"]
     lst = client.get(f"/api/courses/{cid}/assignments", headers=h).get_json()["assignments"]
     assert lst[0]["id"] == aid and lst[0]["title"] == "תרגיל 1" and lst[0]["submissions"] == 0
-    assert lst[0]["deadline"] == "2099-12-31T23:59:59"
+    assert lst[0]["deadline"] == f"{FUTURE}T23:59:59"
     assert client.get(f"/api/courses/{cid}/assignments").status_code == 403
     assert client.get(f"/api/courses/{cid}/assignments", headers={"X-Course-Key": "bad"}).status_code == 403
     assert _assignment(client, cid, {"X-Course-Key": "bad"}).status_code == 403
@@ -220,11 +224,11 @@ def test_submit_rules(setup):
     assert c.post("/api/homework/nope/submit", json={}).status_code == 404
 
 
-def test_submit_after_deadline_is_closed(client):
+def test_past_deadline_cannot_be_created(client):
+    """Changed in fix/homework-links: past deadlines are rejected (late submissions are marked)."""
     cid, h = _course(client)
-    aid = _assignment(client, cid, h, deadline=PAST).get_json()["assignment_id"]
-    r = _submit(client, aid, "דנה כהן")
-    assert r.status_code == 409 and r.get_json()["code"] == "closed"
+    r = _assignment(client, cid, h, deadline=PAST)
+    assert r.status_code == 400 and r.get_json()["error"] == "מועד ההגשה חייב להיות בעתיד"
 
 
 def test_resubmit_after_review_is_rejected(setup):

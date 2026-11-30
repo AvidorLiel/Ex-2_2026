@@ -14,7 +14,8 @@ import sqlite3
 import threading
 import time
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from typing import Optional
 
 import requests
@@ -76,19 +77,37 @@ class Submission:
         return STATUS_TEXT.get(self.status, self.status)
 
 
+ISRAEL = ZoneInfo("Asia/Jerusalem")
+LATE_TEXT = "הוגש באיחור"
+
+
 def _now():
-    return datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+    """Current Israel local time (the course runs in Israel), ISO without time zone."""
+    return datetime.now(ISRAEL).strftime("%Y-%m-%dT%H:%M:%S")
 
 
-def parse_deadline(text) -> str:
-    """'2026-12-01' -> end of that day; '2026-12-01T18:00' -> as given. Else HomeworkError."""
+def parse_deadline(text, now=None) -> str:
+    """'2026-12-01' -> end of that day; '2026-12-01T18:00' -> as given (Israel time).
+    Must be in the future and at most one year ahead (end of that day). Else HomeworkError."""
     text = (text or "").strip()
     try:
         if len(text) == 10:
-            return datetime.strptime(text, "%Y-%m-%d").strftime("%Y-%m-%dT23:59:59")
-        return datetime.fromisoformat(text).strftime("%Y-%m-%dT%H:%M:%S")
+            dl = datetime.strptime(text, "%Y-%m-%d").replace(hour=23, minute=59, second=59)
+        else:
+            dl = datetime.fromisoformat(text).replace(tzinfo=None, microsecond=0)
     except ValueError:
         raise HomeworkError("bad_deadline", "תאריך הגשה לא תקין") from None
+    current = datetime.fromisoformat(now or _now())
+    if dl <= current:
+        raise HomeworkError("bad_deadline", "מועד ההגשה חייב להיות בעתיד")
+    if dl.date() > (current + timedelta(days=365)).date():
+        raise HomeworkError("bad_deadline", "מועד ההגשה יכול להיות עד שנה קדימה")
+    return dl.strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def is_late(a, s) -> bool:
+    """A submission after the deadline is accepted but marked late."""
+    return s.submitted_at > a.deadline
 
 
 class HomeworkRepository:
@@ -102,13 +121,13 @@ class HomeworkRepository:
             self._conn.executescript(SCHEMA)
 
     # ---- assignments ----
-    def create_assignment(self, course_id, title, criteria, deadline) -> Assignment:
+    def create_assignment(self, course_id, title, criteria, deadline, now=None) -> Assignment:
         title, criteria = (title or "").strip(), (criteria or "").strip()
         if not title or len(title) > MAX_TITLE:
             raise HomeworkError("bad_title", f"כותרת חסרה או ארוכה מ-{MAX_TITLE} תווים")
         if len(criteria) > MAX_CRITERIA:
             raise HomeworkError("bad_criteria", f"הקריטריונים ארוכים מ-{MAX_CRITERIA} תווים")
-        a = Assignment(secrets.token_hex(4), course_id, title, criteria, parse_deadline(deadline), _now())
+        a = Assignment(secrets.token_hex(4), course_id, title, criteria, parse_deadline(deadline, now), now or _now())
         with self._lock, self._conn:
             self._conn.execute("INSERT INTO hw_assignments VALUES (?,?,?,?,?,?,?)",
                                (a.id, a.course_id, a.title, a.criteria, a.deadline, a.created_at, "{}"))
@@ -122,6 +141,11 @@ class HomeworkRepository:
     def get_assignment(self, aid) -> Optional[Assignment]:
         r = self._conn.execute("SELECT * FROM hw_assignments WHERE id=?", (aid,)).fetchone()
         return self._assignment(r) if r else None
+
+    def open_assignments(self, course_id, now=None) -> list:
+        """Assignments of the course whose deadline has not passed (for the scan page)."""
+        current = now or _now()
+        return [a for a in self.assignments(course_id) if a.deadline > current]
 
     def assignments(self, course_id) -> list:
         rows = self._conn.execute("SELECT * FROM hw_assignments WHERE course_id=? ORDER BY rowid",
@@ -139,8 +163,6 @@ class HomeworkRepository:
         a = self.get_assignment(aid)
         if not a:
             raise HomeworkError("no_assignment", "המטלה לא נמצאה", 404)
-        if (now or _now()) > a.deadline:
-            raise HomeworkError("closed", "מועד ההגשה עבר", 409)
         name, device_id, text = (name or "").strip(), (device_id or "").strip(), (text or "").strip()
         if not name or len(name) > MAX_NAME or not device_id:
             raise HomeworkError("missing_fields", "חסר שם או מזהה מכשיר")
