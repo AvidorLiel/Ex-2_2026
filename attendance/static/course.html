@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>לוח קורס</title>
   <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/plugins.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -23,6 +24,9 @@
     <a id="xlsx" class="btn big" style="text-align:center">⬇️ הורד אקסל "סיכום קורס"</a>
     <table class="sheet" style="margin-top:12px"><thead id="sumHead"></thead><tbody id="sumBody"></tbody></table>
   </div>
+
+  <!-- course features (homework assignments) add their cards here -->
+  <div id="pluginArea"></div>
 </div>
 <script>
   // Course id and course key arrive in the URL #hash (opened from the lecturer page).
@@ -56,6 +60,8 @@
     $("sumBody").replaceChildren(...d.summary.rows.map((x) => row(x)));
   }
   load(); setInterval(load, 10000);
+  ATT_EMIT("course", { cid, key });
+  ATT_LOAD_PLUGINS("course");
 </script>
 </body>
 </html>
