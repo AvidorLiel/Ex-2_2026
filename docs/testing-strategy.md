@@ -35,7 +35,7 @@
 | `attendance/tests/test_name_picker.py` | Mobile-safe name picker: normalize/match rules, JS parity, served page (see §6) | 28 |
 | `attendance/tests/test_public_url.py` | Join QR uses `PUBLIC_BASE_URL` via `GET /api/config`; lecturer page warns when opened via localhost (see §6) | 6 |
 | `attendance/tests/test_red_retake_hint.py` | RED trust level adds the retake-photo hint on the lecturer page and in the Excel summary (see §6) | 8 |
-| `attendance/tests/test_readme_links.py` | Every relative link in the root README exists, and README links every `docs/*.md` | 28 |
+| `attendance/tests/test_readme_links.py` | Every relative link in the root README exists, and README links every `docs/*.md` || 34 |
 | `attendance/tests/test_projector_network_error.py` | Projector: network / non-JSON / 5xx → "בעיית רשת – מנסה שוב...", "אין הרשאה" only for a JSON 403/404, message cleared after a good refresh, refresh when the tab becomes visible (see §6) | 6 |
 | `attendance/tests/test_online_sheet.py` | FR-15 online spreadsheet: `AttendanceSheet` rows/counts/CSV, sheet API + CSV download with admin key, sheet page (3 s refresh, CSV button), link from the lecturer page | 13 |
 | `attendance/tests/test_homework_review_poc.py` | Feature 5 proof of concept (`tools/homework_review_poc.py`, not part of the web app): repo column found by content, URL parsing, file choice, GitHub + Gemini faked, key never in errors, grade clamped, anonymous report (Repo A/B/C) | 23 |
@@ -52,8 +52,10 @@
 | `attendance/tests/test_homework_v2.py` | fix/homework-v2: detailed deadline messages (server + same texts in the form), PDF validation / storage / review as a PDF part (unreadable → never invented), text answers, duplicate title, close / delete, tercile-only student comparison from 5 reviewed | 28 |
 | `attendance/tests/test_reopen.py` | fix/reopen-registration: reopen after close (registry + route, admin key), check-ins continue and old ones stay, projector QR back, Excel close/reopen times, "נרשם אחרי סגירה" mark (Excel + online sheet), lecturer button + confirm text | 8 |
 | `attendance/tests/test_ui_theme.py` | feature/ui-theme: theme.css + viewport on every page, colour tokens, offline font fallback, text contrast ≥ 4.5:1 (computed), lecturer navigation (course selector + tabs, old `/course` URL), welcome + empty states, hints as text, questions switch + filter tabs, errors under fields, duplicate titles blocked (same course only; closed keeps / deleted frees), title / PDF messages (server), compact course summary, table search / chips / sort, no horizontal scroll | 46 |
+| `attendance/tests/test_live_relay.py` | Threat T12 "live relay": 20 people in the photo, 23 valid scans (3 friends scanning a relayed QR at home) → RED, unit + end to end | 2 |
+| `attendance/tests/test_repo_layout.py` | chore/repo-clarity: Sagi's prototype moved together to `alternative-platform/` (docker-compose paths still resolve), README run box + CI badge + screenshots, no links to the old root paths | 4 |
 
-**Measured result** (2026-11-30, Windows, Python venv): `21 + 6 + 33 + 14 + 6 + 10 + 28 + 6 + 8 + 28 + 6 + 13 + 23 + 69 + 11 + 11 + 7 + 32 + 39 + 40 + 25 + 15 + 9 + 28 + 8 + 46 = 542 tests → 542 passed, 0 xfailed` (`python -m pytest -q`).
+**Measured result** (2026-11-30, Windows, Python venv): `21 + 6 + 33 + 14 + 6 + 10 + 28 + 6 + 8 + 28 + 6 + 13 + 23 + 69 + 11 + 11 + 7 + 32 + 39 + 40 + 25 + 15 + 9 + 28 + 8 + 46 + 6 + 2 + 4 = 554 tests → 554 passed, 0 xfailed` (`python -m pytest -q`).
 
 **Integration / browser smoke (manual script, not in pytest).** On 2026-11-30 the integrated app was checked with a smoke script (temporary DB, the fake example roster, real Gemini): **35 of 35 checks passed** – course + lecture, 2 check-ins, device reuse blocked, comment posted / rate limit 429 / other device 403 / anonymous name hidden on the projector but visible to the lecturer, poll create / second active poll 409 / 2 votes / double vote 409 / results, summary from a short transcript in 5.2 s, .md download, assignment + student page + submission + other device cannot read "mine" (403) + course isolation (403), lecture report with all 7 sheets, course report sheet, online sheet, course dashboard. Every page (lecturer, scan, sheet, projector, course, homework) was loaded in **headless Microsoft Edge** with no JavaScript console errors (the check was verified to catch a deliberate error), and all JS files + inline scripts parse in Edge. **Limitation:** the browser check loads the pages without an open lecture, so plugin cards that appear only after a lecture / check-in event were not clicked through in a browser – manual demo test TBD (§8, M22–M26).
 
@@ -127,7 +129,7 @@ Gemini and GitHub are always faked (`FakeGemini`, fake `get`/`post`), so no test
 | NFR-8 Concurrency | `test_fr_coverage.py::test_nfr8_parallel_checkins_keep_duplicate_rule` (20 threads, one device → exactly 1 accepted, 19 flagged). "104 students in 2 minutes": TBD (manual). |
 | NFR-9 Portability | Tests run on Windows (measured). macOS/Linux: TBD. |
 | NFR-10 Maintainability | `test_fr_coverage.py::test_headcount_service_is_abstract`, `test_fr_coverage.py::test_fr10_build_counter_factory_choice`; all API tests inject dependencies through `create_app(...)`; feature modules: `test_plugin_hooks.py::test_features_are_discovered_and_get_a_context`, `::test_plugins_endpoint_lists_page_scripts`. |
-| NFR-11 Testability | The whole suite (542 tests): no sleeping (fake clock), no ML model (fake counter), no Gemini / GitHub (fake HTTP functions). |
+| NFR-11 Testability | The whole suite (554 tests): no sleeping (fake clock), no ML model (fake counter), no Gemini / GitHub (fake HTTP functions). |
 | NFR-12 Demo reliability | `test_fr_coverage.py::test_nfr12_sessions_survive_restart`; manual fallback: `test_api.py::test_closed_session_and_manual_headcount`, `test_fr_coverage.py::test_fr10_failing_model_returns_502_and_saves_nothing`. OpenCV fallback: `test_fr_coverage.py::test_opencv_counter_offline`, `test_robustness.py::test_auto_falls_back_to_opencv_when_yolo_fails_to_load` (fixed bugs, §6). Backup video: TBD. |
 
 ## 5. Per-class test plan (`attendance/core`)
@@ -207,7 +209,7 @@ Gemini and GitHub are always faked (`FakeGemini`, fake `get`/`post`), so no test
 
 | AC | Check | Result |
 |---|---|---|
-| AC-1 All automated tests pass | `python -m pytest -q` | 542 passed, 0 xfailed (incl. the 27 original tests) |
+| AC-1 All automated tests pass | `python -m pytest -q` | 554 passed, 0 xfailed (incl. the 27 original tests) |
 | AC-2 1 tap (saved name) / ≤3 taps (first time) | Manual on a phone | TBD |
 | AC-3 QR older than two periods rejected | `test_core.py::test_token_valid_now_and_in_grace_window` + manual | Automated: pass. Manual: TBD |
 | AC-4 Report with Summary/Attendance/Flags, every roster student | `test_core.py::test_report_has_all_students_and_status`, `test_fr_coverage.py::test_fr14_report_filename_rtl_and_summary_fields` + open the file | Automated: pass. Manual: TBD |
