@@ -30,7 +30,10 @@ def register(app, ctx):
         return ctx.err("unauthorized", 403, "forbidden")
 
     def hw_error(e: HomeworkError):
-        return ctx.err(e.message, e.status, e.code)
+        out = {"ok": False, "code": e.code, "error": e.message}
+        if e.field:                       # the page shows the message under this field
+            out["field"] = e.field
+        return jsonify(out), e.status
 
     def lecturer_row(s, a):
         late = is_late(a, s)
@@ -61,16 +64,14 @@ def register(app, ctx):
         if "deadline_date" in d or "deadline_time" in d:
             msg = deadline_error(d.get("deadline_date"), d.get("deadline_time"))
             if msg:
-                return ctx.err(msg, 400, "bad_deadline")
+                return jsonify({"ok": False, "code": "bad_deadline", "error": msg, "field": "deadline"}), 400
             deadline = f"{d['deadline_date']}T{d['deadline_time']}"
-        duplicate = repo.title_exists(c.id, d.get("title"))
         try:
             a = repo.create_assignment(c.id, d.get("title"), d.get("criteria"), deadline,
                                        kind=d.get("kind") or "github")
         except HomeworkError as e:
             return hw_error(e)
-        return jsonify({"ok": True, "assignment_id": a.id, "deadline": a.deadline, "kind": a.kind,
-                        "duplicate_title": duplicate})
+        return jsonify({"ok": True, "assignment_id": a.id, "deadline": a.deadline, "kind": a.kind})
 
     @bp.post("/api/courses/<cid>/assignments/<aid>/close")
     def close_assignment(cid, aid):
@@ -135,12 +136,14 @@ def register(app, ctx):
 
     @bp.post("/api/homework/<aid>/submit")
     def submit(aid):
-        pdf = None
+        pdf, pdf_name = None, ""
         if request.mimetype == "multipart/form-data":
-            request.max_content_length = MAX_PDF + 512 * 1024     # PDF up to 10 MB (+ form fields)
+            # PDF up to 10 MB; a bit more is read so the message can say the real size.
+            request.max_content_length = 3 * MAX_PDF
             d = request.form
             f = request.files.get("file")
             pdf = f.read() if f else b""
+            pdf_name = (f.filename or "") if f else ""
         else:
             d = request.get_json(silent=True) or {}
         name = (d.get("name") or "").strip()
@@ -149,7 +152,8 @@ def register(app, ctx):
         if name and ctx.roster.names and not ctx.roster.contains(name):
             return ctx.err("השם לא נמצא ברשימת הקורס.", 400, "unknown_student")
         try:
-            s = repo.submit(aid, name, d.get("device_id"), d.get("repo_url"), d.get("text"), pdf_bytes=pdf)
+            s = repo.submit(aid, name, d.get("device_id"), d.get("repo_url"), d.get("text"), pdf_bytes=pdf,
+                            pdf_name=pdf_name)
         except HomeworkError as e:
             return hw_error(e)
         late = is_late(repo.get_assignment(aid), s)

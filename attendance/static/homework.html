@@ -42,7 +42,9 @@
     </div>
     <div id="pdfBox" class="hidden">
       <label for="pdf">קובץ PDF (עד 10MB)</label>
-      <input id="pdf" type="file" accept="application/pdf,.pdf">
+      <input id="pdf" type="file" accept=".pdf,application/pdf" aria-describedby="pdfErr pdfTip">
+      <p id="pdfErr" class="field-error" role="alert"></p>
+      <p id="pdfTip" class="form-hint"></p>
     </div>
     <div id="textBox" class="hidden">
       <label for="answer">התשובה שלך</label>
@@ -85,7 +87,7 @@
   function currentName() { return roster.length ? selected : $("name").value.trim(); }
   function updateButton() {
     const n = currentName();
-    const ready = kind === "pdf" ? $("pdf").files.length > 0
+    const ready = kind === "pdf" ? pdfOk
       : kind === "text" ? $("answer").value.trim().length > 0 : $("repo").value.trim().length > 0;
     $("submitBtn").disabled = !n || (!roster.length && n.length < 2) || !ready;
   }
@@ -129,7 +131,40 @@
   $("name").addEventListener("input", () => { selected = null; renderPicks(); updateButton(); });
   $("repo").addEventListener("input", updateButton);
   $("answer").addEventListener("input", updateButton);
-  $("pdf").addEventListener("change", updateButton);
+  $("pdf").addEventListener("change", checkPdf);
+
+  // ---------------- PDF: checked right after choosing, before submit (the server checks again) ----------------
+  let pdfOk = false;
+  const IMG = /\.(jpe?g|png|heic|heif|gif|webp|bmp)$/i, WORD = /\.(docx?|odt|rtf)$/i;
+  function pdfError(text, tip) {
+    pdfOk = false;
+    $("pdfErr").textContent = text ? "❌ " + text : "";
+    $("pdfTip").textContent = tip || "";
+    $("pdf").classList.toggle("invalid", !!text);
+    updateButton();
+  }
+  async function checkPdf() {
+    const f = $("pdf").files[0];
+    if (!f) return pdfError("יש לבחור קובץ PDF להגשה.");
+    const name = f.name, ext = (name.match(/\.[^.]+$/) || [""])[0].toLowerCase();
+    if ((f.type || "").startsWith("image/") || IMG.test(name))
+      return pdfError(`הקובץ '${name}' הוא תמונה. במטלה הזו אפשר להגיש רק קובץ PDF.`,
+                      "💡 בטלפון: פתחו את התמונה ← הדפסה ← שמירה כ-PDF.");
+    if (/word|officedocument\.wordprocessing|opendocument\.text|rtf/.test(f.type || "") || WORD.test(name))
+      return pdfError(`הקובץ '${name}' הוא מסמך Word. שמרו אותו כ-PDF והעלו שוב.`, "💡 ב-Word: קובץ ← שמירה בשם ← PDF.");
+    if (ext !== ".pdf" && f.type !== "application/pdf")
+      return pdfError(`סוג הקובץ '${ext || name}' לא נתמך. אפשר להגיש רק PDF.`);
+    if (f.size > 10 * 1024 * 1024)
+      return pdfError(`הקובץ גדול מדי (${(f.size / 1024 / 1024).toFixed(1)}MB). הגודל המרבי הוא 10MB.`);
+    let head = "";
+    try { head = new TextDecoder("latin1").decode(await f.slice(0, 5).arrayBuffer()); } catch (e) { head = ""; }
+    if (!f.size || head !== "%PDF-")
+      return pdfError("לא הצלחנו לפתוח את הקובץ. נסו לשמור אותו מחדש כ-PDF ולהעלות שוב.");
+    pdfError("");
+    pdfOk = true;
+    $("pdfTip").textContent = `✔ ${name} מוכן להגשה`;
+    updateButton();
+  }
   $("changeBtn").onclick = showSearch;
 
   // ---------------- my review (only this device sees it) ----------------
@@ -168,6 +203,7 @@
   $("refreshBtn").onclick = loadMine;
 
   $("submitBtn").onclick = async () => {
+    if (kind === "pdf" && !pdfOk) { checkPdf(); return; }   // nothing is sent until a valid PDF is chosen
     $("submitBtn").disabled = true;
     try {
       let opts;
@@ -182,7 +218,8 @@
       }
       const r = await fetch(`/api/homework/${aid}/submit`, opts);
       const d = await r.json();
-      show(d.ok ? d.message : d.error, d.ok);
+      if (!d.ok && d.field === "file") { pdfError(d.error); $("msg").className = "msg"; }   // under the file field
+      else show(d.ok ? d.message : d.error, d.ok);
       if (d.ok) loadMine();
     } catch { show("אין חיבור לשרת. נסו שוב.", false); }
     updateButton();

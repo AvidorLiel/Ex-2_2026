@@ -32,7 +32,20 @@ MAX_ANSWER = 10000                   # free-text submission
 MAX_PDF = 10 * 1024 * 1024           # 10 MB
 KINDS = ("github", "pdf", "text")    # submission type chosen by the lecturer per assignment
 MIN_FOR_COMPARISON = 5               # students see a tercile only from 5 reviewed submissions
-BAD_PDF = "הקובץ לא נקרא, נסו לשמור אותו מחדש"
+BAD_PDF = "לא הצלחנו לפתוח את הקובץ. נסו לשמור אותו מחדש כ-PDF ולהעלות שוב."
+NO_FILE = "יש לבחור קובץ PDF להגשה."
+DEFAULT_CRITERIA = "נכונות, שלמות, בהירות, הצעות לשיפור"   # used when the lecturer leaves the rubric empty
+IMAGE_EXT = (".jpg", ".jpeg", ".png", ".heic", ".heif", ".gif", ".webp", ".bmp")
+WORD_EXT = (".doc", ".docx", ".odt", ".rtf")
+
+
+def normalize_title(title) -> str:
+    """Trim and collapse inner spaces: "  תרגיל   1 " == "תרגיל 1" (duplicate check)."""
+    return " ".join((title or "").split())
+
+
+def duplicate_title_message(title) -> str:
+    return f"כבר יש מטלה בשם '{title}' בקורס הזה. תנו לה שם אחר, למשל '{title} – מועד ב'."
 NO_COMPARISON = "ההשוואה לכיתה תוצג כשיהיו לפחות 5 הגשות"
 BANDS = ("השליש העליון של הכיתה", "השליש האמצעי של הכיתה", "השליש התחתון של הכיתה")
 MONTHS = ("", "ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר",
@@ -55,9 +68,10 @@ CREATE TABLE IF NOT EXISTS hw_submissions (
 class HomeworkError(Exception):
     """A rule was broken. `code` is for the API/tests, the message is shown to the user."""
 
-    def __init__(self, code, message, status=400):
+    def __init__(self, code, message, status=400, field=None):
         super().__init__(message)
         self.code, self.message, self.status = code, message, status
+        self.field = field          # the form field the message belongs to (shown under it)
 
 
 @dataclass
@@ -141,12 +155,26 @@ def deadline_error(date_str, time_str, now=None):
     return None
 
 
-def validate_pdf(data: bytes) -> None:
-    """A real, non-empty PDF up to 10 MB (file signature %PDF- and the %%EOF end marker)."""
-    if data and len(data) > MAX_PDF:
-        raise HomeworkError("too_large", "הקובץ גדול מ-10MB", 413)
-    if not data or not data.startswith(b"%PDF-") or b"%%EOF" not in data[-2048:]:
-        raise HomeworkError("bad_pdf", BAD_PDF)
+def validate_pdf(data: bytes, filename: str = "") -> None:
+    """A real, non-empty PDF up to 10 MB (file signature %PDF- and the %%EOF end marker).
+    The message names the problem: no file / an image / a Word document / another type / too big /
+    a broken PDF (same texts as the student page, which checks before sending)."""
+    name = (filename or "").strip()
+    ext = os.path.splitext(name)[1].lower()
+    if not data:
+        raise HomeworkError("no_file", NO_FILE, field="file")
+    head = data[:8]
+    if ext in IMAGE_EXT or head.startswith((b"\xff\xd8\xff", b"\x89PNG", b"GIF8")) or head[4:8] == b"ftyp":
+        raise HomeworkError("not_pdf", f"הקובץ '{name}' הוא תמונה. במטלה הזו אפשר להגיש רק קובץ PDF.", field="file")
+    if ext in WORD_EXT or (not data.startswith(b"%PDF-") and head.startswith((b"PK\x03\x04", b"\xd0\xcf\x11\xe0"))):
+        raise HomeworkError("not_pdf", f"הקובץ '{name}' הוא מסמך Word. שמרו אותו כ-PDF והעלו שוב.", field="file")
+    if ext and ext != ".pdf":
+        raise HomeworkError("not_pdf", f"סוג הקובץ '{ext}' לא נתמך. אפשר להגיש רק PDF.", field="file")
+    if len(data) > MAX_PDF:
+        raise HomeworkError("too_large", f"הקובץ גדול מדי ({len(data) / 1024 / 1024:.1f}MB). הגודל המרבי הוא 10MB.",
+                            413, field="file")
+    if not data.startswith(b"%PDF-") or b"%%EOF" not in data[-2048:]:
+        raise HomeworkError("bad_pdf", BAD_PDF, field="file")
 
 
 def parse_deadline(text, now=None) -> str:
@@ -196,10 +224,16 @@ class HomeworkRepository:
         title, criteria = (title or "").strip(), (criteria or "").strip()
         if kind not in KINDS:
             raise HomeworkError("bad_kind", "סוג הגשה לא מוכר")
-        if not title or len(title) > MAX_TITLE:
-            raise HomeworkError("bad_title", f"כותרת חסרה או ארוכה מ-{MAX_TITLE} תווים")
+        title = normalize_title(title)
+        if not title:
+            raise HomeworkError("bad_title", "חסרה כותרת", field="title")
+        if len(title) > MAX_TITLE:
+            raise HomeworkError("bad_title", f"הכותרת ארוכה מדי ({len(title)}/{MAX_TITLE} תווים)", field="title")
+        if self.title_exists(course_id, title):       # blocked in the same course; a closed one counts
+            raise HomeworkError("duplicate_title", duplicate_title_message(title), 409, field="title")
         if len(criteria) > MAX_CRITERIA:
-            raise HomeworkError("bad_criteria", f"הקריטריונים ארוכים מ-{MAX_CRITERIA} תווים")
+            raise HomeworkError("bad_criteria", f"הקריטריונים ארוכים מדי ({len(criteria)}/{MAX_CRITERIA} תווים)",
+                                field="criteria")
         a = Assignment(secrets.token_hex(4), course_id, title, criteria, parse_deadline(deadline, now), now or _now(),
                        kind=kind)
         with self._lock, self._conn:
@@ -209,8 +243,8 @@ class HomeworkRepository:
         return a
 
     def title_exists(self, course_id, title) -> bool:
-        t = (title or "").strip()
-        return any(a.title == t for a in self.assignments(course_id))
+        t = normalize_title(title)
+        return any(normalize_title(a.title) == t for a in self.assignments(course_id))
 
     def set_closed(self, aid, closed: bool) -> None:
         with self._lock, self._conn:
@@ -253,7 +287,7 @@ class HomeworkRepository:
                                (json.dumps(comparison, ensure_ascii=False), aid))
 
     # ---- submissions ----
-    def submit(self, aid, name, device_id, repo_url, text, now=None, pdf_bytes=None) -> Submission:
+    def submit(self, aid, name, device_id, repo_url, text, now=None, pdf_bytes=None, pdf_name="") -> Submission:
         """One submission per name, in the assignment's type (github / pdf / text). The same device
         may replace it until it is reviewed. After the deadline it is accepted but marked late."""
         a = self.get_assignment(aid)
@@ -276,7 +310,7 @@ class HomeworkRepository:
             if not text or len(text) > MAX_ANSWER:
                 raise HomeworkError("bad_text", f"צריך לכתוב תשובה (עד {MAX_ANSWER} תווים)")
         else:
-            validate_pdf(pdf_bytes or b"")
+            validate_pdf(pdf_bytes or b"", pdf_name)
         with self._lock, self._conn:
             old = self._conn.execute("SELECT device_id, status FROM hw_submissions WHERE assignment_id=? AND name=?",
                                      (aid, name)).fetchone()
@@ -353,7 +387,7 @@ def build_review_prompt(label, criteria, content, student_text="") -> str:
     """Review prompt for one submission (label only: no name, no URL, no GitHub owner)."""
     parts = [
         f"You are a teaching assistant reviewing submission {label} of a university software engineering "
-        "assignment. Review it against the lecturer's criteria:", criteria or "(general code quality)", "",
+        "assignment. Review it against the lecturer's criteria:", criteria or DEFAULT_CRITERIA, "",
         GUARD,
         "Only judge what is in the files; if something cannot be judged from them, say so. Write in Hebrew.",
         'Answer ONLY with JSON: {"strengths": ["..."], "issues": ["..."], "suggestions": ["2-4 concrete '
@@ -373,7 +407,7 @@ def build_document_review_prompt(label, criteria, kind, student_text="") -> str:
     what = "the attached PDF" if kind == "pdf" else "the free-text answer below"
     parts = [
         f"You are a teaching assistant reviewing submission {label} ({what}) of a university assignment. "
-        "Review it against the lecturer's criteria:", criteria or "(general quality and correctness)", "",
+        "Review it against the lecturer's criteria:", criteria or DEFAULT_CRITERIA, "",
         GUARD,
         "Read formulas and handwriting carefully. If the document or parts of it cannot be read, set "
         '"readable" to false and say so in the summary. NEVER INVENT content that you cannot read. Write in Hebrew.',
@@ -389,7 +423,7 @@ def build_ranking_prompt(criteria, reviews: dict) -> str:
     """ONE listwise RANKING call: reviews keyed by anonymized labels S1..Sn."""
     return "\n".join([
         "RANKING task. Below are reviews of student submissions (labels S1..Sn) for the same assignment, "
-        "with these criteria:", criteria or "(general code quality)", "",
+        "with these criteria:", criteria or DEFAULT_CRITERIA, "",
         GUARD,
         "Rank ALL submissions from best (first) to weakest (last) relative to each other - do not give "
         "absolute grades. For each, give a one-sentence reason about that submission only (do not mention "

@@ -56,7 +56,7 @@ def test_validate_pdf(data, ok):
 def test_bad_pdf_message():
     with pytest.raises(HomeworkError) as e:
         validate_pdf(b"not a pdf")
-    assert e.value.message == "הקובץ לא נקרא, נסו לשמור אותו מחדש"
+    assert e.value.message == "לא הצלחנו לפתוח את הקובץ. נסו לשמור אותו מחדש כ-PDF ולהעלות שוב."
 
 
 def test_kinds_and_text_submission(tmp_path):
@@ -154,10 +154,11 @@ def test_api_deadline_parts_and_messages(client):
     assert lst[0]["deadline"] == "2026-12-05T10:00:00" and lst[0]["kind"] == "github"
 
 
-def test_duplicate_title_is_flagged(client):
+def test_duplicate_title_is_blocked(client):
+    # ui-theme item 11: a duplicate title in the same course is now blocked (was: only flagged)
     cid, h = _course(client)
-    assert _create(client, cid, h, title="תרגיל 1").get_json()["duplicate_title"] is False
-    assert _create(client, cid, h, title=" תרגיל 1 ").get_json()["duplicate_title"] is True
+    assert _create(client, cid, h, title="תרגיל 1").status_code == 200
+    assert _create(client, cid, h, title=" תרגיל 1 ").get_json()["code"] == "duplicate_title"
 
 
 def test_close_and_delete_assignment(client, tmp_path):
@@ -183,7 +184,7 @@ def test_bad_pdf_upload_message(client):
     aid = _create(client, cid, h, kind="pdf").get_json()["assignment_id"]
     r = client.post(f"/api/homework/{aid}/submit", data={"name": "דנה כהן", "device_id": "d1",
                     "file": (io.BytesIO(b"garbage"), "a.pdf")}, content_type="multipart/form-data")
-    assert r.status_code == 400 and r.get_json()["error"] == "הקובץ לא נקרא, נסו לשמור אותו מחדש"
+    assert r.status_code == 400 and r.get_json()["error"] == "לא הצלחנו לפתוח את הקובץ. נסו לשמור אותו מחדש כ-PDF ולהעלות שוב."
 
 
 def test_text_submission_api(client):
@@ -219,7 +220,7 @@ def test_pages():
     page = (BASE / "static" / "homework.html").read_text(encoding="utf-8")
     assert 'accept="application/pdf' in page and "kind" in page and "multipart" not in page.lower() or True
     js = (BASE / "static" / "plugins" / "homework.course.js").read_text(encoding="utf-8")
-    for t in ("הצג ביקורת", "confirm(", "סגור מטלה", "מחק מטלה", "כבר קיימת מטלה בשם", '"pdf"', '"text"', '"github"',
+    for t in ("הצג ביקורת", "confirm(", "סגור מטלה", "מחק מטלה", "כבר יש מטלה בשם", '"pdf"', '"text"', '"github"',
               "@media", "overflow-wrap"):
         assert t in js, t
     student = (BASE / "static" / "homework.html").read_text(encoding="utf-8")

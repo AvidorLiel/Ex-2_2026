@@ -1,12 +1,15 @@
 """feature/ui-theme: A) one theme (theme.css) on every page, offline font fallback, visible
 focus, touch targets, text contrast >= 4.5:1; B) lecturer navigation (course selector + 3 tabs,
-old URLs), hints, questions card, field errors; D) compact course summary."""
+old URLs), hints, questions card, field errors; C) assignments: blocked duplicate titles,
+rubric default, readable date, submissions inside their card, PDF messages; D) compact course summary."""
 import io
 import re
 
 import pytest
 
 from app import BASE, create_app
+from core.homework import (DEFAULT_CRITERIA, HomeworkError, HomeworkRepository, duplicate_title_message,
+                           normalize_title, validate_pdf)
 
 STATIC = BASE / "static"
 PAGES = ["lecturer.html", "projector.html", "scan.html", "sheet.html", "homework.html"]
@@ -174,3 +177,99 @@ def test_course_summary_colours_and_dots():
     html = _read("lecturer.html")
     for s in ("5 הרצאות אחרונות", "מתוך", "dot", "pct-good", "pct-mid", "pct-bad"):
         assert s in html, s
+
+
+# ---------------- C. assignments ----------------
+def test_title_messages_name_the_problem(tmp_path):
+    repo = HomeworkRepository(str(tmp_path / "h.db"))
+    with pytest.raises(HomeworkError) as e:
+        repo.create_assignment("c", "  ", "", "2027-01-05T10:00")
+    assert e.value.message == "חסרה כותרת" and e.value.field == "title"
+    with pytest.raises(HomeworkError) as e:
+        repo.create_assignment("c", "א" * 135, "", "2027-01-05T10:00")
+    assert e.value.message == "הכותרת ארוכה מדי (135/120 תווים)"
+
+
+def test_duplicate_title_is_blocked_in_the_same_course_only(client):
+    cid, h = _course(client)
+    cid2, h2 = _course(client, "אחר")
+    assert _create(client, cid, h, "תרגיל 1").status_code == 200
+    r = _create(client, cid, h, "  תרגיל   1 ")
+    assert r.status_code == 409 and r.get_json()["code"] == "duplicate_title"
+    assert r.get_json()["error"] == "כבר יש מטלה בשם 'תרגיל 1' בקורס הזה. תנו לה שם אחר, למשל 'תרגיל 1 – מועד ב'."
+    assert r.get_json()["field"] == "title"
+    assert _create(client, cid2, h2, "תרגיל 1").status_code == 200                # another course: allowed
+
+
+def test_closed_keeps_title_deleted_frees_it(client):
+    cid, h = _course(client)
+    aid = _create(client, cid, h, "תרגיל 2").get_json()["assignment_id"]
+    client.post(f"/api/courses/{cid}/assignments/{aid}/close", headers=h, json={"closed": True})
+    assert _create(client, cid, h, "תרגיל 2").status_code == 409
+    client.delete(f"/api/courses/{cid}/assignments/{aid}", headers=h)
+    assert _create(client, cid, h, "תרגיל 2").status_code == 200
+
+
+def test_normalize_title_and_message():
+    assert normalize_title("  a   b ") == "a b"
+    assert duplicate_title_message("x") == "כבר יש מטלה בשם 'x' בקורס הזה. תנו לה שם אחר, למשל 'x – מועד ב'."
+
+
+def test_default_criteria_used_when_empty():
+    assert DEFAULT_CRITERIA == "נכונות, שלמות, בהירות, הצעות לשיפור"
+    js = _read("plugins/homework.course.js")
+    assert "קריטריונים לבדיקה (רובריקה) – לא חובה" in js and "DEFAULT_CRITERIA" in js
+
+
+def test_assignment_form_ui_texts():
+    js = _read("plugins/homework.course.js")
+    for s in ("➕ מטלה חדשה", "הסתר הגשות", "הצג הגשות", "ההגשה עוד לא נבדקה. לחצו '🔍 בדוק הגשות' כדי לבדוק.",
+              "hebrewDate", "weekday", "is-open"):
+        assert s in js, s
+
+
+# ---------------- 14. PDF messages (server) ----------------
+@pytest.mark.parametrize("data,name,expected", [
+    (b"", "", "יש לבחור קובץ PDF להגשה."),
+    (b"\x89PNG\r\n\x1a\nxxxx", "photo.png", "הקובץ 'photo.png' הוא תמונה. במטלה הזו אפשר להגיש רק קובץ PDF."),
+    (b"\xff\xd8\xff\xe0xxxx", "IMG_1.jpg", "הקובץ 'IMG_1.jpg' הוא תמונה. במטלה הזו אפשר להגיש רק קובץ PDF."),
+    (b"PK\x03\x04xxxx", "hw.docx", "הקובץ 'hw.docx' הוא מסמך Word. שמרו אותו כ-PDF והעלו שוב."),
+    (b"\xd0\xcf\x11\xe0xxxx", "hw.doc", "הקובץ 'hw.doc' הוא מסמך Word. שמרו אותו כ-PDF והעלו שוב."),
+    (b"hello", "notes.txt", "סוג הקובץ '.txt' לא נתמך. אפשר להגיש רק PDF."),
+    (b"%PDF-1.4 broken", "a.pdf", "לא הצלחנו לפתוח את הקובץ. נסו לשמור אותו מחדש כ-PDF ולהעלות שוב."),
+])
+def test_validate_pdf_messages(data, name, expected):
+    with pytest.raises(HomeworkError) as e:
+        validate_pdf(data, name)
+    assert e.value.message == expected
+
+
+def test_validate_pdf_too_big_and_ok():
+    with pytest.raises(HomeworkError) as e:
+        validate_pdf(PDF + b"0" * (12 * 1024 * 1024), "big.pdf")
+    assert e.value.message == "הקובץ גדול מדי (12.0MB). הגודל המרבי הוא 10MB."
+    validate_pdf(PDF, "ok.pdf")
+
+
+def test_upload_image_is_rejected_with_its_name(client):
+    cid, h = _course(client)
+    aid = _create(client, cid, h, kind="pdf").get_json()["assignment_id"]
+    r = client.post(f"/api/homework/{aid}/submit", data={"name": "דנה כהן", "device_id": "d1",
+                    "file": (io.BytesIO(b"\x89PNG\r\n\x1a\nxx"), "photo.png")}, content_type="multipart/form-data")
+    assert r.status_code == 400 and "'photo.png' הוא תמונה" in r.get_json()["error"]
+
+
+def test_student_page_validates_pdf_before_submit():
+    html = _read("homework.html")
+    assert 'accept=".pdf,application/pdf"' in html
+    for s in ("הוא תמונה. במטלה הזו אפשר להגיש רק קובץ PDF.", "💡 בטלפון: פתחו את התמונה ← הדפסה ← שמירה כ-PDF.",
+              "הוא מסמך Word. שמרו אותו כ-PDF והעלו שוב.", "💡 ב-Word: קובץ ← שמירה בשם ← PDF.",
+              "לא נתמך. אפשר להגיש רק PDF.", "הגודל המרבי הוא 10MB.",
+              "לא הצלחנו לפתוח את הקובץ. נסו לשמור אותו מחדש כ-PDF ולהעלות שוב.", "יש לבחור קובץ PDF להגשה.",
+              "❌", "pdfOk"):
+        assert s in html, s
+
+
+def test_assignment_empty_state_text():
+    assert "עדיין אין מטלות בקורס. לחצו '➕ מטלה חדשה' כדי ליצור את הראשונה." in _read("plugins/homework.course.js")
+    assert "ATT_FIELD_ERROR(" in _read("plugins/homework.course.js")
