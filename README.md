@@ -17,6 +17,8 @@ Ex2, Introduction to Software Engineering (OOP / OOD), Ariel University.
 
 ## Screenshots
 
+[🎬 סרטון הדרכה (93 שניות): attendance/tutorial_video/tutorial.mp4](attendance/tutorial_video/tutorial.mp4)
+
 All screenshots use an invented demo roster (no real students).
 
 | Projector (rotating QR + poll + questions) | Phone check-in |
@@ -153,6 +155,7 @@ Real class roster: `attendance/roster/students.csv` (one column `name`); start f
 | [Feature 4 analysis](docs/feature4-video-summary-analysis.md) | Zoom summary vs. lecturer needs; Gemini restructuring POC (now implemented: FR-26..FR-28) |
 | [Tools report](docs/tools-report.md) | Tools tested in real life |
 | [Demo script](docs/demo-script.md) | 10-minute class demo, checklist, backup plan |
+| [Tutorial video script](docs/tutorial-script.md) | ~90-second tutorial video (lecturer + student): captions per screen, one-command re-recording |
 | [Conclusion](docs/conclusion.md) | Results vs. requirements, limitations, lessons, future work |
 | [Feature 5 POC](docs/feature5-homework-poc.md) | LLM homework review proof of concept on 3 real repos (now implemented: FR-29..FR-31) |
 | [Attendance module README](attendance/README.md) | How to run the module, pages, trust rule |
