@@ -542,7 +542,7 @@
   function showJoin(d) {
     $("joinBox").classList.toggle("hidden", !d.owned);
     if (!d.owned) return;
-    const link = `${publicBase}/join?code=${d.join_code}`;   // the join page, not /scan
+    const link = `${publicBase}/join?code=${d.join_code}`;   // the dedicated join page (not the attendance page)
     $("joinCode").textContent = d.join_code;
     $("joinLink").value = link;
     $("guestsSwitch").setAttribute("aria-checked", d.allow_guests ? "true" : "false");
