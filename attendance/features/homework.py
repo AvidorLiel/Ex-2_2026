@@ -143,8 +143,12 @@ def register(app, ctx):
         a = repo.get_assignment(aid)
         if not a:
             return ctx.err("המטלה לא נמצאה", 404, "no_assignment")
+        c = ctx.courses.get(a.course_id) if hasattr(ctx, "courses") else None
+        u = ctx.current_user() if hasattr(ctx, "current_user") else None
         return jsonify({"title": a.title, "criteria": a.criteria, "deadline": a.deadline, "kind": a.kind,
-                        "closed": a.closed})
+                        "closed": a.closed,
+                        # an owned course without guests: the page asks to log in (or sign up) first
+                        "requires_login": bool(c and c.owner_id and not c.allow_guests and not u)})
 
     @bp.post("/api/homework/<aid>/submit")
     def submit(aid):

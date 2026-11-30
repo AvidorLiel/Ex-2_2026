@@ -59,6 +59,11 @@
     field.classList.toggle("invalid", !!msg);
     if (msg && field.focus) field.focus();
   };
+  // After login / sign-up go back only to an INTERNAL path: "/x" - never "//host" or "/\host"
+  // (browsers read both as another site = open redirect), never "https:" / "javascript:".
+  global.ATT_SAFE_NEXT = function (value) {
+    return /^\/(?![\/\\])[^\s]*$/.test(value || "") ? value : "/";
+  };
   // 👁️ show / hide button next to a password field (login + register).
   global.ATT_PASSWORD_TOGGLE = function (input) {
     const wrap = document.createElement("span");

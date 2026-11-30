@@ -29,7 +29,7 @@
   const $ = (id) => document.getElementById(id);
   const q = new URLSearchParams(location.search);
   // only local paths after login (no open redirect to another site)
-  const next = /^\/(?!\/)/.test(q.get("next") || "") ? q.get("next") : "/";
+  const next = ATT_SAFE_NEXT(q.get("next"));     // internal paths only (no open redirect)
   $("regLink").href = "/register?next=" + encodeURIComponent(next);
   $("email").value = q.get("email") || "";
   async function login() {

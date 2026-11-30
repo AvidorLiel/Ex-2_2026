@@ -44,7 +44,7 @@
 <script>
   const $ = (id) => document.getElementById(id);
   const q = new URLSearchParams(location.search);
-  const next = /^\/(?!\/)/.test(q.get("next") || "") ? q.get("next") : "/";
+  const next = ATT_SAFE_NEXT(q.get("next"));     // internal paths only (no open redirect)
   $("loginLink").href = "/login?next=" + encodeURIComponent(next);
   $("email").value = q.get("email") || "";
   // ---- password rules: the same as the server (core/accounts.py password_error) ----

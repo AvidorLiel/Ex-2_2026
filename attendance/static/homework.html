@@ -22,6 +22,13 @@
     <p id="criteria" style="white-space:pre-wrap"></p>
   </div>
 
+  <!-- owned course, not logged in: log in / sign up first, then back here (next=) -->
+  <div class="card hidden" id="loginBox">
+    <p>כדי להגיש מטלה צריך להתחבר. אין לך חשבון? ההרשמה לוקחת דקה.</p>
+    <a id="loginBtn" class="btn">התחברות</a>
+    <a id="registerBtn" class="btn tertiary">הרשמה</a>
+  </div>
+
   <div class="card hidden" id="rememberedCard">
     <p class="remembered">את/ה <b id="rememberedName"></b>?
       <button id="changeBtn" class="secondary" type="button">החלף</button></p>
@@ -83,6 +90,13 @@
       store.set("att_device_id", id);
     }
     return id;
+  }
+  function needLogin() {
+    const here = encodeURIComponent(location.pathname);
+    $("loginBtn").href = `/login?next=${here}`;
+    $("registerBtn").href = `/register?next=${here}`;
+    $("loginBox").classList.remove("hidden");
+    ["formCard", "searchCard", "rememberedCard", "accountCard"].forEach((id) => $(id) && $(id).classList.add("hidden"));
   }
   function show(text, ok) { const m = $("msg"); m.textContent = text; m.className = "msg " + (ok ? "ok" : "bad"); }
   function el(tag, text) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; return e; }
@@ -233,6 +247,7 @@
       }
       const r = await fetch(`/api/homework/${aid}/submit`, opts);
       const d = await r.json();
+      if (d.code === "login_required") { needLogin(); return; }
       if (!d.ok && d.field === "file") { pdfError(d.error); $("msg").className = "msg"; }   // under the file field
       else show(d.ok ? d.message : d.error, d.ok);
       if (d.ok) loadMine();
@@ -245,6 +260,7 @@
     $("criteria").textContent = d.criteria;
     $("deadline").textContent = d.deadline.replace("T", " ").slice(0, 16);
     kind = d.kind || "github";
+    if (d.requires_login) ATT_ME.then((u) => { if (!u) needLogin(); });
     $({ github: "repoBox", pdf: "pdfBox", text: "textBox" }[kind] || "repoBox").classList.remove("hidden");
     if (d.closed) { $("submitBtn").textContent = "המטלה נסגרה"; $("submitBtn").disabled = true; }
     updateButton();
