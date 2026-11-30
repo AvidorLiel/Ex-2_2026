@@ -5,6 +5,10 @@ from typing import Optional
 
 GREEN, YELLOW, RED, UNKNOWN = "GREEN", "YELLOW", "RED", "UNKNOWN"
 
+# RED can also mean the photo missed people (real finding: Gemini once undercounted an
+# honest class by 7 - docs/headcount-results.md §7), so with RED we suggest a retake.
+RETAKE_HINT = "ייתכן שהספירה מהתמונה חסרה – מומלץ לצלם שוב מזווית שרואים את כל השורות"
+
 
 @dataclass
 class TrustResult:
@@ -15,6 +19,7 @@ class TrustResult:
     headcount: Optional[int]
     tolerance: int
     message: str
+    hint: str = ""        # extra advice for the lecturer (only with RED)
 
 
 class TrustEvaluator:
@@ -64,7 +69,8 @@ class TrustEvaluator:
         diff = scans - headcount
         if diff > tol:
             return TrustResult(RED, score, scans, headcount, tol,
-                               f"יש {diff} סריקות יותר מאנשים בתמונה - חשד לרישום של נעדרים.")
+                               f"יש {diff} סריקות יותר מאנשים בתמונה - חשד לרישום של נעדרים.",
+                               RETAKE_HINT)
         if -diff > tol:
             return TrustResult(YELLOW, score, scans, headcount, tol,
                                f"יש {-diff} אנשים בתמונה יותר מסריקות - חלק מהנוכחים לא סרקו.")
