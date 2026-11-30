@@ -98,11 +98,10 @@ def test_lockout_after_5_failures_for_one_minute():
     t = [1000.0]
     th = LoginThrottle(clock=lambda: t[0])
     for _ in range(5):
-        th.fail("a@b.il", "1.1.1.1")
-    assert th.blocked_for("a@b.il", "1.1.1.1") == 60
-    assert th.blocked_for("a@b.il", "2.2.2.2") == 0          # same email from another IP: not blocked
+        th.fail("a@b.il")
+    assert th.blocked_for("A@b.il") == 60                     # per email (not per IP), case-insensitive
     t[0] += 61
-    assert th.blocked_for("a@b.il", "1.1.1.1") == 0
+    assert th.blocked_for("a@b.il") == 0
 
 
 def test_lockout_message_through_the_api(app):

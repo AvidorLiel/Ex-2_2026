@@ -2,8 +2,8 @@
 
 UserRepository - persists users (own table in the same SQLite file); passwords are stored only as
                  a salted hash (werkzeug.security, no new dependency).
-LoginThrottle  - 5 failed logins for the same email from the same IP -> blocked for 60 s
-                 (password guessing). In memory: a restart clears it, which is fine for a lockout.
+LoginThrottle  - 5 wrong passwords for the same email -> the account is locked for 60 s (password
+                 guessing). Per email, stored in SQLite (survives a restart).
 Ideas (roles, role dashboards, RBAC) credited to Sagi Azuz's platform prototype - no code reused.
 """
 import re
@@ -132,31 +132,35 @@ class UserRepository:
 
 
 class LoginThrottle:
-    """Failed logins per (email, IP): after 5 within the window the pair is blocked for 60 s."""
+    """Account lockout: 5 wrong passwords for the same email (lower-case) -> locked for 60 s, also
+    for the right password. Counted per EMAIL, not per IP (behind cloudflared every request comes
+    from the same local address and the forwarded header is not reliable). Stored in SQLite, so a
+    server restart does not reset it. Slow attempts count too; a successful login resets the count."""
 
-    def __init__(self, clock=time.monotonic):
+    def __init__(self, db_path=":memory:", clock=time.time):
         self._clock = clock
-        self._fails = {}
+        self._conn = sqlite3.connect(db_path, check_same_thread=False)
         self._lock = threading.Lock()
+        with self._lock, self._conn:
+            self._conn.execute("CREATE TABLE IF NOT EXISTS login_failures (email TEXT PRIMARY KEY, "
+                               "count INTEGER NOT NULL, locked_until REAL NOT NULL DEFAULT 0)")
 
-    def _key(self, email, ip):
-        return normalize_email(email), ip or ""
+    def fail(self, email) -> None:
+        e, now = normalize_email(email), self._clock()
+        with self._lock, self._conn:
+            r = self._conn.execute("SELECT count, locked_until FROM login_failures WHERE email=?", (e,)).fetchone()
+            count = (r[0] if r and r[1] <= now else 0) + 1
+            locked = now + BLOCK_SECONDS if count >= MAX_ATTEMPTS else 0
+            self._conn.execute("INSERT OR REPLACE INTO login_failures VALUES (?,?,?)",
+                               (e, 0 if locked else count, locked))
 
-    def fail(self, email, ip) -> None:
-        now = self._clock()
-        with self._lock:
-            k = self._key(email, ip)
-            self._fails[k] = [t for t in self._fails.get(k, []) if now - t < BLOCK_SECONDS] + [now]
+    def blocked_for(self, email) -> int:
+        """Seconds left of the lock (0 = not locked)."""
+        r = self._conn.execute("SELECT locked_until FROM login_failures WHERE email=?",
+                               (normalize_email(email),)).fetchone()
+        left = (r[0] - self._clock()) if r else 0
+        return int(-(-left // 1)) if left > 0 else 0
 
-    def blocked_for(self, email, ip) -> int:
-        """Seconds left of the block (0 = not blocked)."""
-        now = self._clock()
-        with self._lock:
-            recent = [t for t in self._fails.get(self._key(email, ip), []) if now - t < BLOCK_SECONDS]
-            if len(recent) < MAX_ATTEMPTS:
-                return 0
-            return max(1, int(round(BLOCK_SECONDS - (now - recent[MAX_ATTEMPTS - 1]))))
-
-    def reset(self, email, ip) -> None:
-        with self._lock:
-            self._fails.pop(self._key(email, ip), None)
+    def reset(self, email) -> None:
+        with self._lock, self._conn:
+            self._conn.execute("DELETE FROM login_failures WHERE email=?", (normalize_email(email),))

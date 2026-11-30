@@ -19,7 +19,7 @@ from core.accounts import AccountError, LoginThrottle, UserRepository
 
 def register(app, ctx):
     users = UserRepository(ctx.db_path)
-    throttle = LoginThrottle()
+    throttle = LoginThrottle(ctx.db_path)
     ctx.users = users
     bp = Blueprint("accounts", __name__)
 
@@ -32,10 +32,6 @@ def register(app, ctx):
         if e.field:
             out["field"] = e.field
         return jsonify(out), e.status
-
-    def client_ip():
-        # Behind cloudflared every request comes from 127.0.0.1; the tunnel sends the real address.
-        return request.headers.get("CF-Connecting-IP") or request.remote_addr or ""
 
     def sign_in(u):
         session.clear()                     # new session id on login (no session fixation)
@@ -67,18 +63,18 @@ def register(app, ctx):
     @bp.post("/api/auth/login")
     def api_login():
         d = request.get_json(silent=True) or {}
-        email, ip = d.get("email") or "", client_ip()
-        wait = throttle.blocked_for(email, ip)
+        email = d.get("email") or ""
+        wait = throttle.blocked_for(email)
         if wait:
             return jsonify({"ok": False, "code": "locked", "field": "password",
-                            "error": f"יותר מדי ניסיונות כניסה שגויים. נסו שוב בעוד {wait} שניות."}), 429
+                            "error": f"החשבון ננעל אחרי 5 ניסיונות שגויים. נסו שוב בעוד {wait} שניות."}), 429
         try:
             u = users.check(email, d.get("password"))
         except AccountError as e:
             if e.code == "wrong_password":
-                throttle.fail(email, ip)
+                throttle.fail(email)
             return fail(e)
-        throttle.reset(email, ip)
+        throttle.reset(email)
         sign_in(u)
         return jsonify({"ok": True, "user": u.public()})
 
