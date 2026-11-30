@@ -193,6 +193,14 @@ class AttendanceRegistry:
         ).fetchall()
         return [Registration(r["student_name"], r["device_id"], r["created_at"]) for r in rows]
 
+    def is_checked_in(self, sid: str, name: str, device_id: str) -> bool:
+        """True if THIS name checked in to THIS lecture from THIS device (used by the
+        features that only checked-in students may use: comments, polls)."""
+        return self._conn.execute(
+            "SELECT 1 FROM registrations WHERE session_id=? AND student_name=? AND device_id=?",
+            (sid, (name or "").strip(), (device_id or "").strip()),
+        ).fetchone() is not None
+
     def count(self, sid: str) -> int:
         """Return the number of accepted check-ins (live counter on the projector)."""
         return self._conn.execute(

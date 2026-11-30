@@ -7,9 +7,13 @@ result into JSON. All rules (token validity, duplicates, trust, report layout) l
 core/, so they are unit-tested without a web server and the HTTP layer stays small.
 """
 import hmac
+import importlib
 import io
 import os
+import pkgutil
+import re
 from pathlib import Path
+from types import SimpleNamespace
 
 from flask import Flask, jsonify, redirect, request, send_file, send_from_directory
 
@@ -58,6 +62,17 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
     sheets = AttendanceSheet()
     state = {"counter": counter}
 
+    # Context for the feature modules in features/ (comments, polls, summary, homework,
+    # courses). Each module gets this object in register(app, ctx) and adds its own
+    # Blueprint, its own SQLite tables and (optionally) extra Excel sheets.
+    ctx = SimpleNamespace(
+        base=BASE, registry=registry, roster=roster,
+        db_path=db_path or os.getenv("DB_PATH", str(BASE / "attendance.db")),
+        report_sheets=[],   # callables sid -> [(title, headers, rows)]
+        features=[],
+    )
+    app.extensions["att_ctx"] = ctx
+
     def get_counter():
         # Lazy: the ML model is loaded only on the first photo, so the server starts fast
         # and still works (manual count) even if no model is installed.
@@ -80,6 +95,9 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
         if not s or not hmac.compare_digest(key.encode("utf-8"), s.admin_key.encode("utf-8")):
             return None
         return s
+
+    ctx.admin_session, ctx.err = admin_session, err
+    ctx.is_checked_in = registry.is_checked_in
 
     @app.errorhandler(413)
     def too_large(_e):
@@ -116,6 +134,15 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
     def api_roster():
         """Names for the student's name picker (public: names only, no IDs)."""
         return jsonify({"names": roster.names})
+
+    @app.get("/api/plugins")
+    def api_plugins():
+        """Feature scripts for a page: static/plugins/<feature>.<page>.js (see static/plugins.js)."""
+        page = request.args.get("page", "")
+        if not re.fullmatch(r"[a-z]{2,20}", page):
+            return err("bad page")
+        files = sorted((BASE / "static" / "plugins").glob(f"*.{page}.js"))
+        return jsonify({"scripts": [f"/static/plugins/{f.name}" for f in files]})
 
     @app.get("/api/config")
     def api_config():
@@ -267,11 +294,18 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
         if not s:
             return err("unauthorized", 403, "forbidden")
         regs = registry.registrations(sid)
-        data = reports.build(s, regs, registry.flags(sid), roster, trust.evaluate(len(regs), s.headcount))
+        extra = [sheet for hook in ctx.report_sheets for sheet in hook(sid)]
+        data = reports.build(s, regs, registry.flags(sid), roster, trust.evaluate(len(regs), s.headcount),
+                             extra_sheets=extra)
         return send_file(io.BytesIO(data), as_attachment=True,
                          download_name=f"attendance_{s.id}.xlsx",
                          mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
+    # Feature modules: every features/<name>.py with register(app, ctx) is loaded.
+    import features
+    for m in sorted(pkgutil.iter_modules(features.__path__), key=lambda m: m.name):
+        importlib.import_module(f"features.{m.name}").register(app, ctx)
+        ctx.features.append(m.name)
     return app
 
 

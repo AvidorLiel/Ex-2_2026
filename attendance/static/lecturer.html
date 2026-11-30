@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>נוכחות חכמה - מרצה</title>
   <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/plugins.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -13,6 +14,26 @@
   <!-- Shown only when this page is opened via localhost and PUBLIC_BASE_URL is empty:
        the projector's join QR would then point phones to "localhost". -->
   <div id="localWarn" class="msg bad" style="display:none">סטודנטים לא יוכלו להיכנס דרך localhost – פתחו דרך כתובת ה-https</div>
+
+  <!-- course: a lecture belongs to a course; the course key (secret) is kept on this device -->
+  <div id="courseCard" class="card">
+    <h2>📚 קורס</h2>
+    <label for="courseSelect">הקורס שלי</label>
+    <select id="courseSelect"><option value="">— ללא קורס —</option></select>
+    <div class="row" style="margin-top:8px">
+      <input id="newCourseName" type="text" maxlength="120" placeholder="שם קורס חדש" style="flex:1">
+      <button id="newCourseBtn" class="secondary" type="button">צור קורס</button>
+    </div>
+    <details style="margin-top:8px"><summary class="muted">יש לי קורס ממחשב אחר (מזהה + מפתח קורס)</summary>
+      <div class="row" style="margin-top:6px">
+        <input id="joinCourseId" type="text" placeholder="מזהה קורס" style="flex:1">
+        <input id="joinCourseKey" type="text" placeholder="מפתח קורס" style="flex:2">
+        <button id="joinCourseBtn" class="secondary" type="button">הוסף</button>
+      </div>
+    </details>
+    <p class="muted" id="courseInfo"></p>
+    <a id="courseDashLink" class="btn hidden" target="_blank">📊 לוח הקורס</a>
+  </div>
 
   <!-- step 0: open a lecture -->
   <div id="start" class="card">
@@ -65,6 +86,9 @@
       <a id="reportLink" class="btn big" style="text-align:center">⬇️ הורד דוח אקסל</a>
       <button id="newBtn" class="secondary">הרצאה חדשה</button>
     </div>
+
+    <!-- features (comments, polls, lecture summary, homework) add their cards here -->
+    <div id="pluginArea"></div>
   </div>
 </div>
 
@@ -96,6 +120,8 @@
     $("sheetLink").href = `/sheet#sid=${S.sid}&key=${encodeURIComponent(S.key)}`;
     $("reportLink").href = `/api/sessions/${S.sid}/report.xlsx?key=${encodeURIComponent(S.key)}`;
     refresh();
+    // Tell the feature plugins which lecture is open.
+    ATT_EMIT("lecture", { sid: S.sid, key: S.key, course: S.course, courseId: S.courseId || null });
   }
 
   // Polls /status every 2 seconds and redraws the live counters and the trust verdict.
@@ -119,11 +145,62 @@
     $("closeBtn").textContent = d.closed ? "הרישום סגור" : "⏹ סגור רישום";
   }
 
-  $("openBtn").onclick = async () => {
-    const r = await fetch("/api/sessions", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ course: $("course").value || "הרצאה" }) });
+  // ---------------- courses ----------------
+  // att_courses = [{id, name, key}] on this device; the course key is the course's secret.
+  let courses = store.get("att_courses") || [];
+  const courseH = (c) => ({ "Content-Type": "application/json", "X-Course-Key": c.key });
+  function currentCourse() { return courses.find((c) => c.id === $("courseSelect").value) || null; }
+  function renderCourses(selectId) {
+    const sel = $("courseSelect");
+    while (sel.options.length > 1) sel.remove(1);
+    for (const c of courses) {
+      const o = document.createElement("option");
+      o.value = c.id; o.textContent = c.name;          // textContent: no HTML from names
+      sel.appendChild(o);
+    }
+    sel.value = selectId ?? (store.get("att_course_id") || "");
+    showCourse();
+  }
+  function showCourse() {
+    const c = currentCourse();
+    store.set("att_course_id", c ? c.id : "");
+    $("courseInfo").textContent = c ? `מזהה קורס: ${c.id} · מפתח קורס: ${c.key} (שמרו אותם כדי לפתוח ממחשב אחר)` : "";
+    $("courseDashLink").classList.toggle("hidden", !c);
+    if (c) $("courseDashLink").href = `/course#cid=${c.id}&key=${encodeURIComponent(c.key)}`;
+  }
+  $("courseSelect").onchange = showCourse;
+  $("newCourseBtn").onclick = async () => {
+    const r = await fetch("/api/courses", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: $("newCourseName").value }) });
     const d = await r.json();
-    S = { sid: d.session_id, key: d.admin_key, course: d.course };
+    if (!d.ok) return ($("courseInfo").textContent = d.error);
+    courses.push({ id: d.course_id, name: d.name, key: d.course_key });
+    store.set("att_courses", courses);
+    $("newCourseName").value = "";
+    renderCourses(d.course_id);
+  };
+  $("joinCourseBtn").onclick = async () => {
+    const c = { id: $("joinCourseId").value.trim(), key: $("joinCourseKey").value.trim() };
+    const r = await fetch(`/api/courses/${encodeURIComponent(c.id)}`, { headers: courseH(c) });
+    if (!r.ok) return ($("courseInfo").textContent = "מזהה או מפתח קורס שגויים");
+    c.name = (await r.json()).name;
+    courses = courses.filter((x) => x.id !== c.id).concat([c]);
+    store.set("att_courses", courses);
+    renderCourses(c.id);
+  };
+  renderCourses();
+
+  $("openBtn").onclick = async () => {
+    const c = currentCourse();
+    const title = $("course").value || (c ? c.name : "הרצאה");
+    // With a course: the lecture is opened inside it (needs the course key). Without: as before.
+    const r = c
+      ? await fetch(`/api/courses/${c.id}/sessions`, { method: "POST", headers: courseH(c), body: JSON.stringify({ title }) })
+      : await fetch("/api/sessions", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ course: title }) });
+    const d = await r.json();
+    if (!d.ok) return alert(d.error || "שגיאה");
+    S = { sid: d.session_id, key: d.admin_key, course: d.course, courseId: d.course_id || null };
     store.set("att_lecture", S);
     showLive();
   };
@@ -162,6 +239,7 @@
 
   if (S) showLive();
   setInterval(refresh, 2000);
+  ATT_LOAD_PLUGINS("lecturer");
 </script>
 </body>
 </html>

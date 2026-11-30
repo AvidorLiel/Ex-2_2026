@@ -1,0 +1,44 @@
+// Plugin loader shared by lecturer.html, scan.html and projector.html.
+// Each feature adds static/plugins/<feature>.<page>.js; the page calls ATT_LOAD_PLUGINS("<page>").
+// Pages announce their context with ATT_EMIT("lecture" | "checkin", data); plugins listen with
+// ATT_ON(name, fn) - fn runs at once if the event already happened (late-loaded scripts).
+(function (global) {
+  const last = {};
+  const listeners = {};
+  global.ATT_EMIT = function (name, data) {
+    last[name] = data;
+    (listeners[name] || []).forEach((fn) => { try { fn(data); } catch (e) { console.error(e); } });
+  };
+  global.ATT_ON = function (name, fn) {
+    (listeners[name] = listeners[name] || []).push(fn);
+    if (name in last) { try { fn(last[name]); } catch (e) { console.error(e); } }
+  };
+  // Escape user text before putting it into HTML (XSS). Prefer textContent where possible.
+  global.escapeHtml = function (s) {
+    return String(s ?? "").replace(/[&<>"']/g, (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  };
+  // A card inside #pluginArea for a feature (created once).
+  global.ATT_CARD = function (id, title) {
+    let el = document.getElementById(id);
+    if (!el) {
+      el = document.createElement("div");
+      el.id = id;
+      el.className = "card";
+      const h = document.createElement("h2");
+      h.textContent = title;
+      el.appendChild(h);
+      (document.getElementById("pluginArea") || document.body).appendChild(el);
+    }
+    return el;
+  };
+  global.ATT_LOAD_PLUGINS = function (page) {
+    fetch("/api/plugins?page=" + page).then((r) => r.json()).then((d) => {
+      (d.scripts || []).forEach((src) => {
+        const s = document.createElement("script");
+        s.src = src;
+        document.body.appendChild(s);
+      });
+    }).catch(() => {});
+  };
+})(window);
