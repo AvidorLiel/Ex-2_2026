@@ -33,6 +33,11 @@
     </details>
     <p class="muted" id="courseInfo"></p>
     <a id="courseDashLink" class="btn hidden" target="_blank">📊 לוח הקורס</a>
+    <div id="courseLinkBox" class="hidden" style="margin-top:8px">
+      <button id="courseLinkBtn" class="secondary" type="button">🔗 קישור כניסה לקורס</button>
+      <input id="courseLinkText" type="text" readonly dir="ltr" style="margin-top:6px">
+      <p class="muted" style="color:#b91c1c">⚠️ שמרו את הקישור – זה המפתח שלכם לקורס. אל תשתפו אותו עם סטודנטים</p>
+    </div>
   </div>
 
   <!-- step 0: open a lecture -->
@@ -41,12 +46,14 @@
     <label for="course">שם הקורס / ההרצאה</label>
     <input id="course" type="text" placeholder="למשל: מבוא להנדסת תוכנה - הרצאה 6">
     <button id="openBtn" class="big" style="margin-top:12px">פתח הרצאה</button>
+    <p id="startMsg" class="msg ok hidden"></p>
   </div>
 
   <div id="live" class="hidden">
     <div class="card">
       <h2 id="courseTitle"></h2>
-      <p class="muted">מזהה הרצאה: <b id="sid"></b></p>
+      <p class="muted"><span id="lectureCourse"></span> · מזהה הרצאה: <b id="sid"></b></p>
+      <button id="newBtnTop" class="secondary" type="button">➕ הרצאה חדשה</button>
       <a id="projLink" class="btn" target="_blank">🖥️ פתח מסך מקרן</a>
       <a id="sheetLink" class="btn" target="_blank">📊 גיליון אונליין</a>
       <button id="closeBtn" class="secondary">⏹ סגור רישום</button>
@@ -115,6 +122,8 @@
     $("start").classList.add("hidden");
     $("live").classList.remove("hidden");
     $("courseTitle").textContent = S.course;
+    const courseName = S.courseId ? ((courses.find((c) => c.id === S.courseId) || {}).name || S.courseName || "") : "";
+    $("lectureCourse").textContent = courseName ? `קורס: ${courseName}` : "ללא קורס";
     $("sid").textContent = S.sid;
     $("projLink").href = `/projector#sid=${S.sid}&key=${encodeURIComponent(S.key)}`;
     $("sheetLink").href = `/sheet#sid=${S.sid}&key=${encodeURIComponent(S.key)}`;
@@ -164,11 +173,41 @@
   function showCourse() {
     const c = currentCourse();
     store.set("att_course_id", c ? c.id : "");
+    // The open lecture belongs to another course -> take it off this view (it stays in the DB)
+    // and reload, so no plugin keeps polling the old lecture (e.g. its comments).
+    if (S && (S.courseId || "") !== (c ? c.id : "")) {
+      store.del("att_lecture");
+      location.reload();
+      return;
+    }
+    if (!S && c) {
+      $("startMsg").textContent = `פתחו הרצאה חדשה בקורס '${c.name}'`;
+      $("startMsg").classList.remove("hidden");
+    } else {
+      $("startMsg").classList.add("hidden");
+    }
+    $("courseLinkBox").classList.toggle("hidden", !c);
+    if (c) $("courseLinkText").value = `${publicBase}/lecturer#course=${c.id}&ckey=${encodeURIComponent(c.key)}`;
     $("courseInfo").textContent = c ? `מזהה קורס: ${c.id} · מפתח קורס: ${c.key} (שמרו אותם כדי לפתוח ממחשב אחר)` : "";
     $("courseDashLink").classList.toggle("hidden", !c);
     if (c) $("courseDashLink").href = `/course#cid=${c.id}&key=${encodeURIComponent(c.key)}`;
   }
   $("courseSelect").onchange = showCourse;
+  $("courseLinkBtn").onclick = () => ATT_COPY($("courseLinkBtn"), $("courseLinkText").value, $("courseLinkText"));
+
+  // Opening the course access link (#course=<id>&ckey=<key>) stores the course in this browser.
+  async function openCourseFromLink() {
+    const h = new URLSearchParams(location.hash.slice(1));
+    const id = h.get("course"), key = h.get("ckey");
+    if (!id || !key) return;
+    history.replaceState(null, "", location.pathname);      // the key does not stay in the address bar
+    const r = await fetch(`/api/courses/${encodeURIComponent(id)}`, { headers: { "X-Course-Key": key } });
+    if (!r.ok) { $("courseInfo").textContent = "קישור הכניסה לקורס לא תקין"; return; }
+    const c = { id, key, name: (await r.json()).name };
+    courses = courses.filter((x) => x.id !== id).concat([c]);
+    store.set("att_courses", courses);
+    renderCourses(id);
+  }
   $("newCourseBtn").onclick = async () => {
     const r = await fetch("/api/courses", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: $("newCourseName").value }) });
@@ -188,7 +227,14 @@
     store.set("att_courses", courses);
     renderCourses(c.id);
   };
+  // Student/lecturer links use the public https address when set (PUBLIC_BASE_URL).
+  let publicBase = location.origin;
   renderCourses();
+  fetch("/api/config").then((r) => r.json()).then((c) => {
+    publicBase = c.public_base_url || location.origin;
+    showCourse();
+  }).catch(() => {});
+  openCourseFromLink();
 
   $("openBtn").onclick = async () => {
     const c = currentCourse();
@@ -200,7 +246,8 @@
           body: JSON.stringify({ course: title }) });
     const d = await r.json();
     if (!d.ok) return alert(d.error || "שגיאה");
-    S = { sid: d.session_id, key: d.admin_key, course: d.course, courseId: d.course_id || null };
+    S = { sid: d.session_id, key: d.admin_key, course: d.course, courseId: d.course_id || null,
+          courseName: c ? c.name : "" };
     store.set("att_lecture", S);
     showLive();
   };
@@ -236,6 +283,7 @@
 
   $("closeBtn").onclick = async () => { await api("/close", { method: "POST" }); refresh(); };
   $("newBtn").onclick = () => { store.del("att_lecture"); S = null; location.reload(); };
+  $("newBtnTop").onclick = $("newBtn").onclick;
 
   if (S) showLive();
   setInterval(refresh, 2000);

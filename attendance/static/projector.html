@@ -74,8 +74,8 @@
       setStatus(NET_MSG);          // no answer at all (tunnel / Wi-Fi drop): keep retrying
       return;
     }
+    if (regClosed !== d.closed) { regClosed = d.closed; layout(); }
     if (d.closed) {
-      document.getElementById("qr").style.opacity = .15;
       setStatus("הרישום נסגר");
     } else {
       setStatus("");               // a good answer clears an old error message
@@ -84,6 +84,15 @@
     document.getElementById("bar").style.width = (100 * d.seconds_left / d.period) + "%";
     document.getElementById("count").textContent = d.scans;
   }
+  // Layout modes (CSS in style.css): has-panels = a question/poll panel is shown -> split
+  // screen; reg-closed = registration closed -> no QR. Panels never cover the QR.
+  let regClosed = false;
+  function layout() {
+    const area = document.getElementById("pluginArea");
+    document.body.classList.toggle("has-panels", !!(area && area.children.length));
+    document.body.classList.toggle("reg-closed", regClosed);
+  }
+  new MutationObserver(layout).observe(document.getElementById("pluginArea"), { childList: true });
   tick(); setInterval(tick, 1000);
   // Browsers slow down timers in a hidden tab (once a minute), so refresh at once when the
   // projector tab is shown again.

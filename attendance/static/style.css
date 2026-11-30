@@ -70,7 +70,21 @@ table.sheet th { background: #1f4e78; color: #fff; position: sticky; top: 0; }
 table.sheet tr.present td { background: #d7f5df; }
 table.sheet tr.absent td { color: #5b6475; }
 
-/* feature plugins on the projector: a strip at the bottom of the screen */
-.proj-plugins { position: fixed; bottom: 0; left: 0; right: 0; display: flex; gap: 2vw; padding: 0 3vw 1.5vw; }
-.proj-plugins:empty { display: none; }
-.proj-plugins .card { background: #1e293b; color: #fff; flex: 1; max-height: 30vh; overflow: auto; }
+/* Projector layout - nothing may ever cover the QR (a half-hidden QR cannot be scanned).
+   open + no panels -> big centered QR; open + panels (questions / poll) -> split screen:
+   QR on the right, panels on the left; registration closed -> no QR, panels full screen. */
+body.projector { overflow: hidden; }
+.proj-plugins { display: none; }
+body.has-panels .proj-plugins { display: flex; flex-direction: column; justify-content: center; gap: 2vh;
+  position: absolute; top: 0; bottom: 0; left: 0; width: 44vw; padding: 3vh 2vw; overflow: hidden; }
+.proj-plugins .card { background: #1e293b; color: #fff; margin: 0; overflow: hidden; }
+body.has-panels .proj { width: 56vw; margin-left: auto; gap: 2vw; padding: 2vw; }
+body.has-panels .proj .side { max-width: 14vw; font-size: 1vw; }
+body.has-panels .proj #join img, body.has-panels .proj #join canvas { width: 12vw !important; height: 12vw !important; }
+body.has-panels .proj #qr img, body.has-panels .proj #qr canvas { width: min(64vh, 36vw) !important; height: min(64vh, 36vw) !important; }
+body.reg-closed .proj #qr, body.reg-closed .proj .bar, body.reg-closed .proj .title { display: none; }
+body.reg-closed .proj #status { font-size: 3vw !important; }
+body.reg-closed.has-panels .proj { display: none; }
+body.reg-closed.has-panels .proj-plugins { width: 100vw; padding: 4vh 3vw; flex-direction: row; align-items: center; }
+body.reg-closed.has-panels .proj-plugins .card { flex: 1; zoom: 1.3; }
+.proj-plugins .card { flex-shrink: 0; }

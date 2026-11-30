@@ -17,6 +17,7 @@
     <h2>הרצאות</h2>
     <table class="sheet"><thead><tr><th>תאריך</th><th>הרצאה</th><th>נרשמו</th><th>מצב</th><th>דוח</th></tr></thead>
       <tbody id="lectures"></tbody></table>
+    <p id="noLectures" class="muted hidden">עדיין אין הרצאות בקורס</p>
   </div>
 
   <div class="card sheet-card">
@@ -50,6 +51,7 @@
     if (!r.ok) { $("msg").textContent = "אין הרשאה / הקורס לא נמצא"; return; }
     const d = await r.json();
     $("name").textContent = d.name;
+    $("noLectures").classList.toggle("hidden", d.lectures.length > 0);
     $("lectures").replaceChildren(...d.lectures.map((l) => {
       const a = document.createElement("a");
       a.href = `/api/sessions/${l.session_id}/report.xlsx?key=${encodeURIComponent(l.admin_key)}`;
