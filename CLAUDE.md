@@ -82,7 +82,7 @@
 
 ## Status checklist (update this list as work is done)
 - [x] `attendance/` exists in the repo, venv created, `pip install -r requirements.txt`
-- [x] `python -m pytest` in `attendance/` → 27 passed (now 434 after courses + features 2–5, 2026-11-30)
+- [x] `python -m pytest` in `attendance/` → 27 passed (now 449 after courses + features 2–5 + fix/homework-links, 2026-11-30)
 - [x] Server runs: `python app.py` → http://localhost:5000
 - [x] Real roster placed in `attendance/roster/students.csv` (104 names) + git-ignored
       (fake sample list committed as `roster/students.example.csv`)
@@ -113,7 +113,7 @@
 - [x] Courses (FR-16) + feature modules/plugins implemented (integration/all-features)
 - [x] Features 2–5 implemented: comments FR-20..22, polls FR-23..25, lecture summary FR-26..28,
       homework review FR-29..31; smoke test 35/35 + headless Edge page check (2026-11-30)
-- [x] Docs updated for all features (branch docs/all-features); 434 tests passed
+- [x] Docs updated for all features (branch docs/all-features); 449 tests passed
 - [ ] Manual browser/phone demo test of the plugin cards (comments, poll, summary, homework) = TBD
 
 ## How to start a new session

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 from flask import Blueprint, jsonify, request, send_from_directory
 
-from core.homework import HomeworkError, HomeworkRepository, HomeworkReviewer
+from core.homework import LATE_TEXT, HomeworkError, HomeworkRepository, HomeworkReviewer, is_late
 
 
 def register(app, ctx):
@@ -31,16 +31,17 @@ def register(app, ctx):
     def hw_error(e: HomeworkError):
         return ctx.err(e.message, e.status, e.code)
 
-    def lecturer_row(s):
+    def lecturer_row(s, a):
+        late = is_late(a, s)
         return {"name": s.name, "repo_url": s.repo_url, "text": s.text, "submitted_at": s.submitted_at,
                 "status": s.status, "status_text": s.status_text, "review": s.review, "rank": s.rank,
-                "reason": s.reason}
+                "reason": s.reason, "late": late, "late_text": LATE_TEXT if late else ""}
 
     def full(a):
         subs = repo.submissions(a.id)
         subs.sort(key=lambda s: (s.rank is None, s.rank or 0, s.submitted_at))
         return {"ok": True, "id": a.id, "title": a.title, "criteria": a.criteria, "deadline": a.deadline,
-                "comparison": a.comparison, "submissions": [lecturer_row(s) for s in subs]}
+                "comparison": a.comparison, "submissions": [lecturer_row(s, a) for s in subs]}
 
     # ---------------- pages ----------------
     @bp.get("/homework/<aid>")
@@ -115,7 +116,21 @@ def register(app, ctx):
             s = repo.submit(aid, name, d.get("device_id"), d.get("repo_url"), d.get("text"))
         except HomeworkError as e:
             return hw_error(e)
-        return jsonify({"ok": True, "message": f"ההגשה נקלטה, {s.name} ✔", "repo_url": s.repo_url})
+        late = is_late(repo.get_assignment(aid), s)
+        # After the deadline: accepted, but marked late for the lecturer (and told to the student).
+        msg = f"ההגשה נקלטה, {s.name} ✔" + (f" ({LATE_TEXT})" if late else "")
+        return jsonify({"ok": True, "message": msg, "repo_url": s.repo_url, "late": late})
+
+    @bp.get("/api/sessions/<sid>/homework")
+    def open_for_lecture(sid):
+        """Open assignments of this lecture's course, for a student checked in to THIS lecture
+        (name + device). Lecture without a course -> empty list."""
+        if not ctx.is_checked_in(sid, request.args.get("name", ""), request.args.get("device_id", "")):
+            return ctx.err("רק מי שנרשם להרצאה הזו", 403, "not_checked_in")
+        courses = getattr(ctx, "courses", None)
+        cid = courses.course_of(sid) if courses else None
+        items = repo.open_assignments(cid) if cid else []
+        return jsonify({"assignments": [{"id": a.id, "title": a.title, "deadline": a.deadline} for a in items]})
 
     @bp.get("/api/homework/<aid>/mine")
     def mine(aid):
@@ -142,9 +157,9 @@ def register(app, ctx):
             for n in names:
                 s = subs.get(n)
                 rows.append([a.title, n, "כן" if s else "לא", (s.rank if s and s.rank else ""),
-                             (s.status_text if s else ""),
+                             (s.status_text if s else ""), (LATE_TEXT if s and is_late(a, s) else ""),
                              ((s.review or {}).get("summary") or "") if s and s.status == "reviewed" else ""])
-        return [("מטלות", ["מטלה", "סטודנט", "הוגש מאגר", "דירוג", "מצב", "סיכום הבדיקה"], rows)]
+        return [("מטלות", ["מטלה", "סטודנט", "הוגש מאגר", "דירוג", "מצב", "איחור", "סיכום הבדיקה"], rows)]
 
     ctx.report_sheets.append(sheet)
     app.register_blueprint(bp)
