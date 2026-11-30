@@ -131,8 +131,10 @@ def register(app, ctx):
         if not c:
             return jsonify({"ok": False, "code": "bad_code", "field": "code",
                             "error": "קוד ההצטרפות לא נמצא. בדקו את 6 התווים ונסו שוב."}), 404
+        already = courses.is_member(c.id, u.id)           # "כבר רשום/ה לקורס"
         courses.enroll(c.id, u.id)
-        return jsonify({"ok": True, "course": course_json(c, False), **link_state(c, u, join=True)})
+        return jsonify({"ok": True, "already": already, "course": course_json(c, False),
+                        **link_state(c, u, join=True)})
 
     def link_state(c, u, join=False):
         """After joining: linked already / auto-link by email / a course without a roster builds it

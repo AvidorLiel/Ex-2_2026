@@ -5,7 +5,7 @@
 - POST /api/auth/logout
 - GET  /api/me             {user: {...} | null}
 - GET  /api/me/dashboard   student: my courses, attendance %, open assignments, my own reviews
-- pages: /login, /register, /join/<code>, and "/" (student dashboard / lecturer page / login)
+- pages: /login, /register, /join (join a course), /join/<code>, and "/" (student dashboard / lecturer page / login)
 A lecturer account needs LECTURER_CODE from .env (empty -> lecturer sign-up is closed).
 Concepts (role dashboards, RBAC, honest states) credited to Sagi Azuz's platform prototype.
 """
@@ -130,8 +130,13 @@ def register(app, ctx):
 
     @bp.get("/join/<code>")
     def join(code):
-        # The join QR opens this; the student dashboard enrolls (after login if needed).
-        return redirect(f"/?join={code[:12]}")
+        # Old join links -> the dedicated join page (never the attendance scan page).
+        return redirect(f"/join?code={code[:12]}")
+
+    @bp.get("/join")
+    def join_page():
+        # The course join QR / link: log in or sign up if needed, then join (+ pick the roster name).
+        return page("join.html")
 
     def home():
         u = current_user()

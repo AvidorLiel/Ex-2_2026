@@ -235,7 +235,7 @@ def test_pages_and_redirects(app):
     assert lec.get("/").headers["Location"].endswith("/lecturer")
     s = student(app, "s@x.il", "סטודנט")
     assert s.get("/").status_code == 200 and "הקורסים שלי" in s.get("/").get_data(as_text=True)
-    assert c.get("/join/ABC123").headers["Location"].endswith("/?join=ABC123")
+    assert c.get("/join/ABC123").headers["Location"].endswith("/join?code=ABC123")
 
 
 def test_student_dashboard_and_homework_with_identity(app):

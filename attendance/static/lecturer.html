@@ -90,7 +90,7 @@
         <h2 id="courseTitle"></h2>
         <p class="muted"><span id="lectureCourse"></span> · מזהה הרצאה: <b id="sid"></b></p>
         <div class="row">
-          <a id="projLink" class="btn" target="_blank">🖥️ פתח מסך מקרן</a>
+          <a id="projLink" class="btn" target="_blank" title="QR נוכחות (בכל שיעור)">🖥️ פתח מסך מקרן – QR נוכחות (בכל שיעור)</a>
           <button id="closeBtn" class="secondary">⏹ סגור רישום</button>
           <a id="sheetLink" class="btn tertiary" target="_blank">📊 גיליון אונליין</a>
           <a id="reportLink" class="btn tertiary">⬇️ דוח אקסל של ההרצאה</a>
@@ -163,7 +163,8 @@
           </div>
           <!-- accounts: students join the course with this code / QR -->
           <div id="joinBox" class="hidden">
-            <h3>הצטרפות לקורס</h3>
+            <h3>📌 QR להצטרפות לקורס (פעם אחת)</h3>
+            <p class="hint">הסטודנטים סורקים אותו פעם אחת כדי להצטרף לקורס. זה לא קוד הנוכחות – את "QR נוכחות (בכל שיעור)" מציגים במסך המקרן.</p>
             <p>קוד הצטרפות: <b id="joinCode" class="badge" dir="ltr"></b></p>
             <div id="joinQr" style="margin:8px 0"></div>
             <input id="joinLink" type="text" readonly dir="ltr" aria-label="קישור הצטרפות">
@@ -541,7 +542,7 @@
   function showJoin(d) {
     $("joinBox").classList.toggle("hidden", !d.owned);
     if (!d.owned) return;
-    const link = `${publicBase}/join/${d.join_code}`;
+    const link = `${publicBase}/join?code=${d.join_code}`;   // the join page, not /scan
     $("joinCode").textContent = d.join_code;
     $("joinLink").value = link;
     $("guestsSwitch").setAttribute("aria-checked", d.allow_guests ? "true" : "false");
