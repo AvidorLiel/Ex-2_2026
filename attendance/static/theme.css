@@ -39,7 +39,7 @@ a { color: var(--primary-hover); }
                      gap: 8px 16px; align-items: center; }
 .app-header .brand { font-size: 1.3rem; font-weight: 700; color: #fff; margin: 0; text-decoration: none; }
 .app-header .page-name { color: #fff; opacity: .95; }
-.app-header label { color: #fff; margin: 0; font-weight: 600; }
+.app-header label { display: inline; color: #fff; margin: 0; font-weight: 600; }
 .app-header select { min-height: 44px; border-radius: 999px; border: 2px solid var(--sky); padding: 6px 14px;
                      font: inherit; font-weight: 700; color: var(--text); background: #fff; max-width: 60vw; }
 
