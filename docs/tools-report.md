@@ -1,0 +1,193 @@
+# Tools Report: tools we tested in real life
+
+**Course:** Introduction to Software Engineering (OOP / OOD), Ariel University, Ex2
+**Team:** Liel Avidor, Sagi Azuz
+**Related:** [SoW](SoW.md) · [SRS](SRS.md) · [Testing strategy](testing-strategy.md) · [Headcount results](headcount-results.md) · implementation in [`attendance/`](../attendance/)
+
+---
+
+This report lists the tools used to build and demo Feature 1 (Smart Verifiable Attendance), why each one was chosen, how we tested it, and what really happened. Only results that we observed are written here. Anything not tested yet is marked **TBD**.
+
+## Summary
+
+| # | Tool | Used for | Decision |
+|---|---|---|---|
+| 1 | html5-qrcode 2.3.8 | Scanning the QR with the phone camera inside the web page | Used |
+| 2 | qrcodejs 1.0.0 | Drawing the rotating QR on the projector page | Used |
+| 3 | Flask | Web server and HTTP API (`create_app`) | Used |
+| 4 | SQLite | Storage of sessions, check-ins and flags (one local file) | Used |
+| 5 | openpyxl | Excel report (Hebrew, right-to-left, 3 sheets) | Used |
+| 6 | Gemini / OpenCV / YOLO | Counting people in a class photo | Gemini `gemini-3.5-flash-lite` + thinking `high` by default; manual count as the fallback |
+| 7 | cloudflared | HTTPS quick tunnel so phone cameras work | Used (chosen over ngrok) |
+| 8 | pytest | Automated tests, TDD, docs traceability | Used |
+| 9 | Claude Code | AI coding assistant, with a human in the loop | Used |
+| 10–11 | Real-device testing | Found two bugs that automated tests did not find | Both fixed |
+| 12 | Docker / Postgres / Redis / React prototype | Full-platform alternative architecture | Rejected (KISS) |
+
+---
+
+## 1. html5-qrcode
+
+**Purpose.** The student scans the projector's QR from inside our scan page (`attendance/static/scan.html`), not with the phone's camera app. This way the page knows which student is scanning and sends the token to the server.
+
+**Alternatives considered.** Scanning with the phone's built-in camera app (the QR would then have to be a URL, which can be forwarded). We chose an in-page scanner so the QR can stay plain text `ATT:<session>:<token>`.
+
+**How we tested it.** Loaded from unpkg, version 2.3.8:
+`<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>`. Tested on a real phone through the cloudflared HTTPS tunnel (see §7). The page checks `window.isSecureContext` and shows "המצלמה חסומה: האתר חייב לרוץ ב-https" when the page is not on HTTPS.
+
+**Real result.** Samsung Galaxy S23 Ultra / Chrome on home Wi-Fi: the camera opened, the QR was read and the check-in succeeded. iPhone / Safari: TBD.
+
+**Decision.** Used. It needs HTTPS and internet access to the CDN (risk listed in the SoW §8).
+
+## 2. qrcodejs
+
+**Purpose.** Draw the rotating QR (new token every 10 s) and the "join" QR on the projector page (`attendance/static/projector.html`).
+
+**Alternatives considered.** Generating the QR image on the server in Python. Drawing it in the browser keeps the server simpler (it only returns the token text).
+
+**How we tested it.** Loaded from cdnjs, version 1.0.0:
+`<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>`. The QR drawn on the laptop screen was scanned by a real phone.
+
+**Real result.** The S23 Ultra read the projector QR and the check-in succeeded; the projector counter went to 1.
+
+**Decision.** Used.
+
+## 3. Flask
+
+**Purpose.** The web server: serves the three pages (lecturer, projector, scan) and the JSON API.
+
+**Alternatives considered.** Sagi's heavier platform (see §12). Flask was chosen because it is small, Python only, and easy to explain.
+
+**How we tested it.** `app.py` uses an app factory, `create_app(db_path, roster_path, secret, counter, period)`. Tests inject a temporary SQLite file, a test roster, a fixed secret and a fake headcount counter, and call the API through Flask's test client (`app.test_client()`). Manually: `python app.py` → http://localhost:5000.
+
+**Real result.** The server runs on the lecturer laptop and served the real phone check-in through the tunnel. All API integration tests pass (see §8).
+
+**Decision.** Used.
+
+## 4. SQLite
+
+**Purpose.** Store sessions, check-ins and flags.
+
+**Alternatives considered.** Postgres (used in the rejected prototype, §12). It needs a database server; SQLite is one file and is part of Python's standard library (`sqlite3`).
+
+**How we tested it.** Every test uses its own temporary SQLite file. Sessions survive a server restart because they are in the file (NFR-12).
+
+**Real result.** Works with no installation. Load with a real class of 104 students: TBD (NFR-8).
+
+**Decision.** Used.
+
+## 5. openpyxl
+
+**Purpose.** The lecturer downloads `attendance_<session>.xlsx` (FR-14): Hebrew, right-to-left (`sheet_view.rightToLeft = True`), with three sheets: Summary ("סיכום"), Attendance ("נוכחות") and Flags ("התראות").
+
+**Alternatives considered.** A plain CSV file (one table only, no colours or several sheets).
+
+**How we tested it.** Unit tests in `test_core.py` / `test_fr_coverage.py` open the generated workbook and check sheets and content.
+
+**Real result.** Automated tests pass. Opening the real report in Excel during the demo: manual checklist (testing strategy §8), TBD.
+
+**Decision.** Used.
+
+## 6. Headcount: Gemini vs OpenCV vs YOLO
+
+Full numbers: [headcount-results.md](headcount-results.md). Code: `attendance/core/headcount.py` (Strategy: `GeminiCounter`, `YoloCounter`, `OpenCVFaceCounter`, plus manual entry).
+
+**Purpose.** The lecturer photographs the class and the system counts the people, so it can compare check-ins with the people really in the room (trust level GREEN / YELLOW / RED, FR-10..FR-12).
+
+**Alternatives considered.**
+- **Gemini** (vision LLM through the REST API; needs internet and an API key).
+- **OpenCV** Haar cascade face detection (offline).
+- **YOLO** YOLOv8n person detector (`ultralytics`, offline after a ~6 MB download).
+- **Manual entry** by the lecturer (always available, FR-11).
+
+**How we tested it.** On 2026-11-29, 4 real photos of our class (true counts 45, 46, 38, 38, counted by hand) were run through the same classes as the app with `attendance/tools/compare_headcount.py`, which measures time per call. The photos stay in the git-ignored `sample_photos/` folder. Then a latency study (headcount-results §7) compared Gemini models and thinking levels, and the real endpoint `POST /api/sessions/<id>/headcount` was tested.
+
+**Real result.**
+- **OpenCV and YOLO** found only about a third of the students: mean absolute error ~29 (OpenCV 29.2) and ~28.5 (YOLO) people. An honest class would get a **false RED** on every photo.
+- **`gemini-2.5-flash`** (the original default) failed on every photo with **HTTP 404** ("no longer available").
+- **`gemini-3.5-flash`** was accurate (mean absolute error 1.5 and 0.7 in two runs) but slow (mean 25–43 s per photo) and failed on several calls (60 s timeout, HTTP 503 "high demand").
+- **Latency study:** `gemini-3.5-flash-lite` with thinking level `high` gave mean absolute error **2.6** over all photos, mean **11.6 s** per probe call, 13 of 13 calls answered. Through the real endpoint it answered in **7.4–8.6 s** (3 of 3, counts 43, 42, 43 for a true 45). Faster levels (`minimal` / `low`) overcounted by up to 20.
+- **Limitation:** one call on photo p24 undercounted by **−7** (31 for a true 38, tolerance 4), which would have shown a **false RED**. A fix branch `fix/red-retake-hint` now shows the lecturer, when the level is RED, the hint "ייתכן שהספירה מהתמונה חסרה – מומלץ לצלם שוב מזווית שרואים את כל השורות".
+- **OpenCV 5.x finding:** `opencv-python` 5.1.0 has no `cv2.CascadeClassifier`, so the OpenCV counter crashed. `requirements.txt` now pins `opencv-python>=4.8,<5` (4.14.0 installed).
+
+**Decision.**
+- Default: **`gemini-3.5-flash-lite` + thinking `high`**, request timeout **90 s**. Both are configurable in `.env`: `GEMINI_MODEL`, `GEMINI_THINKING`.
+- **No automatic runtime fallback to OpenCV/YOLO** when Gemini fails during a lecture: a wrong number is worse than no number. The app answers with an error and the lecturer types the number (**manual count**). OpenCV/YOLO are used only in `auto` mode when no Gemini key is configured.
+- **Privacy:** the photo is processed in memory and never saved. Only a number is produced; there is no face recognition.
+
+## 7. cloudflared
+
+**Purpose.** Phone browsers open the camera only on HTTPS. cloudflared gives the laptop's `http://localhost:5000` a public HTTPS address (a "quick tunnel").
+
+**Alternatives considered.** ngrok. We chose cloudflared.
+
+**How we tested it.** Installed with `winget install --id Cloudflare.cloudflared`, run with `cloudflared tunnel --url http://localhost:5000`. Every start gives a **new random `trycloudflare.com` URL**.
+
+**Real result.**
+- On the home network the new trycloudflare hostname did **not resolve at first** with the home router's DNS, while it did resolve through public DNS (8.8.8.8). This is a DNS propagation delay. **Lesson: start the tunnel at least 10 minutes before use.**
+- Phone tests:
+
+| Device | Network | Result |
+|---|---|---|
+| Phone 1 (Liel): Samsung Galaxy S23 Ultra (Android) / Chrome | Home Wi-Fi | Page opened, name picker buttons worked, camera opened, check-in succeeded and the projector counter went to 1 |
+| Phone 1 (Liel): Samsung Galaxy S23 Ultra (Android) / Chrome | Cellular data | Page did **not** open ("no network connection"). Mitigation: campus Wi-Fi + start the tunnel ≥10 minutes before the demo |
+| Phone 1 (Liel) | Campus Wi-Fi | TBD |
+| Phone 2 (Sagi) | — | Not tested yet – TBD |
+| iPhone / Safari | — | TBD |
+
+Edge cases (comma search, unknown name, editing after selection, remembered name, a second name from the same phone) were **not tested on the phone**; they are covered by automated tests.
+
+**Decision.** Used for the demo, with the tunnel started early and campus Wi-Fi.
+
+## 8. pytest
+
+**Purpose.** Automated tests for every implemented requirement, written TDD (failing test first, then the code).
+
+**Alternatives considered.** Manual testing only. Not enough: the token time window, duplicate rules and trust rule have many cases.
+
+**How we tested it.** Test files in `attendance/tests/`: `test_core.py` (unit), `test_api.py` (integration through the Flask test client), `test_fr_coverage.py` (FR coverage), `test_robustness.py` (regressions for found bugs), `test_compare_headcount.py`, `test_gemini_latency.py`, `test_name_picker.py`, and `test_docs_traceability.py`. The docs traceability tests check that every SRS FR id appears in the testing strategy, every use case cites a real FR, every core class appears in the diagrams, and every SoW row marked "Done" points to a file that exists. Tests run offline: Gemini's HTTP call and the YOLO module are faked, and time is injected.
+
+**Real result.** `python -m pytest -q` → **@@TEST_COUNT@@**.
+
+**Decision.** Used. All tests must pass before every commit.
+
+## 9. Claude Code
+
+**Purpose.** AI coding assistant used for "vibe coding" with a **human in the loop**: Liel gives the requirements and approves every merge.
+
+**Alternatives considered.** Writing everything by hand (too slow for the deadline).
+
+**How we tested it.** We used it for the whole project:
+- Parallel subagents, each in **its own git worktree and branch**. The built-in automatic worktree isolation failed on this Windows machine because of a `c:` / `C:` drive-letter case mismatch, so worktrees were created manually with `git worktree add`.
+- TDD: a failing test first, then the code.
+- One branch per feature; merges with `--no-ff` only after Liel's approval.
+
+**Real result / lessons.** It must be told explicitly **never to invent results**; untested items are written as "TBD". A human checked the real phones and the real class photos, which found the two bugs below.
+
+**Decision.** Used, with these rules.
+
+## 10. Bug found in real testing: `<datalist>` on mobile
+
+**Purpose.** The student picks their name from the roster on the scan page.
+
+**What happened.** The first version used an HTML `<datalist>`. On the phone the suggestion list appeared, but **tapping a name did not select it**. Automated tests did not catch this.
+
+**Fix (branch `fix/name-picker`).** A search box + up to 8 large tappable name buttons (`min-height: 48px`). Scan is disabled until a name is tapped. The same matching rules are in `static/name_match.js` and `core/name_search.py`; the Python version is unit-tested and a parity test compares the two. The server still checks the exact roster name.
+
+**Real result.** The name picker buttons worked on the S23 Ultra / Chrome.
+
+## 11. Bug found in real testing: join QR pointing to localhost
+
+**What happened.** The projector's "join" QR showed `http://localhost:5000/scan`, because the projector was opened through `localhost` and the page used `location.origin`. Phones could not open it.
+
+**Fix (branch `fix/public-url`).** A new setting `PUBLIC_BASE_URL` in `attendance/.env` (example in `.env.example`). A small endpoint `GET /api/config` returns it. The projector uses it for the join QR and the printed URL when it is set, else `location.origin`. The lecturer page shows the warning "סטודנטים לא יוכלו להיכנס דרך localhost – פתחו דרך כתובת ה-https" when it is opened through localhost and `PUBLIC_BASE_URL` is empty.
+
+**Real result.** Phone retest after the fix: TBD.
+
+## 12. Rejected alternative: Sagi's Docker/Postgres/Redis/React prototype (KISS)
+
+**Purpose.** A full-platform architecture for the project.
+
+**Why rejected** (SoW §9): it is **heavy** (6 Docker services, Postgres, Redis, MinIO, React) and **over-scoped** (GPS, Moodle sync, a QR that refreshes every 500 ms). This conflicts with KISS and with "no Moodle integration".
+
+**Decision.** Rejected in favour of the KISS module (Flask + SQLite, Python only). The prototype is kept in the repository unchanged (`backend/`, `frontend/`, `docker-compose*.yml`) as the alternative considered.
