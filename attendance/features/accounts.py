@@ -135,7 +135,7 @@ def register(app, ctx):
 
     @bp.get("/join")
     def join_page():
-        # The course join QR / link: log in or sign up if needed, then join (+ pick the roster name).
+        # The course join link (/join?code=...): log in or sign up if needed, then join (+ pick the name).
         return page("join.html")
 
     def home():

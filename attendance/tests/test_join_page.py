@@ -20,8 +20,8 @@ def test_join_link_goes_to_the_join_page_not_scan(tmp_path, monkeypatch):
     page = c.get("/join?code=AB12CD")
     assert page.status_code == 200 and 'id="joinPage"' in page.get_data(as_text=True)
     lec = _read("lecturer.html")
-    link_line = [l for l in lec.splitlines() if "const link = `${publicBase}/join" in l]
-    assert len(link_line) == 1 and "/join?code=${d.join_code}" in link_line[0] and "/scan" not in link_line[0]
+    assert "new QRCode($(\"joinQr\")" not in lec and 'id="joinQr"' not in lec       # no course-join QR any more
+    assert "📋 העתק קוד" in lec and 'id="joinCode" class="join-code"' in lec
 
 
 def test_not_logged_in_goes_to_login_and_back(tmp_path, monkeypatch):
@@ -49,5 +49,13 @@ def test_logged_in_joins_and_already_member_is_told(tmp_path, monkeypatch):
 
 def test_two_qr_codes_are_labelled():
     lec = _read("lecturer.html")
-    assert "QR להצטרפות לקורס (פעם אחת)" in lec and "QR נוכחות (בכל שיעור)" in lec
+    assert "קוד הצטרפות לקורס (פעם אחת)" in lec and "QR נוכחות (בכל שיעור)" in lec and "QR להצטרפות" not in lec
     assert "QR נוכחות (בכל שיעור)" in _read("projector.html")
+
+
+
+def test_scanning_a_non_attendance_code_explains_how_to_join(tmp_path, monkeypatch):
+    c = _app(tmp_path, monkeypatch).test_client()
+    r = c.post("/api/attend", json={"qr": "https://example.org/join?code=AB12CD", "device_id": "d"}).get_json()
+    assert r["code"] == "bad_qr"
+    assert r["error"] == "זה לא קוד נוכחות. כדי להצטרף לקורס, הזינו את קוד הקורס בדף הבית."

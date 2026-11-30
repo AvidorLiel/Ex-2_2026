@@ -914,7 +914,7 @@ sequenceDiagram
     participant CR as CourseRegistry
     participant App as app.py /api/attend
     participant Reg as AttendanceRegistry
-    S->>D: join code (or scans the join QR /join/<code>)
+    S->>D: types the join code (or opens /join?code=...)
     D->>C: POST /api/enroll {code}
     C->>CR: by_join_code(code) → enroll(cid, user)
     C-->>D: "הצטרפתם לקורס"

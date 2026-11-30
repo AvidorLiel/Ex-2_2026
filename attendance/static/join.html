@@ -14,7 +14,7 @@
 </head>
 <body>
 <header class="app-header"><div class="inner"><span class="brand">נוכחות חכמה</span><span class="page-name">הצטרפות לקורס</span></div></header>
-<!-- The course join QR / link opens THIS page (never the attendance scan page). -->
+<!-- The course join link (/join?code=...) opens THIS page (never the attendance scan page). -->
 <div class="wrap narrow" id="joinPage">
   <div class="card">
     <h1>➕ הצטרפות לקורס</h1>
@@ -107,7 +107,7 @@
   ATT_ME.then((u) => {
     if (!u) return needLogin();
     if (u.role !== "student") return result("רק סטודנטים מצטרפים לקורס עם קוד. מרצים יוצרים קורס בדף המרצה.", false);
-    if ($("code").value) join();                    // opened from the join QR: join at once
+    if ($("code").value) join();                    // opened with ?code=: join at once
   });
 </script>
 </body>

@@ -65,9 +65,9 @@
 | `attendance/tests/test_login_to_submit.py` | Login / sign-up message on an assignment, back to the page, `next` internal only | 3 |
 | `attendance/tests/test_roster_link.py` | One roster per course + one-to-one account ↔ name links (claim, flag, waiting list, email auto-link, unlink, 403 for other lecturers) | 12 |
 | `attendance/tests/test_reset_demo.py` | reset_demo.py: dated backup (nothing deleted), clean DB, seed with student01-10 linked / 11-15 not | 2 |
-| `attendance/tests/test_join_page.py` | Course join QR / link → dedicated `/join` page (not the scan page), login and back, join + `already`, the two QR codes labelled | 4 |
+| `attendance/tests/test_join_page.py` | No course-join QR (code + "📋 העתק קוד"); a join link → dedicated `/join` page (not the scan page), login and back, join + `already`; a non-attendance code → "זה לא קוד נוכחות..." | 5 |
 | `attendance/tests/test_homework_privacy.py` | A student sees only their own submission / feedback (+ tercile): no other names, answers, scores or ranks in `/mine`, `/info`, the dashboard; the lecturer lists are 403 | 1 |
-**Measured result** (2026-11-30, Windows, Python venv): `21 + 6 + 33 + 14 + 6 + 10 + 28 + 6 + 8 + 34 + 6 + 13 + 23 + 89 + 11 + 11 + 7 + 32 + 39 + 40 + 25 + 15 + 9 + 28 + 8 + 46 + 2 + 4 + 20 + 3 + 10 + 8 + 3 + 2 + 5 + 3 + 3 + 12 + 2 + 4 + 1 = 650 tests → 650 passed, 0 xfailed` (`python -m pytest -q`).
+**Measured result** (2026-11-30, Windows, Python venv): `6 + 33 + 14 + 6 + 10 + 28 + 6 + 8 + 34 + 6 + 13 + 23 + 89 + 11 + 11 + 7 + 32 + 39 + 40 + 25 + 15 + 9 + 28 + 8 + 46 + 2 + 4 + 20 + 3 + 10 + 8 + 3 + 2 + 5 + 3 + 3 + 12 + 2 + 5 + 1 = 630 tests → 630 passed, 0 xfailed` (`python -m pytest -q`).
 
 **Integration / browser smoke (manual script, not in pytest).** On 2026-11-30 the integrated app was checked with a smoke script (temporary DB, the fake example roster, real Gemini): **35 of 35 checks passed** – course + lecture, 2 check-ins, device reuse blocked, comment posted / rate limit 429 / other device 403 / anonymous name hidden on the projector but visible to the lecturer, poll create / second active poll 409 / 2 votes / double vote 409 / results, summary from a short transcript in 5.2 s, .md download, assignment + student page + submission + other device cannot read "mine" (403) + course isolation (403), lecture report with all 7 sheets, course report sheet, online sheet, course dashboard. Every page (lecturer, scan, sheet, projector, course, homework) was loaded in **headless Microsoft Edge** with no JavaScript console errors (the check was verified to catch a deliberate error), and all JS files + inline scripts parse in Edge. **Limitation:** the browser check loads the pages without an open lecture, so plugin cards that appear only after a lecture / check-in event were not clicked through in a browser – manual demo test TBD (§8, M22–M26).
 
@@ -157,7 +157,7 @@ Gemini and GitHub are always faked (`FakeGemini`, fake `get`/`post`), so no test
 | NFR-8 Concurrency | `test_fr_coverage.py::test_nfr8_parallel_checkins_keep_duplicate_rule` (20 threads, one device → exactly 1 accepted, 19 flagged). "104 students in 2 minutes": TBD (manual). |
 | NFR-9 Portability | Tests run on Windows (measured). macOS/Linux: TBD. |
 | NFR-10 Maintainability | `test_fr_coverage.py::test_headcount_service_is_abstract`, `test_fr_coverage.py::test_fr10_build_counter_factory_choice`; all API tests inject dependencies through `create_app(...)`; feature modules: `test_plugin_hooks.py::test_features_are_discovered_and_get_a_context`, `::test_plugins_endpoint_lists_page_scripts`. |
-| NFR-11 Testability | The whole suite (650 tests): no sleeping (fake clock), no ML model (fake counter), no Gemini / GitHub (fake HTTP functions). |
+| NFR-11 Testability | The whole suite (630 tests): no sleeping (fake clock), no ML model (fake counter), no Gemini / GitHub (fake HTTP functions). |
 | NFR-12 Demo reliability | `test_fr_coverage.py::test_nfr12_sessions_survive_restart`; manual fallback: `test_api.py::test_closed_session_and_manual_headcount`, `test_fr_coverage.py::test_fr10_failing_model_returns_502_and_saves_nothing`. OpenCV fallback: `test_fr_coverage.py::test_opencv_counter_offline`, `test_robustness.py::test_auto_falls_back_to_opencv_when_yolo_fails_to_load` (fixed bugs, §6). Backup video: TBD. |
 
 ## 5. Per-class test plan (`attendance/core`)
@@ -237,7 +237,7 @@ Gemini and GitHub are always faked (`FakeGemini`, fake `get`/`post`), so no test
 
 | AC | Check | Result |
 |---|---|---|
-| AC-1 All automated tests pass | `python -m pytest -q` | 650 passed, 0 xfailed (incl. the 27 original tests) |
+| AC-1 All automated tests pass | `python -m pytest -q` | 630 passed, 0 xfailed (incl. the 27 original tests) |
 | AC-2 1 tap (saved name) / ≤3 taps (first time) | Manual on a phone | TBD |
 | AC-3 QR older than two periods rejected | `test_core.py::test_token_valid_now_and_in_grace_window` + manual | Automated: pass. Manual: TBD |
 | AC-4 Report with Summary/Attendance/Flags, every roster student | `test_core.py::test_report_has_all_students_and_status`, `test_fr_coverage.py::test_fr14_report_filename_rtl_and_summary_fields` + open the file | Automated: pass. Manual: TBD |

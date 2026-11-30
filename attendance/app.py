@@ -201,7 +201,7 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
         parsed = TokenManager.parse_payload(data.get("qr", ""))
         device = (data.get("device_id") or "").strip()
         if not parsed:
-            return err("זה לא קוד נוכחות של המערכת.", code="bad_qr")
+            return err("זה לא קוד נוכחות. כדי להצטרף לקורס, הזינו את קוד הקורס בדף הבית.", code="bad_qr")
         if not device:
             return err("חסר שם סטודנט.", code="missing_fields")
         sid, token = parsed

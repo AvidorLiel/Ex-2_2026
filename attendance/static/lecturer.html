@@ -18,6 +18,8 @@
     .pct-mid { color: var(--warning-text); font-weight: 700; }
     .pct-bad { color: var(--danger-text); font-weight: 700; }
     .steps { font-size: 1.15rem; font-weight: 700; color: var(--text); }
+    .join-code { font-size: 2.4rem; font-weight: 700; letter-spacing: .3em; color: var(--primary-hover);
+                 background: var(--sky-tint); border-radius: 12px; padding: 8px 16px; display: inline-block; margin: 6px 0; }
   </style>
 </head>
 <body>
@@ -161,14 +163,12 @@
             <button id="courseLinkBtn" class="secondary" type="button">🔗 קישור כניסה לקורס</button>
             <input id="courseLinkText" type="text" readonly dir="ltr" aria-label="קישור כניסה לקורס">
           </div>
-          <!-- accounts: students join the course with this code / QR -->
+          <!-- accounts: students join the course by TYPING this code (no QR - the only QR is attendance) -->
           <div id="joinBox" class="hidden">
-            <h3>📌 QR להצטרפות לקורס (פעם אחת)</h3>
-            <p class="hint">הסטודנטים סורקים אותו פעם אחת כדי להצטרף לקורס. זה לא קוד הנוכחות – את "QR נוכחות (בכל שיעור)" מציגים במסך המקרן.</p>
-            <p>קוד הצטרפות: <b id="joinCode" class="badge" dir="ltr"></b></p>
-            <div id="joinQr" style="margin:8px 0"></div>
-            <input id="joinLink" type="text" readonly dir="ltr" aria-label="קישור הצטרפות">
-            <button id="joinCopy" class="secondary" type="button">📋 העתק קישור הצטרפות</button>
+            <h3>📌 קוד הצטרפות לקורס (פעם אחת)</h3>
+            <p class="hint">הסטודנטים מזינים את הקוד פעם אחת בדף הבית שלהם ("➕ הצטרפות לקורס"). זה לא קוד הנוכחות – את "QR נוכחות (בכל שיעור)" מציגים במסך המקרן.</p>
+            <p id="joinCode" class="join-code" dir="ltr"></p>
+            <button id="joinCopy" class="secondary" type="button">📋 העתק קוד</button>
             <label class="switch"><button id="guestsSwitch" type="button" role="switch" aria-checked="false"></button>
               <span>לאפשר רישום בלי חשבון (בחירת שם)</span></label>
             <label for="rosterFile">ייבוא רשימת הקורס (CSV) – לא חובה</label>
@@ -537,25 +537,14 @@
     }));
   }
 
-  // ---------------- accounts: join code + QR, guests switch, roster import (owned courses) ----------------
-  let joinDrawn = "";
+  // ---------------- accounts: join code (typed by students), guests switch, roster import ----------------
   function showJoin(d) {
     $("joinBox").classList.toggle("hidden", !d.owned);
     if (!d.owned) return;
-    const link = `${publicBase}/join?code=${d.join_code}`;   // the dedicated join page (not the attendance page)
     $("joinCode").textContent = d.join_code;
-    $("joinLink").value = link;
     $("guestsSwitch").setAttribute("aria-checked", d.allow_guests ? "true" : "false");
-    if (joinDrawn === link) return;
-    joinDrawn = link;
-    const draw = () => { $("joinQr").replaceChildren(); new QRCode($("joinQr"), { text: link, width: 160, height: 160 }); };
-    if (window.QRCode) return draw();
-    const sc = document.createElement("script");
-    sc.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
-    sc.onload = draw;
-    document.head.appendChild(sc);
   }
-  $("joinCopy").onclick = () => ATT_COPY($("joinCopy"), $("joinLink").value, $("joinLink"));
+  $("joinCopy").onclick = () => ATT_COPY($("joinCopy"), $("joinCode").textContent);
   $("guestsSwitch").onclick = async () => {
     const c = currentCourse();
     const on = $("guestsSwitch").getAttribute("aria-checked") !== "true";

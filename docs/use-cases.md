@@ -206,8 +206,8 @@ Secondary actors: **Headcount model** (Gemini API / local YOLO / local OpenCV), 
 
 - **Actors:** Lecturer, student. **Preconditions:** both logged in; the lecturer owns the course.
 - **Main flow:**
-  1. In the tab "📊 הקורס" the lecturer shows "הצטרפות לקורס": the 6-character join code and its QR (`/join/<code>`).
-  2. The student scans the QR (or types the code on "הקורסים שלי") → `POST /api/enroll` → the course appears in "הקורסים שלי".
+  1. In the tab "📊 הקורס" the lecturer shows "הצטרפות לקורס": the 6-character join code, large, with "📋 העתק קוד" (no QR – the only QR is the attendance QR).
+  2. The student types the code on "הקורסים שלי" (or opens a `/join?code=...` link) → `POST /api/enroll` → the course appears in "הקורסים שלי".
   3. In class the student opens "📷 לסריקת הקוד" and scans the rotating QR; no name picker – `POST /api/attend` takes the name from the account.
   4. Homework is submitted the same way, and the student sees only their own reviews and attendance %.
 - **Alternative flows:** A1 not enrolled → "אינך רשום/ה לקורס הזה. הזינו קוד הצטרפות" + a button to the join box. A2 not logged in → "יש להתחבר..." unless the lecturer allowed guests (then the old name picker). A3 another lecturer's course → HTTP 403. A4 an old course link with a key → still works; the first logged-in lecturer becomes the owner.
@@ -219,7 +219,7 @@ Secondary actors: **Headcount model** (Gemini API / local YOLO / local OpenCV), 
 
 - **Actors:** Student (logged in), lecturer (course owner). **Preconditions:** the course exists; optionally the lecturer imported a CSV roster (`name`, optional `email`).
 - **Main flow:**
-  1. The student types the join code (or scans the join QR) on "הקורסים שלי" → `POST /api/enroll`.
+  1. The student types the join code on "הקורסים שלי" (or opens a `/join?code=...` link) → `POST /api/enroll`.
   2. The system links automatically when it can: an imported row with the same email, or – in a course without an imported roster – the account name is added to the roster.
   3. Otherwise the student sees "בחרו את שמכם ברשימת הקורס" with the *unclaimed* names (search with the same normalisation as the name picker) and taps their name → `POST /api/courses/<cid>/claim`.
   4. From now on the student checks in, submits homework, comments and votes under the linked name; the Excel shows it.
