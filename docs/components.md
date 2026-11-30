@@ -137,3 +137,5 @@ Sagi built a full-platform prototype. It is kept in the repository (`backend/`, 
 | Fit to the assignment | Conflicts with KISS and with "no Moodle integration" | KISS, "design only what can be implemented", runs on any laptop |
 
 **Decision:** the KISS attendance module (see also [SoW §9](SoW.md#9-alternatives-considered)).
+
+**Complementary, not competing:** Sagi's platform prototype (`backend/`, `frontend/`, Docker) is **complementary infrastructure**, not a competitor: what is in its code is a login layer (passwords hashed with bcrypt + JWT tokens), roles and permissions (RBAC), and courses / lessons / tutorial groups; it also contains endpoints for polls and comments and 9 test files (63 test functions) that we did not run. We kept our KISS module for the demo. Future work: connect our features to his login / roles layer instead of the secret course and admin keys.
