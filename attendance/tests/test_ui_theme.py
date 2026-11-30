@@ -1,5 +1,6 @@
-"""feature/ui-theme part A: one theme (theme.css) on every page, offline font fallback,
-visible focus, touch targets, and text contrast >= 4.5:1."""
+"""feature/ui-theme: A) one theme (theme.css) on every page, offline font fallback, visible
+focus, touch targets, text contrast >= 4.5:1; B) lecturer navigation (course selector + 3 tabs,
+old URLs), hints, questions card, field errors; D) compact course summary."""
 import io
 import re
 
@@ -96,3 +97,80 @@ def test_primary_button_text_is_large_bold():
     assert contrast("#FFFFFF", "#2B7DE9") >= 3.0
     css = _read("theme.css")
     assert "font-size: 1.1875rem; font-weight: 700" in css      # 19px bold = WCAG large text
+
+
+# ---------------- B. navigation ----------------
+def test_lecturer_has_header_course_selector_and_three_tabs(client):
+    html = client.get("/lecturer").get_data(as_text=True)
+    assert "נוכחות חכמה" in html and 'class="app-header"' in html
+    assert 'id="courseSelect"' in html and "➕ קורס חדש" in html and "קורס:" in html
+    for tab, label in (("lecture", "🎓 הרצאה"), ("homework", "📝 מטלות"), ("course", "📊 הקורס")):
+        assert f'data-tab="{tab}"' in html and label in html and f'id="tab-{tab}"' in html
+    assert 'role="tablist"' in html and 'aria-selected' in html
+
+
+def test_old_urls_still_work(client):
+    for url in ("/lecturer", "/course", "/projector", "/scan", "/sheet"):
+        assert client.get(url).status_code == 200, url
+    course = client.get("/course").get_data(as_text=True)
+    assert 'data-tab="course"' in course and "סיכום קורס" in course          # same hub, course tab
+    html = _read("lecturer.html")
+    assert 'h.get("cid")' in html and 'location.pathname === "/course"' in html   # old /course#cid=..&key=..
+
+
+def test_welcome_steps_and_empty_states():
+    html = _read("lecturer.html")
+    assert "1. צרו קורס ← 2. פתחו הרצאה ← 3. הקרינו את ה-QR לכיתה" in html
+    assert "עדיין אין הרצאות בקורס" in html
+    assert "שם ההרצאה" in html and "שם הקורס / ההרצאה" not in html
+
+
+def test_hints_are_text_not_buttons():
+    html = _read("lecturer.html")
+    m = re.search(r'<p id="startMsg" class="([^"]+)"', html)
+    assert m and "hint" in m.group(1) and "msg" not in m.group(1)
+    css = _read("theme.css")
+    hint = re.search(r"\.hint\s*\{[^}]*\}", css).group(0)
+    assert "background" not in hint and "border:" not in hint
+
+
+def test_questions_card_separates_projector_switch_and_my_filter():
+    js = _read("plugins/comments.lecturer.js")
+    for s in ("🖥️ מה הכיתה רואה", "הצג שאלות על המקרן", 'role", "switch"',
+              "הכיתה תראה את השאלות שלא נענו. שמות של שאלות אנונימיות מוסתרים.", "מוצג עכשיו לכיתה",
+              "👁️ התצוגה שלי", "לא נענו", "נענו", "הכול", "נענה"):
+        assert s in js, s
+    assert 'type = "checkbox"' not in js
+
+
+def test_field_errors_are_shown_under_the_field():
+    js = _read("plugins.js")
+    assert "ATT_FIELD_ERROR" in js and "field-error" in js and '"input"' in js
+    for f in ("lecturer.html", "plugins/polls.lecturer.js"):
+        assert "ATT_FIELD_ERROR(" in _read(f), f
+
+
+# ---------------- D. course summary (compact table) ----------------
+def test_course_summary_has_compact_student_rows(client):
+    cid, h = _course(client)
+    sids = []
+    for i in range(6):
+        d = client.post(f"/api/courses/{cid}/sessions", headers=h, json={"title": f"הרצאה {i}"}).get_json()
+        sids.append((d["session_id"], {"X-Admin-Key": d["admin_key"]}))
+    for sid, ah in sids[:4]:
+        qr = client.get(f"/api/sessions/{sid}/qr", headers=ah).get_json()["payload"]
+        client.post("/api/attend", json={"qr": qr, "student_name": ROSTER[0], "device_id": "d1"})
+    d = client.get(f"/api/courses/{cid}", headers=h).get_json()
+    st = {s["name"]: s for s in d["summary"]["students"]}
+    assert st[ROSTER[0]]["present"] == 4 and st[ROSTER[0]]["total"] == 6 and st[ROSTER[0]]["percent"] == 67
+    assert st[ROSTER[1]]["percent"] == 0
+    last = st[ROSTER[0]]["last5"]
+    assert len(last) == 5 and [x["present"] for x in last] == [True, True, True, False, False]
+    assert {"date", "title"} <= set(last[0])
+    assert len(d["summary"]["headers"]) == 1 + 6 + 2                            # Excel matrix unchanged
+
+
+def test_course_summary_colours_and_dots():
+    html = _read("lecturer.html")
+    for s in ("5 הרצאות אחרונות", "מתוך", "dot", "pct-good", "pct-mid", "pct-bad"):
+        assert s in html, s
