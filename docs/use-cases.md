@@ -19,6 +19,7 @@ UC-1..UC-7 describe Feature 1 (attendance) as it is implemented in `attendance/`
 | UC-13 | Manage a course | Lecturer | Implemented | FR-16 |
 | UC-14 | Register, log in, log out | Student, Lecturer | Implemented (branch feature/accounts) | FR-32..FR-34, FR-38 |
 | UC-15 | Join a course and check in with the account | Student, Lecturer | Implemented (branch feature/accounts) | FR-35..FR-37 |
+| UC-16 | Join a course and link to a roster name | Student, Lecturer | Implemented (branch feature/accounts) | FR-45, FR-46 |
 | UC-8 | Send a comment or suggestion | Student, Lecturer | Implemented | FR-20..FR-22 |
 | UC-9 | Run an on-the-spot poll | Lecturer, Student | Implemented | FR-23..FR-25 |
 | UC-10 | Summarize a recorded class | Lecturer | Implemented | FR-26..FR-28 |
@@ -211,6 +212,20 @@ Secondary actors: **Headcount model** (Gemini API / local YOLO / local OpenCV), 
   4. Homework is submitted the same way, and the student sees only their own reviews and attendance %.
 - **Alternative flows:** A1 not enrolled → "אינך רשום/ה לקורס הזה. הזינו קוד הצטרפות" + a button to the join box. A2 not logged in → "יש להתחבר..." unless the lecturer allowed guests (then the old name picker). A3 another lecturer's course → HTTP 403. A4 an old course link with a key → still works; the first logged-in lecturer becomes the owner.
 - **Related FR:** FR-35, FR-36, FR-37.
+
+---
+
+## UC-16 Join a course and link to a roster name
+
+- **Actors:** Student (logged in), lecturer (course owner). **Preconditions:** the course exists; optionally the lecturer imported a CSV roster (`name`, optional `email`).
+- **Main flow:**
+  1. The student types the join code (or scans the join QR) on "הקורסים שלי" → `POST /api/enroll`.
+  2. The system links automatically when it can: an imported row with the same email, or – in a course without an imported roster – the account name is added to the roster.
+  3. Otherwise the student sees "בחרו את שמכם ברשימת הקורס" with the *unclaimed* names (search with the same normalisation as the name picker) and taps their name → `POST /api/courses/<cid>/claim`.
+  4. From now on the student checks in, submits homework, comments and votes under the linked name; the Excel shows it.
+  5. The lecturer's course tab shows every name as "🔗 מקושר" / "טרם הצטרף" and "X מתוך Y הצטרפו".
+- **Alternative flows:** A1 the name is already linked → "השם הזה כבר מקושר לחשבון אחר..." and a 🚩 flag for the lecturer. A2 "השם שלי לא ברשימה" → waiting list; the lecturer approves (a name is created and linked) or rejects. A3 a wrong link → the lecturer presses "ביטול קישור" (confirmation) and the student picks again. A4 another lecturer tries to unlink / approve → 403.
+- **Related FR:** FR-45, FR-46 (and FR-36, FR-37).
 
 ---
 

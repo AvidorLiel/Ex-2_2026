@@ -272,7 +272,17 @@ classDiagram
         +by_join_code(code) Course
         +enroll(cid, user_id)
         +is_member(cid, user_id) bool
-        +set_roster(cid, names)
+        +set_roster(cid, rows_name_email)
+        +roster_rows(cid) list
+        +unclaimed_names(cid) list
+        +claim(cid, user_id, name) str
+        +link(cid, user_id, name) str
+        +auto_link_by_email(cid, user_id, email) str
+        +linked_name(cid, user_id) str
+        +unlink(cid, name)
+        +add_pending(cid, user_id)
+        +add_flag(cid, kind, detail)
+        +migrate_global_roster(names)
         +add_session(cid, sid)
         +session_ids(cid) list
         +course_of(sid) str
@@ -308,9 +318,17 @@ classDiagram
         +by_email(email) User
     }
     class LoginThrottle {
-        +fail(email, ip)
-        +blocked_for(email, ip) int
-        +reset(email, ip)
+        <<SQLite table login_failures>>
+        +fail(email)
+        +blocked_for(email) int
+        +reset(email)
+    }
+    class RosterLink {
+        <<table course_roster>>
+        +course_id str
+        +name str
+        +email str
+        +user_id str
     }
     class AccountError {
         +code str
@@ -318,6 +336,8 @@ classDiagram
     }
     CourseRegistry ..> Course : creates
     UserRepository ..> User : creates
+    CourseRegistry --> RosterLink : one name - at most one account
+    RosterLink ..> User : user_id
     UserRepository ..> AccountError : raises
     FeatureContext --> UserRepository : users
     FeatureContext --> CourseRegistry : courses

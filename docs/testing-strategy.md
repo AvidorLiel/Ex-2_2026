@@ -39,7 +39,7 @@
 | `attendance/tests/test_projector_network_error.py` | Projector: network / non-JSON / 5xx → "בעיית רשת – מנסה שוב...", "אין הרשאה" only for a JSON 403/404, message cleared after a good refresh, refresh when the tab becomes visible (see §6) | 6 |
 | `attendance/tests/test_online_sheet.py` | FR-15 online spreadsheet: `AttendanceSheet` rows/counts/CSV, sheet API + CSV download with admin key, sheet page (3 s refresh, CSV button), link from the lecturer page | 13 |
 | `attendance/tests/test_homework_review_poc.py` | Feature 5 proof of concept (`tools/homework_review_poc.py`, not part of the web app): repo column found by content, URL parsing, file choice, GitHub + Gemini faked, key never in errors, grade clamped, anonymous report (Repo A/B/C) | 23 |
-| `attendance/tests/test_docs_traceability.py` | Docs traceability checks (from branch `feature/traceability-tests`); the count grows with the number of FR ids and core classes | 84 |
+| `attendance/tests/test_docs_traceability.py` | Docs traceability checks (from branch `feature/traceability-tests`); the count grows with the number of FR ids and core classes | 89 |
 | `attendance/tests/test_plugin_hooks.py` | Feature-module foundation: features discovered with a context, `is_checked_in` needs name + device, extra Excel sheets, pages load `plugins.js`, `/api/plugins`, pages emit `lecture` / `checkin` | 11 |
 | `attendance/tests/test_courses.py` | FR-16 courses: `CourseRegistry`, `CourseSummary`, course API, isolation (403), course Excel, old flow without a course | 11 |
 | `attendance/tests/test_llm.py` | `core/llm.py`: settings sent, JSON mode, errors never contain the key, missing key, bad JSON | 7 |
@@ -58,8 +58,14 @@
 | `attendance/tests/test_homework_scope.py` | fix/homework-course-scope: after check-in only the open (not closed) assignments of the CURRENT lecture's course, course name in the answer, lecture without a course → none, the phone card is rebuilt on every check-in and ignores older answers | 3 |
 | `attendance/tests/test_password_rules.py` | feature/accounts: password rules (length 8–128, letter, digit, common list, email local part), confirmation, demo password passes, live checklist + 👁️ in the forms | 10 |
 | `attendance/tests/test_lecturer_isolation.py` | FR-42: A does not see B's course, 403 on every course / lecture (attendance, sheet, Excel, QR, close, comments, polls) / assignment endpoint even with B's admin key, old course → first lecturer owner and second blocked, student sees only enrolled courses, ownership text on the lecturer page, seed with a second lecturer (idempotent), README roles section without secrets | 8 |
-
-**Measured result** (2026-11-30, Windows, Python venv): `21 + 6 + 33 + 14 + 6 + 10 + 28 + 6 + 8 + 28 + 6 + 13 + 23 + 69 + 11 + 11 + 7 + 32 + 39 + 40 + 25 + 15 + 9 + 28 + 8 + 46 + 6 + 2 + 4 + 20 + 13 + 3 + 10 + 1 + 8 + 1 = 610 tests → 610 passed, 0 xfailed` (`python -m pytest -q`).
+| `attendance/tests/test_lockout.py` | Lockout fix: per email (lower-case), SQLite (survives a restart), slow attempts count, locks the right password too, other IPs do not help, success resets | 3 |
+| `attendance/tests/test_caps.py` | Mixed-case email registers / logs in; no auto-capitalize on email / password; Caps Lock warning | 2 |
+| `attendance/tests/test_nav.py` | Navigation bar on every page, role links, logout for students, ☰ menu, projector way back | 3 |
+| `attendance/tests/test_ai_score.py` | AI score for the lecturer only (student API never returns it) | 3 |
+| `attendance/tests/test_login_to_submit.py` | Login / sign-up message on an assignment, back to the page, `next` internal only | 3 |
+| `attendance/tests/test_roster_link.py` | One roster per course + one-to-one account ↔ name links (claim, flag, waiting list, email auto-link, unlink, 403 for other lecturers) | 12 |
+| `attendance/tests/test_reset_demo.py` | reset_demo.py: dated backup (nothing deleted), clean DB, seed with student01-10 linked / 11-15 not | 2 |
+**Measured result** (2026-11-30, Windows, Python venv): `21 + 6 + 33 + 14 + 6 + 10 + 28 + 6 + 8 + 34 + 6 + 13 + 23 + 89 + 11 + 11 + 7 + 32 + 39 + 40 + 25 + 15 + 9 + 28 + 8 + 46 + 2 + 4 + 20 + 3 + 10 + 8 + 3 + 2 + 3 + 3 + 3 + 12 + 2 = 643 tests → 643 passed, 0 xfailed` (`python -m pytest -q`).
 
 **Integration / browser smoke (manual script, not in pytest).** On 2026-11-30 the integrated app was checked with a smoke script (temporary DB, the fake example roster, real Gemini): **35 of 35 checks passed** – course + lecture, 2 check-ins, device reuse blocked, comment posted / rate limit 429 / other device 403 / anonymous name hidden on the projector but visible to the lecturer, poll create / second active poll 409 / 2 votes / double vote 409 / results, summary from a short transcript in 5.2 s, .md download, assignment + student page + submission + other device cannot read "mine" (403) + course isolation (403), lecture report with all 7 sheets, course report sheet, online sheet, course dashboard. Every page (lecturer, scan, sheet, projector, course, homework) was loaded in **headless Microsoft Edge** with no JavaScript console errors (the check was verified to catch a deliberate error), and all JS files + inline scripts parse in Edge. **Limitation:** the browser check loads the pages without an open lecture, so plugin cards that appear only after a lecture / check-in event were not clicked through in a browser – manual demo test TBD (§8, M22–M26).
 
@@ -130,6 +136,11 @@ Gemini and GitHub are always faked (`FakeGemini`, fake `get`/`post`), so no test
 | **FR-40** Demo seed | `test_accounts.py::test_seed_script_uses_only_invented_people` | `python tools/seed_demo.py` prints the logins |
 | **FR-41** Password rules | `test_password_rules.py::test_password_rules`, `::test_good_passwords_and_demo_accounts_pass`, `::test_server_checks_rules_and_confirmation`, `::test_register_form_live_checklist_confirm_and_eye_buttons` | Type a password on the phone: the checklist ticks, 👁️ shows it |
 | **FR-42** Isolation between lecturers | `test_lecturer_isolation.py::test_lecturer_a_does_not_see_b_in_the_list`, `::test_lecturer_a_gets_403_everywhere_in_b_course`, `::test_old_course_first_lecturer_becomes_owner_second_is_blocked`, `::test_student_sees_only_enrolled_courses`, `::test_lecturer_page_explains_ownership`, `test_accounts.py::test_lecturer_sees_only_own_courses` | Log in as `lecturer2@demo.local` in another browser: the course of `lecturer` is not listed (M28) |
+| **FR-43** Navigation bar | `test_nav.py::test_every_page_has_the_bar`, `::test_bar_links_by_role_logout_menu_and_current_page`, `::test_student_logout_then_pages_send_to_login` | Phone: ☰ opens the links; logout as a student → login page |
+| **FR-44** AI score for the lecturer only | `test_ai_score.py::test_score_for_lecturer_only`, `::test_prompts_ask_for_a_score`, `::test_ui_shows_score_only_on_the_lecturer_side` | Run a review: the lecturer sees "ציון מוצע", the student does not |
+| **FR-45** One roster per course | `test_roster_link.py::test_roster_of_one_course_is_not_in_another`, `::test_lecture_without_course_keeps_the_global_file`, `::test_one_time_migration_copies_the_global_roster_to_existing_courses` | Two courses with different CSVs: each scan page shows its own names |
+| **FR-46** Account ↔ roster name | `test_roster_link.py::test_claim_name_and_scan_with_the_linked_name`, `::test_double_claim_is_prevented_and_flagged`, `::test_not_in_list_waits_and_approval_links`, `::test_reject_pending`, `::test_auto_link_by_email`, `::test_course_without_list_builds_it_from_joins`, `::test_unlink_and_other_lecturer_cannot`, `::test_unlinked_student_cannot_check_in_yet`, `::test_screens_for_roster_and_links`, `test_reset_demo.py::test_reset_backs_up_then_seeds` | `student11@demo.local` joins and picks a name; the lecturer sees "🔗 מקושר" (M29) |
+| **FR-47** Login to submit + safe next + capitals | `test_login_to_submit.py::test_info_says_login_is_needed_and_submit_is_refused`, `::test_page_shows_message_with_both_buttons_and_next`, `::test_next_allows_only_internal_paths`, `test_caps.py::test_register_mixed_case_login_lower_case`, `::test_fields_do_not_autocapitalize_and_caps_lock_warning`, `test_lockout.py::test_api_locks_right_password_too_and_other_ips_do_not_help` | iPhone: the email field does not start with a capital |
 
 ### 4.3 Non-functional requirements
 
@@ -144,7 +155,7 @@ Gemini and GitHub are always faked (`FakeGemini`, fake `get`/`post`), so no test
 | NFR-8 Concurrency | `test_fr_coverage.py::test_nfr8_parallel_checkins_keep_duplicate_rule` (20 threads, one device → exactly 1 accepted, 19 flagged). "104 students in 2 minutes": TBD (manual). |
 | NFR-9 Portability | Tests run on Windows (measured). macOS/Linux: TBD. |
 | NFR-10 Maintainability | `test_fr_coverage.py::test_headcount_service_is_abstract`, `test_fr_coverage.py::test_fr10_build_counter_factory_choice`; all API tests inject dependencies through `create_app(...)`; feature modules: `test_plugin_hooks.py::test_features_are_discovered_and_get_a_context`, `::test_plugins_endpoint_lists_page_scripts`. |
-| NFR-11 Testability | The whole suite (610 tests): no sleeping (fake clock), no ML model (fake counter), no Gemini / GitHub (fake HTTP functions). |
+| NFR-11 Testability | The whole suite (643 tests): no sleeping (fake clock), no ML model (fake counter), no Gemini / GitHub (fake HTTP functions). |
 | NFR-12 Demo reliability | `test_fr_coverage.py::test_nfr12_sessions_survive_restart`; manual fallback: `test_api.py::test_closed_session_and_manual_headcount`, `test_fr_coverage.py::test_fr10_failing_model_returns_502_and_saves_nothing`. OpenCV fallback: `test_fr_coverage.py::test_opencv_counter_offline`, `test_robustness.py::test_auto_falls_back_to_opencv_when_yolo_fails_to_load` (fixed bugs, §6). Backup video: TBD. |
 
 ## 5. Per-class test plan (`attendance/core`)
@@ -224,7 +235,7 @@ Gemini and GitHub are always faked (`FakeGemini`, fake `get`/`post`), so no test
 
 | AC | Check | Result |
 |---|---|---|
-| AC-1 All automated tests pass | `python -m pytest -q` | 610 passed, 0 xfailed (incl. the 27 original tests) |
+| AC-1 All automated tests pass | `python -m pytest -q` | 643 passed, 0 xfailed (incl. the 27 original tests) |
 | AC-2 1 tap (saved name) / ≤3 taps (first time) | Manual on a phone | TBD |
 | AC-3 QR older than two periods rejected | `test_core.py::test_token_valid_now_and_in_grace_window` + manual | Automated: pass. Manual: TBD |
 | AC-4 Report with Summary/Attendance/Flags, every roster student | `test_core.py::test_report_has_all_students_and_status`, `test_fr_coverage.py::test_fr14_report_filename_rtl_and_summary_fields` + open the file | Automated: pass. Manual: TBD |
@@ -272,3 +283,4 @@ Setup: `python app.py`, then `cloudflared tunnel --url http://localhost:5000`; o
 | M26 | Student submits on `/homework/<id>` from a phone; lecturer runs the review; student sees own result | FR-29..FR-31 | TBD (API path passed in the smoke script) |
 | M27 | After check-in in course A (no assignments) on a phone that checked in to course B earlier: the card says "📝 מטלות פתוחות בקורס 'A'" + "אין מטלות פתוחות בקורס הזה" (never B's list, never closed assignments) | FR-29 | TBD (bug seen on iPhone 30/11, fixed in fix/homework-course-scope) |
 | M28 | Two browsers: `lecturer@demo.local` and `lecturer2@demo.local` – each sees only their own course; opening the other's course link gives "אין הרשאה" | FR-42 | TBD |
+| M29 | `student11@demo.local` joins the demo course with the code, picks the name; the lecturer sees "🔗 מקושר" and "11 מתוך 15 הצטרפו"; "ביטול קישור" asks first | FR-46 | TBD |
