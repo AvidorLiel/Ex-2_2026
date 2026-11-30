@@ -9,6 +9,8 @@
 
 Do this **before** the class starts. The tunnel must be up at least 10 minutes before the demo.
 
+- [ ] **Clean demo data (accounts branch):** stop the server, run `python tools/reset_demo.py` (from `attendance/`), start the server again. The current database is moved to `attendance/backups/attendance-<date-time>.db` (nothing is deleted) and a clean database is seeded with invented names only: `lecturer@demo.local`, `lecturer2@demo.local`, `student01`–`student15@demo.local` (password `demo1234`). `student01`–`student10` are already linked to their names in the demo roster; `student11`–`student15` are not – use one of them to show joining with the code and picking the name live. The script prints the join codes.
+
 - [ ] Laptop is on power; Windows sleep / screen-off is turned off for the session.
 - [ ] Terminal 1: start the tunnel **at least 10 minutes before** the demo:
       `cloudflared tunnel --url http://localhost:5000`

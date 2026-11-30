@@ -16,7 +16,8 @@ LECTURER = ("ד\"ר דמו מרצה", "lecturer@demo.local")
 LECTURER2 = ("ד\"ר דמו שנייה", "lecturer2@demo.local")     # a second lecturer: shows that lecturers are isolated
 COURSE1 = "מבוא להנדסת תוכנה – דמו"
 COURSE2 = "מבני נתונים – דמו"
-COURSE2_STUDENTS = (12, 13, 14)                              # student13..student15 also join course 2
+COURSE2_STUDENTS = (12, 13, 14)
+LINKED = 10                                                  # student01-10 linked to the demo roster                              # student13..student15 also join course 2
 STUDENTS = ["נועה כרמלי", "איתי שחר", "מאיה גולן", "עומר דגן", "יעל ברק", "תום אלון", "שירה נבון", "אורי צור",
             "דניאל רום", "הילה מור", "רון פז", "ליאור טל", "גיא שמש", "עדי ים", "נדב אור"]
 
@@ -72,15 +73,22 @@ def main():
     lec.post("/api/auth/login", json={"email": LECTURER[1], "password": PASSWORD})
     d = lec.post("/api/courses", json={"name": COURSE1}).get_json()
     cid, code = d["course_id"], d["join_code"]
+    # the demo roster of the course (invented names) - imported like a lecturer's CSV
+    import io
+    csv = ("name\n" + "\n".join(STUDENTS) + "\n").encode("utf-8")
+    lec.post(f"/api/courses/{cid}/roster", data={"file": (io.BytesIO(csv), "demo.csv")},
+             content_type="multipart/form-data")
     students = []
     for i, name in enumerate(STUDENTS):
         users.create(name, email(i), PASSWORD, "student")
-        c = app.test_client()
-        c.post("/api/auth/login", json={"email": email(i), "password": PASSWORD})
-        c.post("/api/enroll", json={"code": code})
-        students.append(c)
-    for k, (title, present, heads) in enumerate([("הרצאה 1 – דרישות", 14, 14), ("הרצאה 2 – Use cases", 12, 12),
-                                                 ("הרצאה 3 – בדיקות", 11, 13)]):
+        if i < LINKED:                                   # student01-10: joined + picked their name
+            c = login(app, email(i))
+            c.post("/api/enroll", json={"code": code})
+            c.post(f"/api/courses/{cid}/claim", json={"name": name})
+            students.append(c)
+        # student11-15: accounts only - in the roster but not linked (join live in the demo)
+    for k, (title, present, heads) in enumerate([("הרצאה 1 – דרישות", 10, 10), ("הרצאה 2 – Use cases", 9, 9),
+                                                 ("הרצאה 3 – בדיקות", 8, 10)]):
         s = lec.post(f"/api/courses/{cid}/sessions", json={"title": title}).get_json()
         sid, h = s["session_id"], {"X-Admin-Key": s["admin_key"]}
         for i in range(present):
@@ -97,7 +105,8 @@ def main():
     for i in range(3):
         students[i].post(f"/api/homework/{a['assignment_id']}/submit",
                          json={"device_id": f"demo-device-{i}", "text": "תשובה לדוגמה (דמו)"})
-    print(f"seeded: 1 lecturer, {len(STUDENTS)} students, course {cid}, 3 lectures, poll {bool(p.get('ok'))}, 1 assignment")
+    print(f"seeded: 1 lecturer, {len(STUDENTS)} students (01-{LINKED:02d} linked), course {cid}, 3 lectures, "
+          f"poll {bool(p.get('ok'))}, 1 assignment")
     print_logins(code, seed_second_lecturer(app, users, courses))
 
 
