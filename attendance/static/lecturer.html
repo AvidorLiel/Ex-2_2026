@@ -44,6 +44,14 @@
        the projector's join QR would then point phones to "localhost". -->
   <div id="localWarn" class="msg bad" style="display:none">סטודנטים לא יוכלו להיכנס דרך localhost – פתחו דרך כתובת ה-https</div>
 
+  <!-- logged-in lecturer (accounts): who sees which course - information, not a button -->
+  <p id="ownInfo" class="hint hidden">מוצגים כאן רק הקורסים שבבעלותך. מרצים אחרים לא רואים אותם. קורס שנוצר לפני מערכת החשבונות עובר לבעלות המרצה הראשון שפותח אותו בקישור הכניסה שלו.</p>
+  <div id="noOwnCourses" class="card hidden">
+    <h2>עדיין אין לך קורסים</h2>
+    <p class="hint">כדי ליצור קורס חדש לחצו "➕ קורס חדש" למעלה.</p>
+    <p class="hint">יש לכם קורס ישן מלפני מערכת החשבונות? פתחו את קישור הכניסה שלו (🔗 קישור כניסה לקורס) כשאתם מחוברים, והוא יצורף לחשבון שלכם.</p>
+  </div>
+
   <!-- first visit, no course yet -->
   <div id="welcome" class="card hidden">
     <h2>ברוכים הבאים ל"נוכחות חכמה"</h2>
@@ -287,9 +295,15 @@
   // ---------------- courses ----------------
   // att_courses = [{id, name, key}] on this device; the course key is the course's secret.
   let courses = store.get("att_courses") || [];
+  // accountMode: a logged-in lecturer sees ONLY the courses the server says they own (FR-42);
+  // the courses saved in this browser (old key links) are kept untouched for the not-logged-in view.
+  let accountMode = false;
+  const saveCourses = () => { if (!accountMode) saveCourses(); };
   const courseH = (c) => ({ "Content-Type": "application/json", "X-Course-Key": c.key });
   function currentCourse() { return courses.find((c) => c.id === $("courseSelect").value) || null; }
+  let coursesReady = false;              // set by the first renderCourses (after /api/me)
   function renderCourses(selectId) {
+    coursesReady = true;
     const sel = $("courseSelect");
     while (sel.options.length > 1) sel.remove(1);
     for (const c of courses) {
@@ -312,7 +326,8 @@
       location.reload();
       return;
     }
-    $("welcome").classList.toggle("hidden", courses.length > 0 || !!S);
+    $("welcome").classList.toggle("hidden", accountMode || courses.length > 0 || !!S);
+    $("noOwnCourses").classList.toggle("hidden", !accountMode || courses.length > 0);
     if (!S && c) {
       $("startMsg").textContent = `פתחו הרצאה חדשה בקורס '${c.name}'`;
       $("startMsg").classList.remove("hidden");
@@ -351,9 +366,10 @@
     history.replaceState(null, "", location.pathname);      // the key does not stay in the address bar
     const r = await fetch(`/api/courses/${encodeURIComponent(id)}`, { headers: { "X-Course-Key": key } });
     if (!r.ok) { $("courseCard").classList.remove("hidden"); ATT_FIELD_ERROR($("joinCourseId"), "קישור הכניסה לקורס לא תקין"); return; }
+    if (accountMode) { history.replaceState(null, "", location.pathname); return loadMyCourses(id); }   // now owned
     const c = { id, key, name: (await r.json()).name };
     courses = courses.filter((x) => x.id !== id).concat([c]);
-    store.set("att_courses", courses);
+    saveCourses();
     renderCourses(id);
   }
   $("newCourseBtn").onclick = async () => {
@@ -364,7 +380,7 @@
     const d = await r.json();
     if (!d.ok) return ATT_FIELD_ERROR($("newCourseName"), d.error);
     courses.push({ id: d.course_id, name: d.name, key: d.course_key });
-    store.set("att_courses", courses);
+    saveCourses();
     $("newCourseName").value = "";
     $("courseCard").classList.add("hidden");
     renderCourses(d.course_id);
@@ -377,7 +393,7 @@
     if (!r.ok) return ATT_FIELD_ERROR($("joinCourseKey"), "מזהה או מפתח קורס שגויים");
     c.name = (await r.json()).name;
     courses = courses.filter((x) => x.id !== c.id).concat([c]);
-    store.set("att_courses", courses);
+    saveCourses();
     $("courseCard").classList.add("hidden");
     renderCourses(c.id);
   };
@@ -496,26 +512,30 @@
     loadCourse();
   };
   // A logged-in lecturer sees the courses of the account (on every device); a student goes home.
+  async function loadMyCourses(selectId) {
+    const d = await (await fetch("/api/my/courses")).json();
+    courses = (d.courses || []).map((c) => ({ id: c.id, name: c.name, key: c.key }));
+    $("ownInfo").classList.remove("hidden");
+    const keep = selectId || $("courseSelect").value || preferredCourse;
+    renderCourses(courses.some((c) => c.id === keep) ? keep : (courses[0] && courses[0].id) || "");
+  }
+  // The course list is drawn only AFTER we know who is logged in, so a logged-in lecturer never sees
+  // (and never "switches" to) a course of the browser list first - that would close the open lecture.
+  const preferredCourse = store.get("att_course_id") || (S && S.courseId) || "";
   ATT_ME.then(async (u) => {
     if (u && u.role === "student") { location.href = "/"; return; }
-    if (!u) return;
-    const d = await (await fetch("/api/my/courses")).json();
-    for (const c of d.courses || []) {
-      courses = courses.filter((x) => x.id !== c.id).concat([{ id: c.id, name: c.name, key: c.key }]);
-    }
-    store.set("att_courses", courses);
-    renderCourses($("courseSelect").value || (courses[0] && courses[0].id) || "");
+    if (u) { accountMode = true; await loadMyCourses(S && S.courseId); }
+    else renderCourses();
+    openCourseFromLink();
   });
 
   // Student/lecturer links use the public https address when set (PUBLIC_BASE_URL).
   let publicBase = location.origin;
-  renderCourses();
   fetch("/api/config").then((r) => r.json()).then((c) => {
     publicBase = c.public_base_url || location.origin;
-    showCourse();
+    if (coursesReady) showCourse();
   }).catch(() => {});
   showTab(location.pathname === "/course" ? "course" : (store.get("att_tab") || "lecture"));
-  openCourseFromLink();
 
   $("openBtn").onclick = async () => {
     const c = currentCourse();

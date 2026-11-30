@@ -35,6 +35,14 @@ def register(app, ctx):
         return c
     ctx.course_access = course_or_none
 
+    def lecture_access_ok(session):
+        """FR-42: the admin key of a lecture in an owned course is not enough for a logged-in user
+        who is not the owner (another lecturer, or a student)."""
+        c = courses.get(courses.course_of(session.id) or "")
+        u = user()
+        return not (c and c.owner_id and u and u.id != c.owner_id)
+    ctx.lecture_access_ok = lecture_access_ok
+
     def roster_of_course(c):
         """Owned course: imported names (CSV) + enrolled students (same name = same row).
         Old course / no course: the global roster file, as before."""

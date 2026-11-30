@@ -13,6 +13,9 @@ from app import create_app  # noqa: E402
 
 PASSWORD = "demo1234"
 LECTURER = ("ד\"ר דמו מרצה", "lecturer@demo.local")
+LECTURER2 = ("ד\"ר דמו שנייה", "lecturer2@demo.local")     # a second lecturer: shows that lecturers are isolated
+COURSE2 = "מבני נתונים – דמו"
+COURSE2_STUDENTS = (12, 13, 14)                              # student13..student15 also join course 2
 STUDENTS = ["נועה כרמלי", "איתי שחר", "מאיה גולן", "עומר דגן", "יעל ברק", "תום אלון", "שירה נבון", "אורי צור",
             "דניאל רום", "הילה מור", "רון פז", "ליאור טל", "גיא שמש", "עדי ים", "נדב אור"]
 
@@ -21,11 +24,34 @@ def email(i):
     return f"student{i + 1:02d}@demo.local"
 
 
-def print_logins(code):
+def print_logins(code, code2="-"):
     print("\n=== Demo logins (password for all: %s) ===" % PASSWORD)
-    print(f"lecturer: {LECTURER[1]}")
-    print(f"students: {email(0)} ... {email(len(STUDENTS) - 1)}  (e.g. {email(0)} = {STUDENTS[0]})")
-    print(f"course join code: {code}")
+    print(f"lecturer:  {LECTURER[1]}  -> course 'מבוא להנדסת תוכנה – דמו', join code {code}")
+    print(f"lecturer2: {LECTURER2[1]} -> course '{COURSE2}', join code {code2}")
+    print(f"students:  {email(0)} ... {email(len(STUDENTS) - 1)}  (e.g. {email(0)} = {STUDENTS[0]})")
+
+
+def login(app, mail):
+    c = app.test_client()
+    c.post("/api/auth/login", json={"email": mail, "password": PASSWORD})
+    return c
+
+
+def seed_second_lecturer(app, users, courses):
+    """Idempotent: lecturer2 + own course + 3 enrolled demo students, only if missing."""
+    u = users.by_email(LECTURER2[1]) or users.create(LECTURER2[0], LECTURER2[1], PASSWORD, "lecturer")
+    own = courses.of_owner(u.id)
+    if own:
+        return own[0].join_code
+    lec = login(app, LECTURER2[1])
+    d = lec.post("/api/courses", json={"name": COURSE2}).get_json()
+    for i in COURSE2_STUDENTS:
+        if not users.by_email(email(i)):
+            users.create(STUDENTS[i], email(i), PASSWORD, "student")
+        login(app, email(i)).post("/api/enroll", json={"code": d["join_code"]})
+    s = lec.post(f"/api/courses/{d['course_id']}/sessions", json={"title": "הרצאה 1 – רשימות מקושרות"}).get_json()
+    print(f"seeded: lecturer2, course {d['course_id']}, {len(COURSE2_STUDENTS)} students, lecture {s.get('session_id')}")
+    return d["join_code"]
 
 
 def main():
@@ -35,9 +61,9 @@ def main():
     ctx = app.extensions["att_ctx"]
     users, courses = ctx.users, ctx.courses
     lec_user = users.by_email(LECTURER[1])
-    if lec_user:                                    # already seeded
+    if lec_user:                                    # already seeded: only add what is missing
         c = (courses.of_owner(lec_user.id) or [None])[0]
-        print_logins(c.join_code if c else "-")
+        print_logins(c.join_code if c else "-", seed_second_lecturer(app, users, courses))
         return
     lec_user = users.create(LECTURER[0], LECTURER[1], PASSWORD, "lecturer")   # created here, no LECTURER_CODE needed
     lec = app.test_client()
@@ -70,7 +96,7 @@ def main():
         students[i].post(f"/api/homework/{a['assignment_id']}/submit",
                          json={"device_id": f"demo-device-{i}", "text": "תשובה לדוגמה (דמו)"})
     print(f"seeded: 1 lecturer, {len(STUDENTS)} students, course {cid}, 3 lectures, poll {bool(p.get('ok'))}, 1 assignment")
-    print_logins(code)
+    print_logins(code, seed_second_lecturer(app, users, courses))
 
 
 if __name__ == "__main__":

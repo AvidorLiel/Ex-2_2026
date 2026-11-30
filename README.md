@@ -103,9 +103,38 @@ Real class roster: `attendance/roster/students.csv` (one column `name`); start f
 
 ## Accounts (branch feature/accounts)
 
-- **First lecturer:** put a code in `attendance/.env` – `LECTURER_CODE=<some code>` – restart the server, open `/register`, choose "מרצה" and type that code. Students register without a code and join a course with its 6-character join code / QR.
+- **First lecturer:** set the variable `LECTURER_CODE` in `attendance/.env` to a code you choose (never commit it), restart the server, open `/register`, choose "מרצה" and type that code. Students register without a code and join a course with its 6-character join code / QR.
 - **Demo logins:** `python tools/seed_demo.py` (invented lecturer + 15 invented students; prints the logins).
 - Old course links with a secret key keep working; the first logged-in lecturer who opens one becomes its owner.
+
+## 👥 משתמשים, תפקידים והרשאות
+
+(ענף `feature/accounts`.) כל פעולה נבדקת **בשרת** – גם אם מישהו מנסה לגשת ישירות ל-API, הוא מקבל 403.
+
+| פעולה | אורח (לא מחובר) | סטודנט | מרצה (לא הבעלים של הקורס) | מרצה בעל הקורס |
+|---|---|---|---|---|
+| צפייה בקורס | ✗ | רק קורסים שנרשם אליהם – הנוכחות, המטלות והביקורות **שלו** | ✗ (403) | ✓ הרצאות, נוכחות, סיכום קורס |
+| סריקת נוכחות | רק בהרצאה בלי קורס, בקורס ישן, או בקורס שמאפשר רישום בלי חשבון | ✓ בקורס שנרשם אליו (בלי בחירת שם) | – | – |
+| הערות | ✓ אחרי רישום להרצאה | ✓ אחרי רישום להרצאה | ✗ (403) | ✓ רואה, מסמן "נענה", מציג במקרן |
+| סקרים | ✓ הצבעה אחרי רישום להרצאה | ✓ הצבעה אחרי רישום להרצאה | ✗ (403) | ✓ פותח, סוגר, רואה תוצאות |
+| הגשת מטלה | כמו סריקת נוכחות | ✓ בקורס שנרשם אליו | – | – |
+| יצירת מטלה | ✗ | ✗ | ✗ (403) | ✓ |
+| דוח Excel | ✗ | ✗ | ✗ (403) | ✓ דוח הרצאה + "סיכום קורס" |
+| הגדרות קורס (קוד הצטרפות, רישום בלי חשבון, ייבוא רשימה) | ✗ | ✗ | ✗ (403) | ✓ |
+
+**בעלות על קורס.** קורס שמרצה מחובר יוצר שייך לו (`owner_id`). מרצה רואה ומנהל **רק** את הקורסים שבבעלותו; מרצה אחר מקבל 403 בכל נקודת קצה של הקורס, של ההרצאות שלו (נוכחות, הערות, סקרים, Excel) ושל המטלות – גם אם יש בידו מפתח של הרצאה. מסך המקרן (מחשב שלא מחובר) ממשיך לעבוד עם מפתח ההרצאה.
+
+**קורסים ישנים (מלפני מערכת החשבונות).** לקורס כזה אין בעלים, והוא ממשיך לעבוד עם המפתח הסודי שלו. המרצה המחובר **הראשון** שפותח אותו עם קישור הכניסה (המפתח) הופך לבעלים שלו; מרצה שני שמנסה אחריו נחסם (403), ומרגע זה גם המפתח לבדו כבר לא מספיק.
+
+**חשבונות דמו** – נוצרים **רק מקומית** כשמריצים `python tools/seed_demo.py` (מתוך `attendance/`). כל השמות בדויים. הסקריפט מדפיס את קודי ההצטרפות של הקורסים (הם לא כתובים כאן כי כל הרצה יוצרת קוד אחר).
+
+| חשבון | תפקיד | סיסמה | מה יש בו |
+|---|---|---|---|
+| `lecturer@demo.local` | מרצה | `demo1234` | הקורס "מבוא להנדסת תוכנה – דמו" (3 הרצאות, סקר, מטלה) |
+| `lecturer2@demo.local` | מרצה | `demo1234` | הקורס "מבני נתונים – דמו" (הרצאה אחת) – לא רואה את הקורס של `lecturer` ולהפך |
+| `student01@demo.local` … `student15@demo.local` | סטודנט | `demo1234` | רשומים לקורס של `lecturer`; `student13`–`student15` רשומים גם לקורס של `lecturer2` |
+
+**הרשמת מרצה.** כדי להירשם כמרצה צריך קוד מרצה, שמוגדר במשתנה `LECTURER_CODE` בקובץ `attendance/.env` (הקובץ לא עולה ל-git). מקבלים את הקוד ממי שמפעיל את השרת. אם המשתנה ריק – הרשמת מרצים סגורה. סטודנטים נרשמים בלי קוד ומצטרפים לקורס עם קוד ההצטרפות (6 תווים) או ה-QR שלו.
 
 ## Documents
 
@@ -127,7 +156,7 @@ Real class roster: `attendance/roster/students.csv` (one column `name`); start f
 
 ## Tests
 
-601 automated pytest tests (unit, API integration, robustness, features 2-5, docs traceability, README links):
+610 automated pytest tests (unit, API integration, robustness, features 2-5, docs traceability, README links):
 
 ```
 cd attendance

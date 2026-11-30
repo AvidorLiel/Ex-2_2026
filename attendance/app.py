@@ -107,6 +107,10 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
         # Constant-time compare (no timing hints about the key); bytes so any text is safe.
         if not s or not hmac.compare_digest(key.encode("utf-8"), s.admin_key.encode("utf-8")):
             return None
+        # FR-42: a lecture of an owned course refuses a logged-in user who is not the owner, even
+        # with the key (the projector computer, not logged in, keeps working with the key).
+        if not ctx.lecture_access_ok(s):
+            return None
         return s
 
     ctx.admin_session, ctx.err = admin_session, err
@@ -114,6 +118,7 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
     # Hooks the feature modules may replace (feature/accounts + courses): the roster of one
     # lecture, who is checking in, and the home page. Defaults = the original behaviour.
     ctx.roster_for = lambda sid: roster
+    ctx.lecture_access_ok = lambda session: True
 
     def default_checkin_name(session, data):
         """(name, None) or (None, error response) for /api/attend."""
