@@ -272,9 +272,11 @@ class HomeworkRepository:
         return self._assignment(r) if r else None
 
     def open_assignments(self, course_id, now=None) -> list:
-        """Assignments of the course whose deadline has not passed (for the scan page)."""
+        """Assignments of THIS course that are open: not closed by the lecturer and deadline not passed."""
+        if not course_id:
+            return []
         current = now or _now()
-        return [a for a in self.assignments(course_id) if a.deadline > current]
+        return [a for a in self.assignments(course_id) if not a.closed and a.deadline > current]
 
     def assignments(self, course_id) -> list:
         rows = self._conn.execute("SELECT * FROM hw_assignments WHERE course_id=? ORDER BY rowid",

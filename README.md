@@ -121,7 +121,7 @@ Real class roster: `attendance/roster/students.csv` (one column `name`); start f
 
 ## Tests
 
-554 automated pytest tests (unit, API integration, robustness, features 2-5, docs traceability, README links):
+557 automated pytest tests (unit, API integration, robustness, features 2-5, docs traceability, README links):
 
 ```
 cd attendance
