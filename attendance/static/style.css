@@ -26,13 +26,9 @@ body.projector { background: var(--header); color: #fff; }
 .proj .count { font-size: 4vw; font-weight: 700; }
 .proj .url { direction: ltr; font-family: monospace; font-size: 1.2vw; word-break: break-all; }
 
-/* online spreadsheet (sheet.html) */
-.sheet-card { overflow-x: auto; }
-table.sheet { width: 100%; border-collapse: collapse; font-size: .95rem; }
-table.sheet th, table.sheet td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
-table.sheet th { background: var(--sky-tint); color: var(--text); position: sticky; top: 0; }
-table.sheet tr.present td { background: var(--success-bg); }
-table.sheet tr.absent td { color: var(--text-muted); }
+/* online spreadsheet (sheet.html): status column in status colours only */
+table.data tr.present td:nth-child(3) { color: var(--success-text); font-weight: 700; }
+table.data tr.absent td:nth-child(3) { color: var(--text-muted); }
 
 /* Projector layout - nothing may ever cover the QR (a half-hidden QR cannot be scanned).
    open + no panels -> big centered QR; open + panels (questions / poll) -> split screen:

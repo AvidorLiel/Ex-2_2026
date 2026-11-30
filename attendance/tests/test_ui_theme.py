@@ -273,3 +273,22 @@ def test_student_page_validates_pdf_before_submit():
 def test_assignment_empty_state_text():
     assert "עדיין אין מטלות בקורס. לחצו '➕ מטלה חדשה' כדי ליצור את הראשונה." in _read("plugins/homework.course.js")
     assert "ATT_FIELD_ERROR(" in _read("plugins/homework.course.js")
+
+
+# ---------------- D. tables: search, chips, sort, no horizontal scroll ----------------
+@pytest.mark.parametrize("src", ["lecturer.html", "sheet.html"])
+def test_long_tables_have_search_chips_sort_and_phone_cards(src):
+    html = _read(src)
+    for s in ("type=\"search\"", "כולם", "נוכחים", "נעדרים", "data-sort"):
+        assert s in html, (src, s)
+    assert "מתחת ל-80% נוכחות" in _read("lecturer.html")
+    css = _read("theme.css")
+    assert "table.data" in css and "position: sticky" in css and "@media (max-width: 700px)" in css
+    assert "white-space: nowrap" not in re.search(r"table\.data td[^{]*\{[^}]*\}", css).group(0)
+
+
+def test_no_page_forces_horizontal_scroll():
+    css = _read("theme.css") + _read("style.css")
+    assert "overflow-x: auto" not in css and "white-space: nowrap" not in css
+    for page in PAGES:
+        assert "white-space:nowrap" not in _read(page).replace(" ", "")

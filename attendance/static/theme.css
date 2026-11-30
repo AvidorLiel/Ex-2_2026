@@ -151,6 +151,11 @@ input.invalid, textarea.invalid, select.invalid { border-color: var(--danger); }
 .switch button[aria-checked="true"]::after { right: 28px; }
 .switch span { font-weight: 700; color: var(--text); }
 
+/* ---------- table tools: search + filter chips + count (one line on desktop, stacked on a phone) ---------- */
+.tools { display: grid; gap: 8px; grid-template-columns: 1fr; align-items: end; }
+@media (min-width: 700px) { .tools { grid-template-columns: 2fr 3fr 1fr; } }
+.tools .chips { margin: 0; }
+
 /* ---------- tables: sticky sky header, zebra rows, wrap (no horizontal scroll), cards on a phone ---------- */
 table.data { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .95rem; }
 table.data th { position: sticky; top: 0; z-index: 1; background: var(--sky-tint); color: var(--text);

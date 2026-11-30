@@ -26,11 +26,23 @@
     <p id="msg" class="muted"></p>
   </div>
 
-  <div class="card sheet-card">
-    <table class="sheet">
-      <thead><tr><th>#</th><th>שם הסטודנט</th><th>סטטוס</th><th>שעת סריקה</th><th>הערה</th></tr></thead>
+  <div class="card">
+    <div class="tools">
+      <div><label for="search">חיפוש לפי שם</label>
+        <input id="search" type="search" placeholder="הקלידו חלק מהשם"></div>
+      <div class="chips" role="group" aria-label="סינון">
+        <button class="chip" type="button" data-filter="all" aria-pressed="true">כולם</button>
+        <button class="chip" type="button" data-filter="present" aria-pressed="false">נוכחים</button>
+        <button class="chip" type="button" data-filter="absent" aria-pressed="false">נעדרים</button>
+      </div>
+      <p class="muted" id="shown"></p>
+    </div>
+    <table class="data" id="table">
+      <thead><tr><th style="width:3.5em">#</th><th data-sort="name">שם הסטודנט ⇅</th><th data-sort="status">סטטוס ⇅</th>
+        <th>שעת סריקה</th><th>הערה</th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
+    <p id="empty" class="hint hidden">אין סטודנטים שמתאימים לחיפוש או לסינון.</p>
   </div>
 </div>
 <script>
@@ -42,11 +54,48 @@
   const TRUST_TEXT = { GREEN: "✅ תקין", YELLOW: "⚠️ יש נוכחים שלא סרקו", RED: "🚨 חשד לזיוף נוכחות", UNKNOWN: "עדיין אין תמונה" };
   $("csvLink").href = `/api/sessions/${sid}/sheet.csv?key=${encodeURIComponent(key || "")}`;
 
-  function cell(tr, text) {          // textContent: names are never parsed as HTML
+  const LABELS = ["#", "שם", "סטטוס", "שעת סריקה", "הערה"];
+  function cell(tr, text, i) {       // textContent: names are never parsed as HTML
     const td = document.createElement("td");
     td.textContent = text;
+    td.dataset.label = LABELS[i];
     tr.appendChild(td);
   }
+  // Search / filter / sort happen on the page; the rows come from the server (AttendanceSheet).
+  let all = [], filter = "all", sortBy = "";
+  function draw() {
+    const q = $("search").value.trim();
+    let rows = all.filter((r) => (!q || r.name.includes(q)) &&
+      (filter === "all" || (filter === "present") === r.present));
+    if (sortBy === "name") rows = rows.slice().sort((a, b) => a.name.localeCompare(b.name, "he"));
+    if (sortBy === "status") rows = rows.slice().sort((a, b) => (b.present - a.present) || a.name.localeCompare(b.name, "he"));
+    const body = document.createElement("tbody");
+    body.id = "rows";
+    for (const row of rows) {
+      const tr = document.createElement("tr");
+      tr.className = row.present ? "present" : "absent";
+      [row.number, row.name, row.status, row.time, row.note].forEach((v, i) => cell(tr, v, i));
+      body.appendChild(tr);
+    }
+    $("rows").replaceWith(body);
+    $("shown").textContent = `${rows.length} מתוך ${all.length}`;
+    $("empty").classList.toggle("hidden", rows.length > 0 || !all.length);
+  }
+  $("search").oninput = draw;
+  document.querySelectorAll(".chip").forEach((b) => b.onclick = () => {
+    filter = b.dataset.filter;
+    document.querySelectorAll(".chip").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+    draw();
+  });
+  document.querySelectorAll("th[data-sort]").forEach((th) => {
+    th.tabIndex = 0;
+    th.onclick = th.onkeydown = (e) => {
+      if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+      sortBy = sortBy === th.dataset.sort ? "" : th.dataset.sort;      // second click = roster order again
+      document.querySelectorAll("th[data-sort]").forEach((x) => x.toggleAttribute("aria-sort", x === th && !!sortBy));
+      draw();
+    };
+  });
 
   // Every 3 s: the server builds the table (AttendanceSheet); this page only draws it.
   async function refresh() {
@@ -63,15 +112,8 @@
       $("trust").textContent = TRUST_TEXT[d.trust.level] +
         (d.trust.score !== null ? ` · ציון אמון ${d.trust.score}/100` : "") + " · " + d.trust.message +
         (d.trust.hint ? " · 📸 " + d.trust.hint : "");
-      const body = document.createElement("tbody");
-      body.id = "rows";
-      for (const row of d.rows) {
-        const tr = document.createElement("tr");
-        tr.className = row.present ? "present" : "absent";
-        [row.number, row.name, row.status, row.time, row.note].forEach((v) => cell(tr, v));
-        body.appendChild(tr);
-      }
-      $("rows").replaceWith(body);
+      all = d.rows;
+      draw();
       $("updated").textContent = "עודכן " + new Date().toLocaleTimeString("he-IL");
     } catch (e) {
       $("msg").textContent = "בעיית רשת – מנסה שוב...";
