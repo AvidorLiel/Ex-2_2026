@@ -116,7 +116,7 @@ This document follows the scope in the [SoW](SoW.md) §2:
 | **NFR-8** | Concurrency | The server runs threaded, and all database writes go through one lock, so simultaneous check-ins cannot break the duplicate rules. Target: a full class of 104 students checks in within 2 minutes. Measured: TBD. |
 | **NFR-9** | Portability | Python 3 + `pip install -r requirements.txt`. One SQLite file, no database server, no Docker. Runs on Windows, macOS and Linux. YOLO is an optional extra install. |
 | **NFR-10** | Maintainability | Thin HTTP layer (`app.py`) over core classes, each with a single responsibility. Strategy + Factory for headcount, so a provider can be added without changing other code. Dependencies are injected through `create_app(...)`. |
-| **NFR-11** | Testability | 223 automated pytest tests (unit + API integration + docs traceability) must pass before every commit. Time and the headcount model are injectable, so tests need no sleeping and no ML model. |
+| **NFR-11** | Testability | 250 automated pytest tests (unit + API integration + docs traceability) must pass before every commit. Time and the headcount model are injectable, so tests need no sleeping and no ML model. |
 | **NFR-12** | Demo reliability | Fallbacks need no internet or API key: manual headcount and OpenCV. Sessions survive a server restart because they are in SQLite, and the lecturer page restores the open lecture from browser storage. A recorded backup video of the flow is part of the demo plan (TBD). |
 
 ---

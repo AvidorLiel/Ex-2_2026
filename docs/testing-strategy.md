@@ -35,14 +35,14 @@
 | `attendance/tests/test_name_picker.py` | Mobile-safe name picker: normalize/match rules, JS parity, served page (see §6) | 28 |
 | `attendance/tests/test_public_url.py` | Join QR uses `PUBLIC_BASE_URL` via `GET /api/config`; lecturer page warns when opened via localhost (see §6) | 6 |
 | `attendance/tests/test_red_retake_hint.py` | RED trust level adds the retake-photo hint on the lecturer page and in the Excel summary (see §6) | 8 |
-| `attendance/tests/test_readme_links.py` | Every relative link in the root README exists, and README links every `docs/*.md` | 24 |
+| `attendance/tests/test_readme_links.py` | Every relative link in the root README exists, and README links every `docs/*.md` | 28 |
 | `attendance/tests/test_projector_network_error.py` | Projector: network / non-JSON / 5xx → "בעיית רשת – מנסה שוב...", "אין הרשאה" only for a JSON 403/404, message cleared after a good refresh, refresh when the tab becomes visible (see §6) | 6 |
-| `attendance/tests/test_online_sheet.py` | FR-15 online spreadsheet: `AttendanceSheet` rows/counts/CSV, sheet API + CSV download with admin key, sheet page (3 s refresh, CSV button), link from the lecturer page | 15 |
+| `attendance/tests/test_online_sheet.py` | FR-15 online spreadsheet: `AttendanceSheet` rows/counts/CSV, sheet API + CSV download with admin key, sheet page (3 s refresh, CSV button), link from the lecturer page | 13 |
 | `attendance/tests/test_homework_review_poc.py` | Feature 5 proof of concept (`tools/homework_review_poc.py`, not part of the web app): repo column found by content, URL parsing, file choice, GitHub + Gemini faked, key never in errors, grade clamped, anonymous report (Repo A/B/C) | 23 |
-| `attendance/tests/test_docs_traceability.py` | Docs traceability checks (from branch `feature/traceability-tests`) | 46 |
+| `attendance/tests/test_docs_traceability.py` | Docs traceability checks (from branch `feature/traceability-tests`) | 48 |
 
 **Measured result** (2026-11-30, Windows, Python venv, opencv-python 4.14.0):
-`21 + 6 + 33 + 14 + 6 + 10 + 28 + 6 + 8 + 24 + 6 + 15 + 46 = 223 tests → 223 passed, 0 xfailed` (`python -m pytest -q`).
+`21 + 6 + 33 + 14 + 6 + 10 + 28 + 6 + 8 + 28 + 6 + 13 + 23 + 48 = 250 tests → 250 passed, 0 xfailed` (`python -m pytest -q`).
 
 How to run:
 1. `cd attendance`
@@ -180,7 +180,7 @@ Planned approach if implemented: the same pattern as Feature 1. Unit tests per n
 
 | AC | Check | Result |
 |---|---|---|
-| AC-1 All automated tests pass | `python -m pytest -q` | 223 passed, 0 xfailed (incl. the 27 original tests) |
+| AC-1 All automated tests pass | `python -m pytest -q` | 250 passed, 0 xfailed (incl. the 27 original tests) |
 | AC-2 1 tap (saved name) / ≤3 taps (first time) | Manual on a phone | TBD |
 | AC-3 QR older than two periods rejected | `test_core.py::test_token_valid_now_and_in_grace_window` + manual | Automated: pass. Manual: TBD |
 | AC-4 Report with Summary/Attendance/Flags, every roster student | `test_core.py::test_report_has_all_students_and_status`, `test_fr_coverage.py::test_fr14_report_filename_rtl_and_summary_fields` + open the file | Automated: pass. Manual: TBD |

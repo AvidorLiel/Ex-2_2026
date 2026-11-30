@@ -36,8 +36,8 @@ The code is in `attendance/`.
 |---|---|---|
 | 2 | Students comment and raise suggestions in real time / offline | SRS FR-20..FR-22 |
 | 3 | On-the-spot KISS polls by the lecturer | SRS FR-23..FR-25 |
-| 4 | ML summary of a recorded class video | SRS FR-26..FR-28 |
-| 5 | LLM deep review of homework, including comparison to other students | SRS FR-29..FR-31 |
+| 4 | ML summary of a recorded class video | SRS FR-26..FR-28 + proof of concept: `docs/feature4-video-summary-analysis.md` |
+| 5 | LLM deep review of homework, including comparison to other students | SRS FR-29..FR-31 + proof of concept: `docs/feature5-homework-poc.md`, `attendance/tools/homework_review_poc.py` |
 
 ### 2.3 Out of scope
 - Integration with Moodle, Zoom, Meet, Google Classroom or "מידע אישי" (Ariel University's student portal) (assignment guideline 1).
@@ -58,11 +58,11 @@ These map the 12 "To Do" items of the assignment.
 | 3 | Tools report (tested in real life) | `docs/tools-report.md` | Done |
 | 4 | SoW | `docs/SoW.md` (this document) | Done |
 | 5 | SRS | `docs/SRS.md` | Done |
-| 6 | Main use cases (client stories) | `docs/use-cases.md` | Done |
+| 6 | Main use cases (client stories) | `docs/use-cases.md` (use cases + client stories) | Done |
 | 7 | Main software components | `docs/components.md` | Done |
 | 8 | Class diagrams and sequence diagrams | `docs/diagrams.md` (Mermaid) | Done |
 | 9 | Testing strategy (per class) | `docs/testing-strategy.md` + `attendance/tests/` | Done |
-| 10 | KISS demo web application | `attendance/` (Flask + SQLite) | Done |
+| 10 | KISS demo web application | `attendance/` (Flask + SQLite; Excel + live online spreadsheet) | Done |
 | 11 | 10-minute demo in class | `docs/demo-script.md` + the live demo | Done |
 | 12 | Conclusion and results | `docs/conclusion.md` | Done |
 
@@ -78,7 +78,7 @@ The attendance module and this documentation are the final deliverable. The exac
 | Milestone | Status |
 |---|---|
 | Alternative architectures explored; KISS module selected | Done |
-| Attendance MVP implemented; 223 automated tests passing | Done |
+| Attendance MVP implemented; 250 automated tests passing | Done |
 | SoW and SRS | Done |
 | Use cases, components, diagrams, testing strategy | Done |
 | Real-life tools tests (phones, headcount models, tunnel) | Planned |
@@ -98,7 +98,7 @@ The attendance module and this documentation are the final deliverable. The exac
 ## 7. Acceptance criteria
 | ID | Criterion | How it is verified |
 |---|---|---|
-| AC-1 | All automated tests pass (`python -m pytest`: 223 passed) | Run the tests |
+| AC-1 | All automated tests pass (`python -m pytest`: 250 passed) | Run the tests |
 | AC-2 | A student whose name is already saved on the phone checks in with **1 tap** ("Scan") plus pointing the camera. A first-time student needs at most **3 taps**: open the link, pick a name, tap Scan. | Manual test on a phone: TBD |
 | AC-3 | A QR code older than two periods (more than 20 s with the default setting) is rejected | Automated test + manual |
 | AC-4 | The report downloads as `.xlsx` with the sheets Summary, Attendance and Flags. The Attendance sheet lists **every roster student** as present or absent. | Automated test + open the file |
