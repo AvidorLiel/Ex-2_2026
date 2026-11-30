@@ -23,6 +23,8 @@ This report lists the tools used to build and demo Feature 1 (Smart Verifiable A
 | 9 | Claude Code | AI coding assistant, with a human in the loop | Used |
 | 10–11 | Real-device testing | Found two bugs that automated tests did not find | Both fixed |
 | 12 | Docker / Postgres / Redis / React prototype | Full-platform alternative architecture | Rejected (KISS) |
+| 13 | GitHub REST API + Gemini (POC) | Feature 5: LLM review of 3 real homework repos | Works (5–8 s per repo); grades not usable as grades |
+| 14 | Gemini (POC) on the lecturer's Zoom summary | Feature 4: restructure a class summary into our designed format | Works (8.2 s); cannot recover what the summary lost |
 
 ---
 
@@ -163,7 +165,7 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 
 **How we tested it.** Test files in `attendance/tests/`: `test_core.py` (unit), `test_api.py` (integration through the Flask test client), `test_fr_coverage.py` (FR coverage), `test_robustness.py` (regressions for found bugs), `test_compare_headcount.py`, `test_gemini_latency.py`, `test_name_picker.py`, and `test_docs_traceability.py`. The docs traceability tests check that every SRS FR id appears in the testing strategy, every use case cites a real FR, every core class appears in the diagrams, and every SoW row marked "Done" points to a file that exists. Tests run offline: Gemini's HTTP call and the YOLO module are faked, and time is injected.
 
-**Real result.** `python -m pytest -q` → **223**.
+**Real result.** `python -m pytest -q` → **250**.
 
 **Decision.** Used. All tests must pass before every commit.
 
@@ -207,3 +209,53 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 **Why rejected** (SoW §9): it is **heavy** (6 Docker services, Postgres, Redis, MinIO, React) and **over-scoped** (GPS, Moodle sync, a QR that refreshes every 500 ms). This conflicts with KISS and with "no Moodle integration".
 
 **Decision.** Rejected in favour of the KISS module (Flask + SQLite, Python only). The prototype is kept in the repository unchanged (`backend/`, `frontend/`, `docker-compose*.yml`) as the alternative considered.
+
+## 13. Proof of concept: LLM homework review (feature 5)
+
+**Purpose.** Test the designed feature 5 (SRS FR-29..FR-31) on the real Ex1 repositories the lecturer shared in the
+course Q&A. Details: [feature5-homework-poc.md](feature5-homework-poc.md).
+
+**Alternatives considered.** Uploading files by hand; cloning repos with git. We used the GitHub REST API + raw files
+(no clone, no install) and the Gemini model we already use for the headcount.
+
+**How we tested it.** `attendance/tools/homework_review_poc.py` (not part of the web app). 23 automated tests with faked
+GitHub and Gemini (TDD), then one real run on 2026-11-30 with `gemini-3.5-flash-lite`, thinking `high`: the first 3
+public repos from the lecturer's list, README + up to 5 small source files each, one review call per repo + one
+comparison call. Privacy: only the GitHub-link column of the list is read (the list has student emails and stays
+git-ignored); repos are reported as Repo A/B/C.
+
+**Real result.**
+
+| Repo | Fetch (s) | Gemini review (s) | Suggested grade (unofficial) |
+|---|---|---|---|
+| Repo A | 5.31 | 8.2 | 96 |
+| Repo B | 5.84 | 5.7 | 96 |
+| Repo C | 6.2 | 5.1 | 97 |
+
+Comparison call 5.0 s; whole run 42.6 s. The reviews are specific (duplicated logic, broad `except Exception:`, magic
+numbers, missing boundary tests), but the grades do not separate the students (96/96/97), and the 5-file / 6,000-character
+limit showed (a missing test file and our own truncation were reported as issues).
+
+**Decision.** Keep feature 5 as designed + proof of concept. The LLM review is useful as feedback for the lecturer; the
+suggested grade is only a hint and needs a points rubric calibrated by the lecturer.
+
+## 14. Proof of concept: class summary (feature 4)
+
+**Purpose.** Test the designed feature 4 (SRS FR-26..FR-28). We have no recording or transcript, only the lecturer's
+example of a Zoom automatic summary. Details: [feature4-video-summary-analysis.md](feature4-video-summary-analysis.md).
+
+**Alternatives considered.** The Zoom AI summary as is (the lecturer's example); our designed pipeline (transcript → LLM
+→ structured summary + teaching feedback).
+
+**How we tested it.** (1) Compared the Zoom summary with six things a lecturer needs (topics, student questions, unclear
+points, pacing, action items, teaching feedback). (2) One real Gemini call (`gemini-3.5-flash-lite`, thinking `high`,
+2026-11-30) to restructure the same summary into our designed headings, with the rule "write *not in the source* instead
+of guessing".
+
+**Real result.** The Zoom summary fully covers 2 of the 6 needs (topics, action items) and pacing only partly; student
+questions, unclear points and teaching feedback are missing. Gemini answered in 8.2 s with all headings; the three
+headings with no support in the source say "not in the source" – nothing was invented, and nothing more could be
+recovered.
+
+**Decision.** Keep feature 4 as designed + proof of concept. A useful summary needs the full transcript as input, not a
+summary.

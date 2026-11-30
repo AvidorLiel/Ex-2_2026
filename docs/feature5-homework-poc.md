@@ -116,9 +116,9 @@ Short version of the reviews (the model's words, shortened):
 
 | Designed requirement | What the POC already does | What is still needed |
 |---|---|---|
-| FR-29: the lecturer provides submissions (repo URLs or files) and a short rubric | Reads repo URLs from the lecturer's CSV; the rubric is fixed in the code | Upload page for the CSV / files; rubric editable by the lecturer |
-| FR-30: per-submission LLM review against the rubric (strengths, issues, suggestions) | One Gemini call per repo, JSON with correctness, design/OOP, clarity, tests, suggestions, summary | Run behind the lecturer's admin key; store reviews only for the lecturer |
-| FR-31: comparison table across submissions, Excel export, reviews shown only to the lecturer | Comparison call (common strengths, recurring mistakes); Markdown table with timing and grades | Similar-solution detection; Excel export with `openpyxl` (same approach as the attendance report); access control |
+| FR-29: the lecturer provides submissions (repo URLs or files) and a short rubric; a student can submit their own work | Reads repo URLs from the lecturer's CSV; the rubric is fixed in the code | Upload page for the CSV / files; a student submission page (name from the roster); rubric editable by the lecturer |
+| FR-30: per-submission LLM review against the rubric (strengths, issues, suggestions) | One Gemini call per repo, JSON with correctness, design/OOP, clarity, tests, suggestions, summary | Store each review with its submission; run behind the lecturer's admin key or the student's private link |
+| FR-31: comparison across submissions; the lecturer sees all reviews + the identified comparison (Excel export); each student sees their own review + an anonymized class comparison | Comparison call (common strengths, recurring mistakes); the report is already anonymous (Repo A/B/C, no names, no URLs), which is the form a student would see | Score distribution and "where my work stands" for each student; similar-solution detection; Excel export with `openpyxl`; access control (admin key for the lecturer, private per-student link) |
 
 In the design, the reviewer would be a replaceable interface (like `HeadcountService` with its Strategy pattern), so
 Gemini could be swapped for another model without changing the rest. The POC keeps `call_gemini` as one function that

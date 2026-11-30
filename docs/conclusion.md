@@ -18,7 +18,7 @@ The 12 items mirror the deliverables table in the [SoW](SoW.md) §3.
 | 3 | Tools report (tested in real life) | [tools-report.md](tools-report.md) | Done |
 | 4 | SoW | [SoW.md](SoW.md) | Done |
 | 5 | SRS | [SRS.md](SRS.md) | Done |
-| 6 | Main use cases | [use-cases.md](use-cases.md) | Done |
+| 6 | Main use cases (client stories) | [use-cases.md](use-cases.md) (UC-1..UC-12 + 25 client stories) | Done |
 | 7 | Main software components | [components.md](components.md) | Done |
 | 8 | Class diagrams and sequence diagrams | [diagrams.md](diagrams.md) | Done |
 | 9 | Testing strategy (per class) | [testing-strategy.md](testing-strategy.md) + `attendance/tests/` | Done |
@@ -26,7 +26,7 @@ The 12 items mirror the deliverables table in the [SoW](SoW.md) §3.
 | 11 | 10-minute demo in class | [demo-script.md](demo-script.md) + the live demo | Done (script); live demo date TBD |
 | 12 | Conclusion and results | this document | Done |
 
-Requirements coverage: feature 1 (Smart Verifiable Attendance, FR-1..FR-15) is implemented and every FR is mapped to automated tests in the [testing strategy](testing-strategy.md). Features 2-5 (FR-20..FR-31) are designed only.
+Requirements coverage: feature 1 (Smart Verifiable Attendance, FR-1..FR-15) is implemented and every FR is mapped to automated tests in the [testing strategy](testing-strategy.md). Features 2-5 (FR-20..FR-31) are designed only. Features 4 and 5 also have a proof of concept with real results: [feature 4 analysis](feature4-video-summary-analysis.md) (Gemini restructuring of the lecturer's Zoom summary, 8.2 s) and [feature 5 POC](feature5-homework-poc.md) (LLM review of 3 real homework repos, 5–8 s per repo). The online/offline spreadsheet of the main feature is covered by FR-15 (live online sheet + CSV) and FR-14 (Excel).
 
 ---
 
@@ -36,7 +36,7 @@ Requirements coverage: feature 1 (Smart Verifiable Attendance, FR-1..FR-15) is i
 - **Anti-fraud rules:** one check-in per student and per device per lecture; rejected attempts are kept as flags in the report. The QR token lives 10-20 s and is plain text (`ATT:<session>:<token>`), not a URL.
 - **KISS architecture:** Flask + one SQLite file, plain HTML/JS pages, no Docker, no database server. Runs with `pip install -r requirements.txt` and `python app.py`.
 - **Strategy pattern for the headcount** made it easy to measure three models on the same photos and switch the default by configuration only.
-- **TDD and traceability:** 223 automated tests pass, including tests that keep the SRS, testing strategy, diagrams, SoW and README consistent with each other and with the code.
+- **TDD and traceability:** 250 automated tests pass, including tests that keep the SRS, testing strategy, diagrams, SoW and README consistent with each other and with the code.
 - **Public URL support:** `PUBLIC_BASE_URL` in `attendance/.env` makes the projector's join QR and printed URL point to the https tunnel address (`GET /api/config`); otherwise the page's own origin is used. The lecturer page warns when it is opened via `localhost` and no public URL is set ("סטודנטים לא יוכלו להיכנס דרך localhost – פתחו דרך כתובת ה-https").
 - **RED retake hint:** when the trust level is RED, the lecturer page and the Excel Summary sheet add "ייתכן שהספירה מהתמונה חסרה – מומלץ לצלם שוב מזווית שרואים את כל השורות", because a RED can come from an undercount in the photo, not only from fraud.
 
@@ -113,7 +113,7 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 
 ## 6. Future work
 
-- **Features 2-5** (designed only, [SRS](SRS.md) FR-20..FR-31): student comments (FR-20..FR-22), live polls (FR-23..FR-25), ML summary of a recorded class video (FR-26..FR-28), LLM homework review and comparison (FR-29..FR-31).
+- **Features 2-5** ([SRS](SRS.md) FR-20..FR-31): student comments (FR-20..FR-22) and live polls (FR-23..FR-25) are designed only; ML summary of a recorded class video (FR-26..FR-28) and LLM homework review and comparison (FR-29..FR-31) are **designed + proof of concept**. Next steps for them: a real class transcript; a points rubric calibrated by the lecturer, more repos, Excel export of the comparison.
 - **"Add student" button for the lecturer**, so a student who is not on the roster can be added during the lecture without editing the CSV.
 - **YOLO with a larger model** (instead of YOLOv8n), to check whether an offline counter can become accurate enough to serve as a real fallback when there is no internet.
 - Finish the open real-life tests: Phone 2 (Sagi), more iPhones, and the rehearsal items marked "not recorded" (campus Wi-Fi rehearsal done 2026-11-30).

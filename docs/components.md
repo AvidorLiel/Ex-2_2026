@@ -78,7 +78,7 @@ The admin key is accepted in the `X-Admin-Key` header or the `?key=` query param
 | 2 Comments | `CommentBoard` + comments table; section on scan page and lecturer page | Store short anonymous comments per session; list newest first; extra report sheet | Session id, join QR, admin key, ReportGenerator | FR-20..FR-22 |
 | 3 Polls | `PollManager` + polls/votes tables; poll panel on lecturer, projector and scan pages | One active poll per session, 2–4 options, one vote per device, live counts, results in report | Device id (as in FR-7), admin key, live polling | FR-23..FR-25 |
 | 4 Video summary | `TranscriptSummarizer` (Strategy interface, e.g. a Gemini implementation) | Transcript upload (`.vtt`/`.txt`) → structured summary → Markdown/text download; transcript not stored | Strategy + factory as in `build_counter` | FR-26..FR-28 |
-| 5 Homework review | `HomeworkReviewer` (Strategy interface) + comparison report | Review each submission against a rubric; comparison table exported to Excel; lecturer only | Strategy pattern, openpyxl as in ReportGenerator, admin key | FR-29..FR-31 |
+| 5 Homework review | `HomeworkReviewer` (Strategy interface) + comparison report + student result page | Review each submission against a rubric (submitted by the lecturer, or by a student for their own work); identified comparison table exported to Excel for the lecturer; each student sees only their own review + an anonymized class comparison through a private per-student link (random token, like the admin key) | Strategy pattern, openpyxl as in ReportGenerator, admin key, Roster | FR-29..FR-31 |
 
 ## 6. Alternative architecture considered: Sagi's platform prototype (Docker/Postgres/React) – why rejected (KISS)
 

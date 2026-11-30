@@ -21,8 +21,8 @@ Attendance shows the problem clearly: calling out names wastes class time, a pap
 **Designed only (in the documents, not implemented)** - [SRS](docs/SRS.md) FR-20..FR-31:
 - Feature 2: student comments and suggestions, real time / offline.
 - Feature 3: on-the-spot lecturer polls.
-- Feature 4: ML summary of a recorded class video.
-- Feature 5: LLM review of homework, including comparison between students.
+- Feature 4: ML summary of a recorded class video - **+ proof of concept** ([analysis](docs/feature4-video-summary-analysis.md)).
+- Feature 5: LLM review of homework, including comparison between students - **+ proof of concept** on 3 real repos ([POC](docs/feature5-homework-poc.md), `attendance/tools/homework_review_poc.py`).
 
 **Out of scope**
 - No integration with Moodle, Zoom, or the university's "מידע אישי" student portal.
@@ -73,7 +73,7 @@ Real class roster: `attendance/roster/students.csv` (one column `name`); start f
 |---|---|
 | [SoW](docs/SoW.md) | Statement of Work: scope, deliverables, risks, alternatives |
 | [SRS](docs/SRS.md) | Requirements FR/NFR, threats and mitigations, features 2-5 designed only |
-| [Use cases](docs/use-cases.md) | UC-1..UC-7 implemented, UC-8..UC-11 designed only |
+| [Use cases](docs/use-cases.md) | UC-1..UC-7 + UC-12 implemented, UC-8..UC-11 designed only; 25 client stories |
 | [Components](docs/components.md) | Main software components |
 | [Diagrams](docs/diagrams.md) | Class, sequence and deployment diagrams (Mermaid) |
 | [Testing strategy](docs/testing-strategy.md) | Per-class testing, FR → tests mapping |
@@ -87,7 +87,7 @@ Real class roster: `attendance/roster/students.csv` (one column `name`); start f
 
 ## Tests
 
-223 automated pytest tests (unit, API integration, robustness, docs traceability, README links):
+250 automated pytest tests (unit, API integration, robustness, docs traceability, README links):
 
 ```
 cd attendance

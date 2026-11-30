@@ -51,7 +51,7 @@
     scans > heads + tol → RED, heads > scans + tol → YELLOW, else GREEN.
   - `core/report.py` ReportGenerator — Excel (Hebrew, RTL): Summary / Attendance / Flags.
   - `app.py` Flask routes; `static/` lecturer.html, projector.html, scan.html.
-  - `tests/` — 223 pytest tests (must stay green).
+  - `tests/` — 250 pytest tests (must stay green).
 - Phones need HTTPS for the camera → use cloudflared everywhere (not ngrok):
   `winget install --id Cloudflare.cloudflared`, then `cloudflared tunnel --url http://localhost:5000`.
 
@@ -82,7 +82,7 @@
 
 ## Status checklist (update this list as work is done)
 - [x] `attendance/` exists in the repo, venv created, `pip install -r requirements.txt`
-- [x] `python -m pytest` in `attendance/` → 27 passed (now 223 after the online sheet, 2026-11-30)
+- [x] `python -m pytest` in `attendance/` → 27 passed (now 250 after online sheet + POCs, 2026-11-30)
 - [x] Server runs: `python app.py` → http://localhost:5000
 - [x] Real roster placed in `attendance/roster/students.csv` (104 names) + git-ignored
       (fake sample list committed as `roster/students.example.csv`)
@@ -105,6 +105,8 @@
 - [x] docs/demo-script.md (10 minutes + backup plan: recorded video)
 - [x] docs/conclusion.md
 - [x] docs/headcount-results.md; fix/public-url (PUBLIC_BASE_URL) + fix/red-retake-hint merged
+- [x] Gap closing (2026-11-30): FR-15 online sheet, feature 5 homework POC, feature 4 analysis,
+      client stories. attendance/sample_homework/ + sample_video/ are git-ignored (student emails).
 - [x] Root README.md rewritten (problem, scope, how to run, links to docs)
 - [x] Final merge + push of main (2026-11-30, with Liel's OK)
 - [x] Submission via the course form (Liel); SoW row 2 Done

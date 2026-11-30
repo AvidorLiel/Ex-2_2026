@@ -96,9 +96,9 @@ This document follows the scope in the [SoW](SoW.md) §2:
 **Feature 5: LLM homework review**
 | ID | Requirement |
 |---|---|
-| FR-29 | The lecturer provides a list of submissions (repository URLs or uploaded files) and a short rubric. |
+| FR-29 | The lecturer provides a list of submissions (repository URLs or uploaded files) and a short rubric. A student can also submit their own repository URL or files for a review against the lecturer's rubric (the student picks their name from the roster, as in check-in). |
 | FR-30 | For each submission, the system produces an LLM review against the rubric: strengths, issues, suggestions. |
-| FR-31 | The system produces a comparison table across submissions (rubric scores side by side, similar solutions highlighted). The lecturer can export it as an Excel file. Reviews are shown only to the lecturer. |
+| FR-31 | The system produces a comparison across submissions (rubric scores side by side, similar solutions highlighted). Visibility: the **lecturer** sees all reviews and the identified comparison table and can export it as an Excel file; each **student** sees only their **own** review plus an **anonymized class comparison** (rubric score distribution, common strengths, recurring mistakes, where their work stands) with no other student's name, review or code. |
 
 ---
 
@@ -116,7 +116,7 @@ This document follows the scope in the [SoW](SoW.md) §2:
 | **NFR-8** | Concurrency | The server runs threaded, and all database writes go through one lock, so simultaneous check-ins cannot break the duplicate rules. Target: a full class of 104 students checks in within 2 minutes. Measured: TBD. |
 | **NFR-9** | Portability | Python 3 + `pip install -r requirements.txt`. One SQLite file, no database server, no Docker. Runs on Windows, macOS and Linux. YOLO is an optional extra install. |
 | **NFR-10** | Maintainability | Thin HTTP layer (`app.py`) over core classes, each with a single responsibility. Strategy + Factory for headcount, so a provider can be added without changing other code. Dependencies are injected through `create_app(...)`. |
-| **NFR-11** | Testability | 223 automated pytest tests (unit + API integration + docs traceability) must pass before every commit. Time and the headcount model are injectable, so tests need no sleeping and no ML model. |
+| **NFR-11** | Testability | 250 automated pytest tests (unit + API integration + docs traceability) must pass before every commit. Time and the headcount model are injectable, so tests need no sleeping and no ML model. |
 | **NFR-12** | Demo reliability | Fallbacks need no internet or API key: manual headcount and OpenCV. Sessions survive a server restart because they are in SQLite, and the lecturer page restores the open lecture from browser storage. A recorded backup video of the flow is part of the demo plan (TBD). |
 
 ---
