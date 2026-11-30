@@ -17,6 +17,8 @@ Ex2, Introduction to Software Engineering (OOP / OOD), Ariel University.
 
 ## Screenshots
 
+[🎬 סרטון הדרכה (93 שניות): attendance/tutorial_video/tutorial.mp4](attendance/tutorial_video/tutorial.mp4)
+
 All screenshots use an invented demo roster (no real students).
 
 | Projector (rotating QR + poll + questions) | Phone check-in |
