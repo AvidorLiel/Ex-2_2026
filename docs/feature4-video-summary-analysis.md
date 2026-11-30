@@ -20,7 +20,7 @@
 | Action items / homework | **Yes** | A clear "Next steps" list: lecturer (upload Task 4 materials, remove the ID column from Task 2 materials, publish the Task 2 deadline, schedule a Task 4 demo) and students (Task 2 scope with happy/edge cases; Task 4 simulator, control loop, overlay video, CSV, report). |
 | Teaching feedback for the lecturer | **No** | It describes *what* was said, not *how* it was taught (pace, clarity, engagement, interaction). |
 
-**Quality problems seen in the source:**
+**Quality problems of the automatic Zoom summary (errors of the AI summarizer, not of the class):**
 - **Inconsistent numbering:** one section lists five tasks with different numbers (e.g. "Task 4" = reviewing student submissions, "Task 5" = autonomous car), while the rest calls the car project Task 4.
 - **Name and gender errors:** the lecturer's name is spelled three different ways, and the Hebrew switches between male and female verb forms for the same person.
 - **Machine-translation artefacts**, e.g. "פתרון פשוט וקושי" ("a simple and hard solution") where "simple" was clearly meant.
