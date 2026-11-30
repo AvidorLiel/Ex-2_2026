@@ -23,9 +23,9 @@ ROSTER = ["דנה כהן", "יוסי לוי"]
 
 # ---------------- 3. deadline rules (core) ----------------
 @pytest.mark.parametrize("deadline, error", [
-    ("2026-11-29", "מועד ההגשה חייב להיות בעתיד"),
-    ("2026-11-30T11:59", "מועד ההגשה חייב להיות בעתיד"),
-    ("2027-12-01", "מועד ההגשה יכול להיות עד שנה קדימה"),
+    ("2026-11-29", "היום שבחרת (29/11/2026) כבר עבר. היום 30/11/2026."),
+    ("2026-11-30T11:59", "השעה שבחרת (11:59) כבר עברה. השעה עכשיו 12:00 – יש לבחור שעה מאוחרת יותר."),
+    ("2027-12-01", "המועד שבחרת רחוק מדי. אפשר לבחור עד שנה קדימה – עד 30/11/2027."),
     ("2026-11-30", None),            # today, end of day
     ("2026-11-30T12:30", None),
     ("2027-11-30", None),            # exactly one year ahead (end of that day)
@@ -78,14 +78,14 @@ def _checkin(c, lec, name, device):
 
 
 @pytest.mark.parametrize("deadline, msg", [
-    ("2020-01-01", "מועד ההגשה חייב להיות בעתיד"),
-    ((datetime.now(IL) + timedelta(days=400)).strftime("%Y-%m-%d"), "מועד ההגשה יכול להיות עד שנה קדימה")])
+    ("2020-01-01", f"השנה שבחרת (2020) כבר עברה. אפשר לבחור מ-{datetime.now(IL).year} ואילך."),
+    ((datetime.now(IL) + timedelta(days=400)).strftime("%Y-%m-%d"), "המועד שבחרת רחוק מדי. אפשר לבחור עד שנה קדימה")])
 def test_api_rejects_bad_deadline(app, deadline, msg):
     c = app.test_client()
     d = c.post("/api/courses", json={"name": "x"}).get_json()
     r = c.post(f"/api/courses/{d['course_id']}/assignments", headers={"X-Course-Key": d["course_key"]},
                json={"title": "t", "criteria": "c", "deadline": deadline})
-    assert r.status_code == 400 and r.get_json()["error"] == msg
+    assert r.status_code == 400 and r.get_json()["error"].startswith(msg)
 
 
 def test_late_submission_marked_for_lecturer_and_in_excel(app, monkeypatch):
@@ -148,4 +148,4 @@ def test_course_plugin_builds_student_links_from_public_base_url(app):
     assert 'fetch("/api/config")' in js and re.search(r"public_base_url\s*\|\|\s*location\.origin", js)
     assert "location.origin}/homework" not in js            # the old localhost bug
     assert "העתק קישור" in js and "QRCode" in js
-    assert re.search(r"\.min\s*=", js) and re.search(r"\.max\s*=", js) and "datetime-local" in js
+    assert re.search(r"\.min\s*=", js) and re.search(r"\.max\s*=", js) and '"date")' in js and '"time")' in js

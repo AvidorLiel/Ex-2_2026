@@ -228,7 +228,7 @@ def test_past_deadline_cannot_be_created(client):
     """Changed in fix/homework-links: past deadlines are rejected (late submissions are marked)."""
     cid, h = _course(client)
     r = _assignment(client, cid, h, deadline=PAST)
-    assert r.status_code == 400 and r.get_json()["error"] == "מועד ההגשה חייב להיות בעתיד"
+    assert r.status_code == 400 and r.get_json()["error"].startswith("השנה שבחרת (2020) כבר עברה.")
 
 
 def test_resubmit_after_review_is_rejected(setup):
@@ -329,10 +329,10 @@ def test_mine_only_from_same_device_and_anonymized(setup):
     r = c.get(f"/api/homework/{aid}/mine", query_string={"name": "דנה כהן", "device_id": "dev-דנה כהן"})
     assert r.status_code == 200
     d = r.get_json()
-    assert d["review"]["summary"] == "סיכום S1" and d["comparison"]["rank_text"] == "3 מתוך 3"
-    assert d["comparison"]["common_strengths"] == ["README ברור"]
-    assert d["comparison"]["recurring_mistakes"] == ["אין בדיקות"]
-    assert sum(d["comparison"]["distribution"].values()) == 3
+    # fix/homework-v2: never the exact rank; class comparison only from 5 reviewed submissions
+    assert d["review"]["summary"] == "סיכום S1" and "rank" not in d["comparison"]
+    assert d["comparison"]["band"] == "" and d["comparison"]["message"] == "ההשוואה לכיתה תוצג כשיהיו לפחות 5 הגשות"
+    assert "distribution" not in d["comparison"]
     body = r.get_data(as_text=True)
     body_text = json.dumps(d, ensure_ascii=False)
     for bad in ("יוסי לוי", "מאיה ישראלי", "owneryossi", "ownermaya", "github.com/owner",

@@ -445,6 +445,16 @@ The earlier POC is kept in docs/feature5-homework-poc.md.
 - Given the comparison, then it contains no other student's name, review or code.
 - Links: UC-11; FR-31. Status: Implemented.
 
+**CS-28 Submit a PDF or a text answer.** As a student, I want to submit my homework as a PDF (or a free-text answer) when the lecturer chose that type, so that handwritten or math solutions can be reviewed too.
+- Given an assignment of type PDF, when I upload a real PDF up to 10 MB, then it is accepted; an empty or corrupted file shows "הקובץ לא נקרא, נסו לשמור אותו מחדש".
+- Given a PDF that cannot be read, then my review says so and does not invent content.
+- Links: UC-11; FR-29, FR-30. Status: Implemented.
+
+**CS-29 Manage assignments safely.** As a lecturer, I want clear deadline messages, a duplicate-title warning and the option to close or delete an assignment, so that I do not publish wrong assignments.
+- Given a deadline in the past or more than a year ahead, then I see the exact reason (e.g. "השעה שבחרת (10:00) כבר עברה...") under the field and from the server.
+- Given "סגור מטלה", then students cannot submit any more; "מחק מטלה" asks for confirmation and removes the submissions and uploaded files.
+- Links: UC-11; FR-29. Status: Implemented.
+
 ### Story traceability
 
 | Story | Role | Use case | FR | Status |
@@ -476,3 +486,5 @@ The earlier POC is kept in docs/feature5-homework-poc.md.
 | CS-25 | Student | UC-11 | FR-31 | Implemented |
 | CS-26 | Lecturer | UC-13 | FR-16 | Implemented |
 | CS-27 | Lecturer | UC-13 | FR-16 | Implemented |
+| CS-28 | Student | UC-11 | FR-29, FR-30 | Implemented |
+| CS-29 | Lecturer | UC-11 | FR-29 | Implemented |
