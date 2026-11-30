@@ -292,7 +292,55 @@ classDiagram
 <!-- FEATURE-DIAGRAM: summary (feature/lecture-summary) -->
 
 
-<!-- FEATURE-DIAGRAM: homework (feature/homework-review) -->
+#### Homework review (FR-29..FR-31)
+
+The lecturer creates an assignment in a course; students submit a public GitHub repo on
+`/homework/<aid>`. `HomeworkReviewer` makes one Gemini review per submission and ONE listwise
+ranking call over anonymized labels S1..Sn (no names, URLs or GitHub owners in any prompt).
+
+```mermaid
+classDiagram
+    class HomeworkRepository {
+      +create_assignment(course_id, title, criteria, deadline) Assignment
+      +assignments(course_id) list
+      +submit(aid, name, device_id, repo_url, text) Submission
+      +submissions(aid) list
+      +save_review(submission)
+      +student_view(assignment, mine, all) dict
+    }
+    class HomeworkReviewer {
+      +review(repo, assignment) list
+      -_rank(...)
+    }
+    class Assignment {
+      +id
+      +course_id
+      +title
+      +criteria
+      +deadline
+      +comparison
+    }
+    class Submission {
+      +name
+      +device_id
+      +repo_url
+      +status
+      +review
+      +rank
+      +reason
+    }
+    class HomeworkError {
+      +code
+      +status
+    }
+    HomeworkRepository ..> Assignment : stores
+    HomeworkRepository ..> Submission : stores
+    HomeworkRepository ..> HomeworkError : raises
+    HomeworkReviewer ..> HomeworkRepository : reads / saves
+    HomeworkReviewer ..> LLM : generate_json (core/llm.py)
+    HomeworkReviewer ..> GitHub : fetch_repo (POC)
+    FeatureContext --> HomeworkRepository : homework.repo
+```
 
 
 ## 2. Sequence diagram - student check-in

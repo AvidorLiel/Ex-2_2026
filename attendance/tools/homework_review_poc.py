@@ -87,8 +87,8 @@ def repo_urls(csv_path) -> list:
 
 
 # ---------------- choosing and fetching files ----------------
-def select_files(tree):
-    """Root README + up to MAX_SOURCE_FILES small source files (shallow paths first)."""
+def select_files(tree, max_files=MAX_SOURCE_FILES):
+    """Root README + up to max_files small source files (shallow paths first)."""
     blobs = [t for t in tree if t.get("type") == "blob"]
     readme = next((t["path"] for t in blobs if t["path"].lower() in ("readme.md", "readme.txt", "readme")), None)
     sources = [t for t in blobs
@@ -97,7 +97,7 @@ def select_files(tree):
     sources.sort(key=lambda t: (t["path"].count("/"), t["path"]))
     # "tests" is in the rubric, so one test file (if any) is always included.
     tests = [t for t in sources if "test" in t["path"].lower()]
-    chosen = tests[:1] + [t for t in sources if t not in tests[:1]][:MAX_SOURCE_FILES - len(tests[:1])]
+    chosen = tests[:1] + [t for t in sources if t not in tests[:1]][:max_files - len(tests[:1])]
     return readme, sorted(t["path"] for t in chosen)
 
 
@@ -105,7 +105,7 @@ def _truncate(text: str) -> str:
     return text if len(text) <= MAX_FILE_CHARS else text[:MAX_FILE_CHARS] + "\n... [truncated]"
 
 
-def fetch_repo(owner, repo, get=requests.get, label="", token=None):
+def fetch_repo(owner, repo, get=requests.get, label="", token=None, max_files=MAX_SOURCE_FILES):
     """README + chosen source files of a PUBLIC repo, or None (missing / private / error)."""
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "homework-review-poc"}
     if token:
@@ -120,7 +120,7 @@ def fetch_repo(owner, repo, get=requests.get, label="", token=None):
                    headers=headers, timeout=20)
         if tree.status_code != 200:
             return None
-        readme_path, sources = select_files(tree.json().get("tree", []))
+        readme_path, sources = select_files(tree.json().get("tree", []), max_files)
 
         def raw(path):
             r = get(RAW.format(owner=owner, repo=repo, branch=branch, path=path), timeout=20)
