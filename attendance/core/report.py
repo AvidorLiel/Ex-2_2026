@@ -70,6 +70,8 @@ class ReportGenerator:
             ("הסבר", trust.message),
             ("התראות חשודות", len(flags)),
         ]
+        if trust.hint:  # RED: the photo may have missed people -> suggest a retake
+            rows.insert(rows.index(("הסבר", trust.message)) + 1, ("המלצה", trust.hint))
         for i, (k, v) in enumerate(rows, start=3):
             ws.cell(row=i, column=1, value=k).font = Font(bold=True)
             ws.cell(row=i, column=2, value=v)

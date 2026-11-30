@@ -175,7 +175,8 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
             "course": s.course, "closed": s.closed, "scans": len(regs),
             "roster_size": len(roster.names), "headcount": s.headcount,
             "headcount_method": s.headcount_method,
-            "trust": {"level": t.level, "score": t.score, "tolerance": t.tolerance, "message": t.message},
+            "trust": {"level": t.level, "score": t.score, "tolerance": t.tolerance, "message": t.message,
+                      "hint": t.hint},
             "flags": len(registry.flags(sid)),
             "recent": [r.student_name for r in regs[-8:]][::-1],
         })
