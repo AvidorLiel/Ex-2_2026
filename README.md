@@ -1,43 +1,108 @@
-# Smart Classroom Tools
-A KISS, LLM-ready web-based teaching tool — Ex2, Introduction to Software Engineering.
+# Smart Classroom Tools: Smart Verifiable Attendance
 
-**Team:** Liel Avidor, Sagi Azuz
+Ex2, Introduction to Software Engineering (OOP / OOD), Ariel University.
+**Team:** Liel Avidor, Sagi Azuz.
 
-## 1. Problem Statement
-Current online teaching tools are complex, fragmented, and not built for
-modern LLM capabilities. Taking attendance is slow, easy to fake, and
-gives the lecturer no reliable data. We aim to build simple, smartphone-
-friendly tools that make in-class teaching smarter.
+## Problem
 
-## 2. Scope
+"The current use of online tools for teaching are not 'doing it'. We need better, simpler and LLM-ready tools for proper learning." (assignment)
 
-### In scope — MVP (implemented & demoed)
-**Smart Verifiable Attendance** (the main feature):
-- The lecturer projects a dynamic QR code that refreshes every few seconds.
-- Students scan it using a web app on their phone (no installation).
-- The lecturer photographs the class; an ML model counts the people.
-- The system compares scans vs. headcount and flags discrepancies.
-- The lecturer downloads an Excel report with attendance and a trust indicator.
+Attendance shows the problem clearly: calling out names wastes class time, a paper sheet or a static QR code is easy to fake (a friend signs for you or forwards a photo of the code), and the lecturer gets no reliable data afterwards.
 
-### In scope — Designed only (documented, not implemented)
-- Real-time / offline student comments and suggestions.
-- On-the-spot lecturer polls.
-- ML summary of recorded class videos.
-- LLM-based homework review and comparison.
+## Scope
 
-### Out of scope
-- Integration with Moodle, Zoom, or Google Classroom.
-- Storing personal ID numbers.
-- Facial recognition or storing class photos.
+**Implemented and demoed: Feature 1, Smart Verifiable Attendance** (in [`attendance/`](attendance/README.md))
+- The projector shows a rotating QR code (new every 10 s, signed with HMAC).
+- Students open a web page on their own phone, pick their name once, and scan the QR inside the page. One check-in per student and per device per lecture; suspicious attempts are flagged.
+- The lecturer photographs the class; a model counts the people (only a number).
+- The system compares check-ins with the headcount and shows a trust level (GREEN / YELLOW / RED).
+- The lecturer downloads an Excel report (Summary / Attendance / Flags).
 
-## 3. Repository Structure
-| Folder | Content |
+**Designed only (in the documents, not implemented)** - [SRS](docs/SRS.md) FR-20..FR-31:
+- Feature 2: student comments and suggestions, real time / offline.
+- Feature 3: on-the-spot lecturer polls.
+- Feature 4: ML summary of a recorded class video.
+- Feature 5: LLM review of homework, including comparison between students.
+
+**Out of scope**
+- No integration with Moodle, Zoom, or the university's "מידע אישי" student portal.
+- No face recognition; class photos are **not stored** (processed in memory only).
+- No ID numbers (names only), no GPS, no student accounts or login.
+
+## Architecture (5 lines)
+
+1. **Flask + SQLite**: one Python server (`attendance/app.py`, a thin HTTP layer) and one SQLite file - no Docker, no database server.
+2. **Core classes** in `attendance/core/`: `TokenManager` (HMAC QR tokens), `AttendanceRegistry` (sessions, check-ins, flags), `Roster`, `TrustEvaluator`, `ReportGenerator` (Excel).
+3. **Static pages** in `attendance/static/`: `lecturer.html`, `projector.html`, `scan.html` (plain HTML/JS, Hebrew RTL).
+4. **Headcount via the Strategy pattern**: `HeadcountService` with `GeminiCounter` (default: `gemini-3.5-flash-lite`, thinking `high`), `YoloCounter`, `OpenCVFaceCounter`, plus manual entry.
+5. **HTTPS for phones** (needed for the camera) through a `cloudflared` quick tunnel; its URL goes into `PUBLIC_BASE_URL`.
+
+Details: [components](docs/components.md) and [diagrams](docs/diagrams.md).
+
+## Quick start (Windows)
+
+```
+cd attendance
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+copy .env.example .env
+```
+
+Edit `attendance/.env`: set `SECRET_KEY` (a long random string) and `GEMINI_API_KEY` (free key from aistudio.google.com; without it, enter the headcount manually). Then:
+
+```
+python app.py
+```
+
+Open http://localhost:5000/lecturer on the laptop. For phones, in a second terminal (install once with `winget install --id Cloudflare.cloudflared`):
+
+```
+cloudflared tunnel --url http://localhost:5000
+```
+
+Copy the printed `https://....trycloudflare.com` address into `PUBLIC_BASE_URL` in `attendance/.env`, restart `python app.py`, and open the lecturer page through that https address.
+
+Real class roster: `attendance/roster/students.csv` (one column `name`); start from [`students.example.csv`](attendance/roster/students.example.csv). More: [attendance/README.md](attendance/README.md).
+
+**Before a live demo:** follow the checklist in [docs/demo-script.md](docs/demo-script.md).
+
+## Documents
+
+| Document | Content |
 |---|---|
-| `docs/` | SoW, SRS, use cases, tools report, diagrams |
-| `backend/` | Python server (FastAPI) |
-| `frontend/` | Projector, student scanner, and lecturer web pages |
-| `data/` | Student list and sample class photos |
-| `tests/` | Automated tests |
+| [SoW](docs/SoW.md) | Statement of Work: scope, deliverables, risks, alternatives |
+| [SRS](docs/SRS.md) | Requirements FR/NFR, threats and mitigations, features 2-5 designed only |
+| [Use cases](docs/use-cases.md) | UC-1..UC-7 implemented, UC-8..UC-11 designed only |
+| [Components](docs/components.md) | Main software components |
+| [Diagrams](docs/diagrams.md) | Class, sequence and deployment diagrams (Mermaid) |
+| [Testing strategy](docs/testing-strategy.md) | Per-class testing, FR → tests mapping |
+| [Headcount results](docs/headcount-results.md) | Real measurements: Gemini vs. YOLO vs. OpenCV on class photos |
+| [Tools report](docs/tools-report.md) | Tools tested in real life |
+| [Demo script](docs/demo-script.md) | 10-minute class demo, checklist, backup plan |
+| [Conclusion](docs/conclusion.md) | Results vs. requirements, limitations, lessons, future work |
+| [Attendance module README](attendance/README.md) | How to run the module, pages, trust rule |
 
-## 4. Status
-🚧 In progress — design phase.
+## Tests
+
+201 automated pytest tests (unit, API integration, robustness, docs traceability, README links):
+
+```
+cd attendance
+.venv\Scripts\activate
+python -m pytest -q
+```
+
+## Team
+
+- **Liel Avidor**
+- **Sagi Azuz**
+
+## Note on `backend/`, `frontend/`, `docker-compose*.yml`
+
+These folders are **Sagi's platform prototype** (Docker, Postgres, React): an alternative architecture we considered and **rejected because of KISS** (6 Docker services, Postgres, Redis, MinIO; GPS, Moodle sync, 500 ms QR). It is kept in the repository for reference only and is not part of the delivered demo. See [SoW](docs/SoW.md) §9.
+
+## Privacy
+
+- The real class roster (`attendance/roster/students.csv`), the secrets file (`attendance/.env`) and class photos (`attendance/sample_photos/`) are **git-ignored** and never committed. Only a fake `students.example.csv` is in the repository.
+- Class photos are processed in memory and never saved; only the number of people is stored.

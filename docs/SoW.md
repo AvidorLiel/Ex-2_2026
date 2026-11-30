@@ -53,7 +53,7 @@ These map the 12 "To Do" items of the assignment.
 
 | # | To Do item | Delivered by | Status |
 |---|---|---|---|
-| 1 | Repository, problem and scope in the README | `README.md` (root) | Planned |
+| 1 | Repository, problem and scope in the README | `README.md` (root) | Done |
 | 2 | Submit via the form | Course submission form | TBD |
 | 3 | Tools report (tested in real life) | `docs/tools-report.md` | Done |
 | 4 | SoW | `docs/SoW.md` (this document) | Done |
@@ -63,8 +63,8 @@ These map the 12 "To Do" items of the assignment.
 | 8 | Class diagrams and sequence diagrams | `docs/diagrams.md` (Mermaid) | Done |
 | 9 | Testing strategy (per class) | `docs/testing-strategy.md` + `attendance/tests/` | Done |
 | 10 | KISS demo web application | `attendance/` (Flask + SQLite) | Done |
-| 11 | 10-minute demo in class | `docs/demo-script.md` + the live demo | Planned |
-| 12 | Conclusion and results | `docs/conclusion.md` | Planned |
+| 11 | 10-minute demo in class | `docs/demo-script.md` + the live demo | Done |
+| 12 | Conclusion and results | `docs/conclusion.md` | Done |
 
 ## 4. Team and roles
 | Member | Contribution |
@@ -78,7 +78,7 @@ The attendance module and this documentation are the final deliverable. The exac
 | Milestone | Status |
 |---|---|
 | Alternative architectures explored; KISS module selected | Done |
-| Attendance MVP implemented; 117 automated tests passing | Done |
+| Attendance MVP implemented; 201 automated tests passing | Done |
 | SoW and SRS | Done |
 | Use cases, components, diagrams, testing strategy | Done |
 | Real-life tools tests (phones, headcount models, tunnel) | Planned |
@@ -98,7 +98,7 @@ The attendance module and this documentation are the final deliverable. The exac
 ## 7. Acceptance criteria
 | ID | Criterion | How it is verified |
 |---|---|---|
-| AC-1 | All automated tests pass (`python -m pytest`: 117 passed) | Run the tests |
+| AC-1 | All automated tests pass (`python -m pytest`: 201 passed) | Run the tests |
 | AC-2 | A student whose name is already saved on the phone checks in with **1 tap** ("Scan") plus pointing the camera. A first-time student needs at most **3 taps**: open the link, pick a name, tap Scan. | Manual test on a phone: TBD |
 | AC-3 | A QR code older than two periods (more than 20 s with the default setting) is rejected | Automated test + manual |
 | AC-4 | The report downloads as `.xlsx` with the sheets Summary, Attendance and Flags. The Attendance sheet lists **every roster student** as present or absent. | Automated test + open the file |
