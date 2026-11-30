@@ -110,6 +110,22 @@ This document follows the scope in the [SoW](SoW.md) §2:
 
 ---
 
+## 3b. Functional requirements: accounts (branch feature/accounts)
+
+Concepts (role-based dashboards, RBAC, honest empty / error states, a demo environment) were taken from Sagi Azuz's platform prototype and design brief (`alternative-platform/`); no code was reused.
+
+| ID | Requirement |
+|---|---|
+| FR-32 | **Accounts.** A user registers with full name (2–80 chars), email (unique, case-insensitive) and password (≥ 8 chars) as *student* or *lecturer*, and logs in / out (`/login`, `/register`, "התנתקות" in the header). Passwords are stored only as a salted hash (`werkzeug.security`). The login is a signed session cookie (`SECRET_KEY`): HttpOnly, SameSite=Lax, Secure when the page is https. |
+| FR-33 | **Login messages and lockout.** Unknown email → "אין חשבון עם המייל הזה. להירשם?" with a button to `/register` with the email filled in (an account is never created silently); wrong password → "סיסמה שגויה". 5 failed logins for the same email from the same IP → blocked for 60 s ("נסו שוב בעוד N שניות", HTTP 429). All errors are shown in red under the field. |
+| FR-34 | **Lecturer code.** A lecturer account needs `LECTURER_CODE` from `.env` ("קוד מרצה שגוי" otherwise). If `LECTURER_CODE` is empty, lecturer sign-up is closed with a clear message. |
+| FR-35 | **Course ownership.** A course created by a logged-in lecturer belongs to that lecturer (`owner_id`). Every course / lecture-opening / assignment endpoint checks on the server: an owned course → only its owner; a logged-in student → never (HTTP 403). An old course without an owner keeps working with its secret key, and the first logged-in lecturer who opens it with the key becomes its owner. `GET /api/my/courses` lists only the user's courses. |
+| FR-36 | **Enrollment.** Each course has a 6-character join code + QR ("הצטרפות לקורס", `/join/<code>`). A logged-in student joins with the code. The roster of an owned course = enrolled students + names the lecturer imported from a CSV (`POST /api/courses/<cid>/roster`); an enrolled student whose name matches an imported name is the same row. |
+| FR-37 | **Check-in and homework with the account.** A logged-in, enrolled student checks in and submits homework without picking a name (the account is the identity; one account per device per lecture as before). Not enrolled → "אינך רשום/ה לקורס הזה. הזינו קוד הצטרפות". In an owned course the old name picker works only if the course allows guests (course setting, default OFF); old lectures / courses keep the old flow. A student never sees other students' data. |
+| FR-38 | **Role dashboards.** `/` after login: student → "הקורסים שלי" (attendance % per course, open assignments + deadlines, own reviews, join box); lecturer → the lecturer page with the tabs (FR-16); not logged in → `/login`. |
+| FR-39 | **AI label.** Every AI-generated text (lecture summary, homework review) is shown with "✨ נוצר על ידי AI – יש לבדוק". |
+| FR-40 | **Demo environment.** `tools/seed_demo.py` creates a synthetic lecturer, 15 synthetic students (invented names), one course with lectures, a poll and an assignment, and prints the demo logins. Real students are never used. |
+
 ## 4. Non-functional requirements
 
 | ID | Category | Requirement |
@@ -124,7 +140,7 @@ This document follows the scope in the [SoW](SoW.md) §2:
 | **NFR-8** | Concurrency | The server runs threaded, and all database writes go through one lock, so simultaneous check-ins cannot break the duplicate rules. Target: a full class of 104 students checks in within 2 minutes. Measured: TBD. |
 | **NFR-9** | Portability | Python 3 + `pip install -r requirements.txt`. One SQLite file, no database server, no Docker. Runs on Windows, macOS and Linux. YOLO is an optional extra install. |
 | **NFR-10** | Maintainability | Thin HTTP layer (`app.py`) over core classes, each with a single responsibility. Strategy + Factory for headcount, so a provider can be added without changing other code. Dependencies are injected through `create_app(...)`. Courses and features 2–5 are **feature modules** (`features/<name>.py` with `register(app, ctx)`: own Blueprint, own tables, optional Excel sheets; page scripts `static/plugins/<name>.<page>.js`), so a feature is added without editing `app.py` or the other features. |
-| **NFR-11** | Testability | 554 automated pytest tests (unit + API integration + docs traceability) must pass before every commit. Time, the headcount model, Gemini and GitHub are injectable, so tests need no sleeping, no ML model and no internet. |
+| **NFR-11** | Testability | 586 automated pytest tests (unit + API integration + docs traceability) must pass before every commit. Time, the headcount model, Gemini and GitHub are injectable, so tests need no sleeping, no ML model and no internet. |
 | **NFR-12** | Demo reliability | Fallbacks need no internet or API key: manual headcount and OpenCV. Sessions survive a server restart because they are in SQLite, and the lecturer page restores the open lecture from browser storage. A recorded backup video of the flow is part of the demo plan (TBD). |
 
 ---
@@ -145,6 +161,9 @@ This document follows the scope in the [SoW](SoW.md) §2:
 | T10 | A lecture recording (students' voices) leaks or is kept | The upload stays in memory; a recording is deleted from the Gemini Files API in a `finally` block (measured: DELETE 200, then GET 403); only the summary JSON is stored | FR-26, FR-28 | Gemini processes the recording during the call (Google's terms apply) |
 | T11 | One lecturer opens another lecturer's course, assignments or student reviews | Every course endpoint needs the random course key (constant-time compare, 403 otherwise); an assignment is reachable only through its own course; a student's review only from the submitting device | FR-16, FR-29, FR-31 | Anyone who gets the course key (e.g. from the dashboard URL) has the lecturer's view of that course |
 | T12 | **Live relay:** a student in class streams the rotating QR live (video call) to a friend at home, who scans it in real time | The rotating token alone cannot stop this (the friend scans a valid, fresh code). The class photo headcount does: the friend is not in the photo, so scans > heads + tolerance → RED ("חשד לזיוף נוכחות") and the lecturer is told to check the Flags / retake the photo | FR-10, FR-11 | The headcount shows *that* someone relayed, not *who*; within the tolerance (max(2, 10%)) a single relay is not flagged |
+| T13 | **Password guessing** against a student or lecturer account | Passwords ≥ 8 chars, stored as salted hashes; 5 failures per email+IP → 60 s block | FR-32, FR-33 | Different messages for unknown email / wrong password (asked by the client) reveal whether an email has an account |
+| T14 | **Role escalation:** a student calls lecturer endpoints or signs up as a lecturer | Role checked on the server on every course / assignment endpoint (403); lecturer sign-up needs `LECTURER_CODE` (constant-time compare) | FR-34, FR-35 | Anyone who learns the lecturer code can create a lecturer account (they still see only their own courses) |
+| T15 | **Session theft** (stolen login cookie) | Signed cookie (SECRET_KEY), HttpOnly (no page script can read it), SameSite=Lax, Secure over https; new session on login; logout clears it | FR-32 | A cookie copied from an unlocked device works until logout; no server-side session list / expiry yet |
 
 ---
 

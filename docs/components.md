@@ -138,4 +138,6 @@ Sagi built a full-platform prototype. It is kept in the repository in [`alternat
 
 **Decision:** the KISS attendance module (see also [SoW §9](SoW.md#9-alternatives-considered)).
 
+**Accounts (branch feature/accounts):** `core/accounts.py` (`UserRepository`, `LoginThrottle`) + `features/accounts.py` (login / register / logout, `/` per role, student dashboard) + course ownership, join code and enrollment in `core/courses.py` / `features/courses.py` (one access rule `ctx.course_access` used by every course and assignment endpoint). Concepts (role-based dashboards, RBAC, honest empty / error states, a demo environment) were taken from Sagi Azuz's platform prototype and design brief (`alternative-platform/`); no code was reused.
+
 **Complementary, not competing:** Sagi's platform prototype (`alternative-platform/`: `backend/`, `frontend/`, Docker) is **complementary infrastructure**, not a competitor: what is in its code is a login layer (passwords hashed with bcrypt + JWT tokens), roles and permissions (RBAC), and courses / lessons / tutorial groups; it also contains endpoints for polls and comments and 9 test files (63 test functions) that we did not run. We kept our KISS module for the demo. Future work: connect our features to his login / roles layer instead of the secret course and admin keys.

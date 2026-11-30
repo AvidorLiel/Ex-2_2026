@@ -101,6 +101,12 @@ Real class roster: `attendance/roster/students.csv` (one column `name`); start f
 
 **Before a live demo:** follow the checklist in [docs/demo-script.md](docs/demo-script.md).
 
+## Accounts (branch feature/accounts)
+
+- **First lecturer:** put a code in `attendance/.env` – `LECTURER_CODE=<some code>` – restart the server, open `/register`, choose "מרצה" and type that code. Students register without a code and join a course with its 6-character join code / QR.
+- **Demo logins:** `python tools/seed_demo.py` (invented lecturer + 15 invented students; prints the logins).
+- Old course links with a secret key keep working; the first logged-in lecturer who opens one becomes its owner.
+
 ## Documents
 
 | Document | Content |
@@ -121,7 +127,7 @@ Real class roster: `attendance/roster/students.csv` (one column `name`); start f
 
 ## Tests
 
-554 automated pytest tests (unit, API integration, robustness, features 2-5, docs traceability, README links):
+586 automated pytest tests (unit, API integration, robustness, features 2-5, docs traceability, README links):
 
 ```
 cd attendance

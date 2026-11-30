@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>נוכחות חכמה - הרשמה</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="/static/theme.css">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/plugins.js"></script>
+</head>
+<body>
+<header class="app-header"><div class="inner"><span class="brand">נוכחות חכמה</span><span class="page-name">הרשמה</span></div></header>
+<div class="wrap narrow">
+  <div class="card">
+    <h1>הרשמה</h1>
+    <label for="full_name">שם מלא (כמו ברשימת הקורס)</label>
+    <input id="full_name" type="text" maxlength="80" autocomplete="name">
+    <label for="email">מייל</label>
+    <input id="email" type="text" dir="ltr" autocomplete="username" inputmode="email">
+    <label for="password">סיסמה (לפחות 8 תווים)</label>
+    <input id="password" type="password" autocomplete="new-password">
+    <label for="role">אני</label>
+    <select id="role"><option value="student">סטודנט/ית</option><option value="lecturer">מרצה</option></select>
+    <div id="codeBox" class="hidden">
+      <label for="lecturer_code">קוד מרצה</label>
+      <input id="lecturer_code" type="text" dir="ltr" autocomplete="off">
+      <p class="hint">את קוד המרצה מקבלים ממנהל המערכת.</p>
+    </div>
+    <button id="regBtn" class="big" type="button">יצירת חשבון</button>
+    <p class="hint">כבר יש לכם חשבון? <a id="loginLink" href="/login">להתחברות</a></p>
+  </div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const q = new URLSearchParams(location.search);
+  const next = /^\/(?!\/)/.test(q.get("next") || "") ? q.get("next") : "/";
+  $("loginLink").href = "/login?next=" + encodeURIComponent(next);
+  $("email").value = q.get("email") || "";
+  $("role").onchange = () => $("codeBox").classList.toggle("hidden", $("role").value !== "lecturer");
+  $("regBtn").onclick = async () => {
+    const body = { full_name: $("full_name").value.trim(), email: $("email").value.trim(),
+                   password: $("password").value, role: $("role").value, lecturer_code: $("lecturer_code").value };
+    if (body.full_name.length < 2) return ATT_FIELD_ERROR($("full_name"), "יש להזין שם מלא");
+    if (!body.email.includes("@")) return ATT_FIELD_ERROR($("email"), "כתובת המייל לא תקינה");
+    if (body.password.length < 8) return ATT_FIELD_ERROR($("password"), "הסיסמה קצרה מדי – לפחות 8 תווים");
+    const r = await fetch("/api/auth/register", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body) });
+    const d = await r.json();
+    if (d.ok) { location.href = d.user.role === "lecturer" ? "/lecturer" : next; return; }
+    ATT_FIELD_ERROR($(d.field || "email"), d.error);
+  };
+</script>
+</body>
+</html>

@@ -245,6 +245,7 @@ ATT_ON("course", ({ cid, key }) => {
     const add = (label, v) => { if (v && (!Array.isArray(v) || v.length)) box.appendChild(el("p", `${label}: ${Array.isArray(v) ? v.join(" · ") : v}`)); };
     add("סיכום", r.summary); add("חוזקות", r.strengths); add("בעיות", r.issues); add("הצעות לשיפור", r.suggestions);
     add("נימוק הדירוג", s.reason); add("שגיאה", r.error);
+    if (r.summary || (r.strengths || []).length) box.appendChild(el("p", "✨ נוצר על ידי AI – יש לבדוק", "hint"));
     if (s.repo_url) { const a = el("a", "פתח מאגר GitHub"); a.href = s.repo_url; a.target = "_blank"; a.rel = "noopener"; box.appendChild(a); }
     if (s.text) box.appendChild(el("p", `טקסט: ${s.text}`));
     return box;

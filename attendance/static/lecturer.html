@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/static/theme.css">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/plugins.js"></script>
+  <script src="/static/auth.js"></script>
   <style>
     .dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-inline-end: 4px;
            background: #B8C7D9; vertical-align: middle; }
@@ -151,6 +152,20 @@
             <p class="warn-text">⚠️ שמרו את הקישור – זה המפתח שלכם לקורס. אל תשתפו אותו עם סטודנטים</p>
             <button id="courseLinkBtn" class="secondary" type="button">🔗 קישור כניסה לקורס</button>
             <input id="courseLinkText" type="text" readonly dir="ltr" aria-label="קישור כניסה לקורס">
+          </div>
+          <!-- accounts: students join the course with this code / QR -->
+          <div id="joinBox" class="hidden">
+            <h3>הצטרפות לקורס</h3>
+            <p>קוד הצטרפות: <b id="joinCode" class="badge" dir="ltr"></b></p>
+            <div id="joinQr" style="margin:8px 0"></div>
+            <input id="joinLink" type="text" readonly dir="ltr" aria-label="קישור הצטרפות">
+            <button id="joinCopy" class="secondary" type="button">📋 העתק קישור הצטרפות</button>
+            <label class="switch"><button id="guestsSwitch" type="button" role="switch" aria-checked="false"></button>
+              <span>לאפשר רישום בלי חשבון (בחירת שם)</span></label>
+            <label for="rosterFile">ייבוא רשימת סטודנטים (CSV עם עמודה name) – לא חובה</label>
+            <input id="rosterFile" type="file" accept=".csv,text/csv">
+            <button id="rosterBtn" class="tertiary" type="button">ייבוא רשימה</button>
+            <p id="rosterMsg" class="hint hidden"></p>
           </div>
           <a id="xlsx" class="btn">⬇️ הורד אקסל "סיכום קורס"</a>
           <a id="courseDashLink" class="btn tertiary" target="_blank">↗️ פתח בחלון נפרד</a>
@@ -385,6 +400,7 @@
     const r = await fetch(`/api/courses/${c.id}`, { headers: { "X-Course-Key": c.key } });
     if (!r.ok) { $("courseInfo").textContent = "אין הרשאה / הקורס לא נמצא"; return; }
     const d = await r.json();
+    showJoin(d);
     $("noLectures").classList.toggle("hidden", d.lectures.length > 0);
     const L = ["תאריך", "הרצאה", "נרשמו", "מצב", "דוח"];
     $("lectures").replaceChildren(...d.lectures.map((l) => {
@@ -443,6 +459,53 @@
     };
   });
   setInterval(() => { if (!$("tab-course").classList.contains("hidden")) loadCourse(); }, 10000);
+
+  // ---------------- accounts: join code + QR, guests switch, roster import (owned courses) ----------------
+  let joinDrawn = "";
+  function showJoin(d) {
+    $("joinBox").classList.toggle("hidden", !d.owned);
+    if (!d.owned) return;
+    const link = `${publicBase}/join/${d.join_code}`;
+    $("joinCode").textContent = d.join_code;
+    $("joinLink").value = link;
+    $("guestsSwitch").setAttribute("aria-checked", d.allow_guests ? "true" : "false");
+    if (joinDrawn === link) return;
+    joinDrawn = link;
+    const draw = () => { $("joinQr").replaceChildren(); new QRCode($("joinQr"), { text: link, width: 160, height: 160 }); };
+    if (window.QRCode) return draw();
+    const sc = document.createElement("script");
+    sc.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+    sc.onload = draw;
+    document.head.appendChild(sc);
+  }
+  $("joinCopy").onclick = () => ATT_COPY($("joinCopy"), $("joinLink").value, $("joinLink"));
+  $("guestsSwitch").onclick = async () => {
+    const c = currentCourse();
+    const on = $("guestsSwitch").getAttribute("aria-checked") !== "true";
+    await fetch(`/api/courses/${c.id}/settings`, { method: "POST", headers: courseH(c), body: JSON.stringify({ allow_guests: on }) });
+    loadCourse();
+  };
+  $("rosterBtn").onclick = async () => {
+    const c = currentCourse(), f = $("rosterFile").files[0];
+    if (!f) return ATT_FIELD_ERROR($("rosterFile"), "בחרו קובץ CSV");
+    const fd = new FormData(); fd.append("file", f);
+    const d = await (await fetch(`/api/courses/${c.id}/roster`, { method: "POST", headers: { "X-Course-Key": c.key }, body: fd })).json();
+    if (!d.ok) return ATT_FIELD_ERROR($("rosterFile"), d.error);
+    $("rosterMsg").textContent = `יובאו ${d.count} שמות. סטודנט שנרשם עם אותו שם מקושר לשורה שלו.`;
+    $("rosterMsg").classList.remove("hidden");
+    loadCourse();
+  };
+  // A logged-in lecturer sees the courses of the account (on every device); a student goes home.
+  ATT_ME.then(async (u) => {
+    if (u && u.role === "student") { location.href = "/"; return; }
+    if (!u) return;
+    const d = await (await fetch("/api/my/courses")).json();
+    for (const c of d.courses || []) {
+      courses = courses.filter((x) => x.id !== c.id).concat([{ id: c.id, name: c.name, key: c.key }]);
+    }
+    store.set("att_courses", courses);
+    renderCourses($("courseSelect").value || (courses[0] && courses[0].id) || "");
+  });
 
   // Student/lecturer links use the public https address when set (PUBLIC_BASE_URL).
   let publicBase = location.origin;

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>נוכחות חכמה - סטודנט</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="/static/theme.css">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/plugins.js"></script>
+  <script src="/static/auth.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="grid cols-2">
+    <div class="card">
+      <h2>📱 רישום להרצאה</h2>
+      <p class="hint">בכיתה: פתחו את מסך הסריקה וסרקו את הקוד שעל הלוח. אין צורך לבחור שם – החשבון מזהה אתכם.</p>
+      <a class="btn big" href="/scan">📷 לסריקת הקוד</a>
+    </div>
+    <div class="card">
+      <h2>➕ הצטרפות לקורס</h2>
+      <label for="code">קוד הצטרפות (6 תווים, מהמרצה)</label>
+      <input id="code" type="text" dir="ltr" maxlength="12" autocomplete="off" style="text-transform:uppercase">
+      <button id="joinBtn" type="button">הצטרפות</button>
+      <p id="joinOk" class="hint hidden"></p>
+    </div>
+  </div>
+  <h2 style="margin-top:20px">הקורסים שלי</h2>
+  <p id="empty" class="hint hidden">עדיין לא הצטרפתם לאף קורס. הזינו את קוד ההצטרפות שקיבלתם מהמרצה (או סרקו את ה-QR שלו).</p>
+  <div id="courses" class="grid cols-2"></div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+  const AI = "✨ נוצר על ידי AI – יש לבדוק";
+  const fmt = (d) => d.replace("T", " ").slice(0, 16);
+  // Only MY data comes from the server (/api/me/dashboard) - never other students'.
+  async function load() {
+    const r = await fetch("/api/me/dashboard");
+    if (r.status === 403) { location.href = "/login"; return; }
+    const d = await r.json();
+    $("empty").classList.toggle("hidden", d.courses.length > 0);
+    $("courses").replaceChildren(...d.courses.map((c) => {
+      const card = el("div", undefined, "card");
+      card.appendChild(el("h2", `📚 ${c.name}`));
+      const a = c.attendance;
+      const stats = el("div", undefined, "stats");
+      const tile = (n, label) => { const t = el("div", undefined, "stat"); t.append(el("b", n), el("span", label)); return t; };
+      stats.append(tile(`${a.percent}%`, "נוכחות"), tile(`${a.present}/${a.total}`, "הרצאות"));
+      card.appendChild(stats);
+      card.appendChild(el("h3", "מטלות"));
+      if (!c.assignments.length) card.appendChild(el("p", "אין מטלות בקורס כרגע.", "hint"));
+      c.assignments.forEach((x) => {
+        const row = el("p");
+        const link = el("a", x.title); link.href = `/homework/${x.id}`;
+        row.append(link, document.createTextNode(` · עד ${fmt(x.deadline)} · ` +
+          (x.submitted ? `הוגש (${x.status_text})` : x.closed ? "נסגרה" : "עוד לא הוגש")));
+        card.appendChild(row);
+      });
+      if (c.reviews.length) {
+        card.appendChild(el("h3", "הביקורות שלי"));
+        c.reviews.forEach((v) => {
+          const box = el("div", undefined, "card");
+          box.append(el("b", v.assignment), el("p", v.summary || v.status_text), el("p", AI, "hint"));
+          card.appendChild(box);
+        });
+      }
+      return card;
+    }));
+  }
+  async function join(code) {
+    const r = await fetch("/api/enroll", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }) });
+    const d = await r.json();
+    if (!d.ok) return ATT_FIELD_ERROR($("code"), d.error);
+    $("code").value = "";
+    $("joinOk").textContent = `הצטרפתם לקורס '${d.course.name}'.`;
+    $("joinOk").classList.remove("hidden");
+    load();
+  }
+  $("joinBtn").onclick = () => {
+    const code = $("code").value.trim();
+    if (code.length !== 6) return ATT_FIELD_ERROR($("code"), "קוד ההצטרפות הוא 6 תווים");
+    join(code);
+  };
+  const qj = new URLSearchParams(location.search).get("join");      // opened from the join QR
+  if (qj) { history.replaceState(null, "", "/"); join(qj); } else load();
+</script>
+</body>
+</html>

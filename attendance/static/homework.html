@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="/static/theme.css">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/name_match.js"></script>
+  <script src="/static/plugins.js"></script>
+  <script src="/static/auth.js"></script>
 </head>
 <body>
 <header class="app-header"><div class="inner"><span class="brand">נוכחות חכמה</span><span class="page-name">הגשת מטלה</span></div></header>
@@ -23,6 +25,9 @@
   <div class="card hidden" id="rememberedCard">
     <p class="remembered">את/ה <b id="rememberedName"></b>?
       <button id="changeBtn" class="secondary" type="button">החלף</button></p>
+  </div>
+  <div class="card hidden" id="accountCard">
+    <p class="remembered">מגישים כ-<b id="accountName"></b></p>
   </div>
   <div class="card" id="searchCard">
     <label for="name">השם שלי</label>
@@ -83,8 +88,17 @@
   function el(tag, text) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; return e; }
 
   // ---------------- name picker (same rules as scan.html) ----------------
-  let roster = [], selected = null;
-  function currentName() { return roster.length ? selected : $("name").value.trim(); }
+  let roster = [], selected = null, account = null;
+  function currentName() { return account ? account.full_name : roster.length ? selected : $("name").value.trim(); }
+  ATT_ME.then((u) => {               // logged-in student: the account is the identity (no name picker)
+    if (!u || u.role !== "student") return;
+    account = u;
+    $("accountName").textContent = u.full_name;
+    $("accountCard").classList.remove("hidden");
+    $("searchCard").classList.add("hidden");
+    $("rememberedCard").classList.add("hidden");
+    updateButton(); loadMine();
+  });
   function updateButton() {
     const n = currentName();
     const ready = kind === "pdf" ? pdfOk
@@ -186,6 +200,7 @@
     if (d.review) {
       body.push(el("p", d.review.summary || ""));
       body.push(list("חוזקות", d.review.strengths), list("בעיות", d.review.issues), list("הצעות לשיפור", d.review.suggestions));
+      const ai = el("p", "✨ נוצר על ידי AI – יש לבדוק"); ai.className = "hint"; body.push(ai);
     }
     // Never the exact rank: only "השליש העליון / האמצעי / התחתון של הכיתה", from 5 reviewed submissions.
     const c = d.comparison || {};
@@ -237,6 +252,7 @@
 
   fetch("/api/roster").then((r) => r.json()).then((d) => {
     roster = d.names || [];
+    if (account) return;
     const saved = store.get("att_name");
     if (roster.length && saved && roster.includes(saved)) showRemembered(saved);
     else if (!roster.length && saved) { $("name").value = saved; updateButton(); loadMine(); }
