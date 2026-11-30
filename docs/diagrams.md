@@ -283,7 +283,40 @@ classDiagram
     CourseSummary ..> Course : summary of
 ```
 
-<!-- FEATURE-DIAGRAM: comments (feature/live-comments) -->
+#### Comments (FR-20..FR-22)
+
+Live comments (`attendance/core/comments.py`, HTTP in `features/comments.py`): only a
+name+device checked in to the lecture may post; 1..300 chars; one message per device per 10 s.
+
+```mermaid
+classDiagram
+    class CommentBoard {
+        +clock
+        +add(sid, name, device_id, text, anonymous) Comment
+        +list(sid) List~Comment~
+        +set_answered(sid, cid, answered) Comment
+        +set_projector(sid, on)
+        +projector_items(sid) list
+        +report_rows(sid) list
+        +signal_text(sid) str
+    }
+    class Comment {
+        +id
+        +name
+        +text
+        +anonymous
+        +answered
+        +public_name() str
+    }
+    class CommentError {
+        +code
+        +message
+        +status
+    }
+    CommentBoard ..> Comment : creates
+    CommentBoard ..> CommentError : raises
+    FeatureContext --> CommentBoard : comments
+```
 
 
 <!-- FEATURE-DIAGRAM: polls (feature/quick-polls) -->
