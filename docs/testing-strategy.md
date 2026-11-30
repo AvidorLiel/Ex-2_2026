@@ -38,6 +38,7 @@
 | `attendance/tests/test_readme_links.py` | Every relative link in the root README exists, and README links every `docs/*.md` | 24 |
 | `attendance/tests/test_projector_network_error.py` | Projector: network / non-JSON / 5xx → "בעיית רשת – מנסה שוב...", "אין הרשאה" only for a JSON 403/404, message cleared after a good refresh, refresh when the tab becomes visible (see §6) | 6 |
 | `attendance/tests/test_online_sheet.py` | FR-15 online spreadsheet: `AttendanceSheet` rows/counts/CSV, sheet API + CSV download with admin key, sheet page (3 s refresh, CSV button), link from the lecturer page | 15 |
+| `attendance/tests/test_homework_review_poc.py` | Feature 5 proof of concept (`tools/homework_review_poc.py`, not part of the web app): repo column found by content, URL parsing, file choice, GitHub + Gemini faked, key never in errors, grade clamped, anonymous report (Repo A/B/C) | 23 |
 | `attendance/tests/test_docs_traceability.py` | Docs traceability checks (from branch `feature/traceability-tests`) | 46 |
 
 **Measured result** (2026-11-30, Windows, Python venv, opencv-python 4.14.0):
