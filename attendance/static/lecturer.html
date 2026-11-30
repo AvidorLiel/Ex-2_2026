@@ -10,6 +10,9 @@
 <div class="wrap">
   <h1>🎓 נוכחות חכמה - מסך מרצה</h1>
   <p class="sub">QR מתחלף + ספירת ראשים מתמונה = נוכחות שאפשר לסמוך עליה.</p>
+  <!-- Shown only when this page is opened via localhost and PUBLIC_BASE_URL is empty:
+       the projector's join QR would then point phones to "localhost". -->
+  <div id="localWarn" class="msg bad" style="display:none">סטודנטים לא יוכלו להיכנס דרך localhost – פתחו דרך כתובת ה-https</div>
 
   <!-- step 0: open a lecture -->
   <div id="start" class="card">
@@ -74,6 +77,11 @@
   // The open lecture is kept in localStorage, so a page reload does not lose the admin key.
   let S = store.get("att_lecture");   // {sid, key, course}
   const TRUST_TEXT = { GREEN: "✅ תקין", YELLOW: "⚠️ יש נוכחים שלא סרקו", RED: "🚨 חשד לזיוף נוכחות", UNKNOWN: "עדיין אין תמונה" };
+  // Warn when opened via localhost without PUBLIC_BASE_URL (students cannot reach localhost).
+  fetch("/api/config").then(r => r.json()).then(c => {
+    const local = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(location.hostname);
+    if (local && !c.public_base_url) $("localWarn").style.display = "block";
+  }).catch(() => {});
   // Every lecturer API call goes through here, so the admin key is always attached.
   const api = (path, opts = {}) =>
     fetch(`/api/sessions/${S.sid}${path}`, { ...opts, headers: { ...(opts.headers || {}), "X-Admin-Key": S.key } });

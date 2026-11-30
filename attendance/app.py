@@ -111,6 +111,12 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
         """Names for the student's name picker (public: names only, no IDs)."""
         return jsonify({"names": roster.names})
 
+    @app.get("/api/config")
+    def api_config():
+        """Public settings for the pages. public_base_url = the https address students use
+        (PUBLIC_BASE_URL in .env, e.g. the cloudflared URL). Empty = the page's own origin."""
+        return jsonify({"public_base_url": os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/")})
+
     @app.post("/api/attend")
     def api_attend():
         """Student check-in. Body: {qr, student_name, device_id}.

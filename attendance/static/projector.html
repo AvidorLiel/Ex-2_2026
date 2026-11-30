@@ -28,10 +28,17 @@
   // A #hash is never sent to the server in requests or logs.
   const p = new URLSearchParams(location.hash.slice(1));
   const sid = p.get("sid"), key = p.get("key");
-  const joinUrl = location.origin + "/scan";
-  document.getElementById("url").textContent = joinUrl;
   // "join" QR = a normal URL (opens the web app). The attendance QR below is NOT a URL.
-  new QRCode(document.getElementById("join"), { text: joinUrl, width: 180, height: 180 });
+  // It uses PUBLIC_BASE_URL from the server when set (the https tunnel address), because a
+  // projector opened via http://localhost would otherwise send phones to "localhost".
+  function showJoin(base) {
+    const joinUrl = base.replace(/\/+$/, "") + "/scan";
+    document.getElementById("url").textContent = joinUrl;
+    new QRCode(document.getElementById("join"), { text: joinUrl, width: 180, height: 180 });
+  }
+  fetch("/api/config").then(r => r.json())
+    .then(c => showJoin(c.public_base_url || location.origin))
+    .catch(() => showJoin(location.origin));
 
   const size = Math.min(window.innerHeight * 0.62, window.innerWidth * 0.45);
   const qr = new QRCode(document.getElementById("qr"),
