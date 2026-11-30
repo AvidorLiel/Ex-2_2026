@@ -1,7 +1,35 @@
 # Smart Classroom Tools: Smart Verifiable Attendance + 4 teaching features
 
+[![tests](https://github.com/AvidorLiel/Ex-2_2026/actions/workflows/tests.yml/badge.svg)](https://github.com/AvidorLiel/Ex-2_2026/actions/workflows/tests.yml)
+
+> **▶ Run the project: the attendance/ folder**
+>
+> ```bat
+> cd attendance
+> .venv\Scripts\activate
+> python app.py
+> ```
+>
+> All 5 features live here. (First time: see [Quick start](#quick-start-windows) for creating the venv and `.env`.)
+
 Ex2, Introduction to Software Engineering (OOP / OOD), Ariel University.
 **Team:** Liel Avidor, Sagi Azuz.
+
+## Screenshots
+
+All screenshots use an invented demo roster (no real students).
+
+| Projector (rotating QR + poll + questions) | Phone check-in |
+|---|---|
+| ![Projector](docs/screenshots/projector.png) | ![Phone check-in](docs/screenshots/checkin.png) |
+
+| Lecturer page (tab "🎓 הרצאה": live scans, photo headcount, trust = RED) | Assignments (tab "📝 מטלות") |
+|---|---|
+| ![Lecturer page](docs/screenshots/lecturer.png) | ![Assignments](docs/screenshots/assignments.png) |
+
+**Excel report** (sheets "סיכום" and "נוכחות" of the same demo lecture):
+
+![Excel report](docs/screenshots/excel.png)
 
 ## Problem
 
@@ -93,7 +121,7 @@ Real class roster: `attendance/roster/students.csv` (one column `name`); start f
 
 ## Tests
 
-542 automated pytest tests (unit, API integration, robustness, features 2-5, docs traceability, README links):
+554 automated pytest tests (unit, API integration, robustness, features 2-5, docs traceability, README links):
 
 ```
 cd attendance
@@ -106,7 +134,7 @@ python -m pytest -q
 - **Liel Avidor**
 - **Sagi Azuz**
 
-## Note on `backend/`, `frontend/`, `docker-compose*.yml`
+## Note on [`alternative-platform/`](alternative-platform/README.md) (`backend/`, `frontend/`, `docker-compose*.yml`)
 
 These folders are **Sagi's platform prototype** (Docker, Postgres, React): an alternative architecture we considered and **rejected because of KISS** (6 Docker services, Postgres, Redis, MinIO; GPS, Moodle sync, 500 ms QR). It is kept in the repository for reference only and is not part of the delivered demo. See [SoW](docs/SoW.md) §9.
 

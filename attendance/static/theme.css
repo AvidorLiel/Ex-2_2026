@@ -41,7 +41,7 @@ a { color: var(--primary-hover); }
 .app-header .page-name { color: #fff; opacity: .95; }
 .app-header label { display: inline; color: #fff; margin: 0; font-weight: 600; }
 .app-header select { min-height: 44px; border-radius: 999px; border: 2px solid var(--sky); padding: 6px 14px;
-                     font: inherit; font-weight: 700; color: var(--text); background: #fff; max-width: 60vw; }
+                     font: inherit; font-weight: 700; color: var(--text); background: #fff; width: auto; max-width: min(60vw, 360px); }
 
 /* ---------- layout ---------- */
 .wrap { max-width: 1200px; margin: 0 auto; padding: 16px 16px 60px; }

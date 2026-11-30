@@ -169,7 +169,7 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 
 **How we tested it.** Test files in `attendance/tests/`: `test_core.py` (unit), `test_api.py` (integration through the Flask test client), `test_fr_coverage.py` (FR coverage), `test_robustness.py` (regressions for found bugs), `test_compare_headcount.py`, `test_gemini_latency.py`, `test_name_picker.py`, and `test_docs_traceability.py`. The docs traceability tests check that every SRS FR id appears in the testing strategy, every use case cites a real FR, every core class appears in the diagrams, and every SoW row marked "Done" points to a file that exists. Tests run offline: Gemini's HTTP call and the YOLO module are faked, and time is injected.
 
-**Real result.** `python -m pytest -q` → **542 passed** (2026-11-30, after courses + features 2–5; the new feature tests fake Gemini and GitHub).
+**Real result.** `python -m pytest -q` → **554 passed** (2026-11-30, after courses + features 2–5; the new feature tests fake Gemini and GitHub).
 
 **Decision.** Used. All tests must pass before every commit.
 
@@ -212,7 +212,7 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 
 **Why rejected** (SoW §9): it is **heavy** (6 Docker services, Postgres, Redis, MinIO, React) and **over-scoped** (GPS, Moodle sync, a QR that refreshes every 500 ms). This conflicts with KISS and with "no Moodle integration".
 
-**Decision.** Rejected in favour of the KISS module (Flask + SQLite, Python only). The prototype is kept in the repository unchanged (`backend/`, `frontend/`, `docker-compose*.yml`) as the alternative considered.
+**Decision.** Rejected in favour of the KISS module (Flask + SQLite, Python only). The prototype is kept in the repository unchanged in `alternative-platform/` (`backend/`, `frontend/`, `docker-compose*.yml`) as the alternative considered.
 
 ## 13. Proof of concept: LLM homework review (feature 5)
 

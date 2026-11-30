@@ -30,8 +30,9 @@
     (do not integrate with it), NOT "personal data".
 
 ## Decisions already made (do not reopen)
-- **Sagi's platform prototype is in the repo** (`backend/`, `frontend/`, docker-compose*.yml,
-  IMPLEMENTATION_STATUS.md, GEMINI_*.md, master_prompt.txt ...). Keep it **exactly as is** —
+- **Sagi's platform prototype is in the repo** under `alternative-platform/` (`backend/`, `frontend/`,
+  docker-compose*.yml, .env.example, IMPLEMENTATION_STATUS.md, GEMINI_*.md, master_prompt.txt ...); moved there with
+  `git mv` on 2026-11-30 with Sagi's agreement (history kept). Otherwise keep it **exactly as is** —
   do not delete, move or edit his files. It is documented as "platform prototype – alternative
   architecture considered and rejected (KISS)". We do not build on it.
 - In the docs, Sagi's Docker/Postgres/React platform is presented as **"an alternative
@@ -82,7 +83,7 @@
 
 ## Status checklist (update this list as work is done)
 - [x] `attendance/` exists in the repo, venv created, `pip install -r requirements.txt`
-- [x] `python -m pytest` in `attendance/` → 27 passed (now 542 after courses + features 2–5 + homework v2 + reopen registration + ui-theme, 2026-11-30)
+- [x] `python -m pytest` in `attendance/` → 27 passed (now 554 after courses + features 2–5 + homework v2 + reopen registration + ui-theme + repo-clarity + repo-clarity, 2026-11-30)
 - [x] Server runs: `python app.py` → http://localhost:5000
 - [x] Real roster placed in `attendance/roster/students.csv` (104 names) + git-ignored
       (fake sample list committed as `roster/students.example.csv`)
@@ -113,9 +114,9 @@
 - [x] Courses (FR-16) + feature modules/plugins implemented (integration/all-features)
 - [x] Features 2–5 implemented: comments FR-20..22, polls FR-23..25, lecture summary FR-26..28,
       homework review FR-29..31; smoke test 35/35 + headless Edge page check (2026-11-30)
-- [x] Docs updated for all features (branch docs/all-features); 542 tests passed
+- [x] Docs updated for all features (branch docs/all-features); 554 tests passed
 - [x] fix/reopen-registration (FR-17) + feature/ui-theme (theme.css, course selector + 3 tabs, assignments UX,
-      tables, 542 tests) pushed as branches – merge into main waits for Liel's "מאשרת"
+      tables, 554 tests) pushed as branches – merge into main waits for Liel's "מאשרת"
 - [ ] Manual browser/phone demo test of the plugin cards (comments, poll, summary, homework) = TBD
 
 ## How to start a new session

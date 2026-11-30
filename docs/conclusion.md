@@ -38,7 +38,7 @@ Requirements coverage: feature 1 (Smart Verifiable Attendance, FR-1..FR-15), cou
 - **Strategy pattern for the headcount** made it easy to measure three models on the same photos and switch the default by configuration only.
 - **Courses and features 2–5** work in the same app: courses with a secret course key and a course dashboard; live comments (anonymous to the class); polls with live bars; lecture summary from a recording or a transcript; homework review with a per-submission review and an anonymized ranking. The lecture Excel report has the sheets סיכום, נוכחות, התראות, הערות, סקרים, סיכום הרצאה, מטלות.
 - **Integration smoke test (2026-11-30):** 35 of 35 checks passed on the integrated app (temporary DB, fake example roster, real Gemini), and every page loaded in headless Microsoft Edge with no JavaScript console errors (details in [testing-strategy.md](testing-strategy.md) §3).
-- **TDD and traceability:** 542 automated tests pass, including tests that keep the SRS, testing strategy, diagrams, SoW and README consistent with each other and with the code.
+- **TDD and traceability:** 554 automated tests pass, including tests that keep the SRS, testing strategy, diagrams, SoW and README consistent with each other and with the code.
 - **Public URL support:** `PUBLIC_BASE_URL` in `attendance/.env` makes the projector's join QR and printed URL point to the https tunnel address (`GET /api/config`); otherwise the page's own origin is used. The lecturer page warns when it is opened via `localhost` and no public URL is set ("סטודנטים לא יוכלו להיכנס דרך localhost – פתחו דרך כתובת ה-https").
 - **RED retake hint:** when the trust level is RED, the lecturer page and the Excel Summary sheet add "ייתכן שהספירה מהתמונה חסרה – מומלץ לצלם שוב מזווית שרואים את כל השורות", because a RED can come from an undercount in the photo, not only from fraud.
 
@@ -135,7 +135,7 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 ---
 
 ## 6. Future work
-- **Sagi's prototype as the login layer:** Sagi's platform prototype (`backend/`, `frontend/`, Docker) is **complementary infrastructure**, not a competitor: what is in its code is a login layer (passwords hashed with bcrypt + JWT tokens), roles and permissions (RBAC), and courses / lessons / tutorial groups; it also contains endpoints for polls and comments and 9 test files (63 test functions) that we did not run. We kept our KISS module for the demo. Next step: connect our features to his login / roles layer instead of secret keys.
+- **Sagi's prototype as the login layer:** Sagi's platform prototype (`alternative-platform/`: `backend/`, `frontend/`, Docker) is **complementary infrastructure**, not a competitor: what is in its code is a login layer (passwords hashed with bcrypt + JWT tokens), roles and permissions (RBAC), and courses / lessons / tutorial groups; it also contains endpoints for polls and comments and 9 test files (63 test functions) that we did not run. We kept our KISS module for the demo. Next step: connect our features to his login / roles layer instead of secret keys.
 
 - **Features 2–5:** run the summary and the homework review in the background (no waiting request, no Cloudflare timeout); a points rubric calibrated by the lecturer; more repos per run; a full manual browser test of all plugin cards on real phones.
 - **"Add student" button for the lecturer**, so a student who is not on the roster can be added during the lecture without editing the CSV.
