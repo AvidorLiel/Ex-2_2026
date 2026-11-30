@@ -63,9 +63,24 @@ Decision: Gemini 3.5 Flash Lite with thinking `high` is the default. There is **
 |---|---|---|
 | Phone 1 (Liel): Samsung Galaxy S23 Ultra (Android), Chrome | Home Wi-Fi | Page opened, name picker buttons worked, camera opened, check-in succeeded and the projector counter went to 1. |
 | Phone 1 | Cellular data | Page did **not** open ("no network connection"). Mitigation: campus Wi-Fi + start the tunnel at least 10 minutes before the demo. |
-| Phone 1 | Campus Wi-Fi | TBD |
+| Laptop + phones | University Wi-Fi | Rehearsal done (2026-11-30) – see the table below. |
 | Phone 1 | Edge cases (device reuse, expired QR, etc.) | Not tested on the phone - covered by automated tests. |
 | Phone 2 (Sagi) | - | TBD |
+
+Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the campus network:
+
+| Item | Result |
+|---|---|
+| Projector "join" QR shows the `https://` address | **Confirmed**: `https://formed-photo-pharmacy-everyone.trycloudflare.com/scan`, not localhost |
+| Samsung Galaxy S23 Ultra / Chrome: check-in | **Succeeded** (one of the 2 scans); its later attempt to register a second name was blocked |
+| iPhone 13 Pro / Safari (iOS version not recorded) | Check-in **succeeded** (the second of the 2 scans), so the name picker and the camera worked. Opening the page via the normal camera + join QR: not recorded – TBD |
+| Device reuse (same phone, second name) | **Blocked**; **1 suspicious attempt** shown on the lecturer page and in the Flags sheet |
+| Photo `class_p32` (true count 45) | 1st try failed with "אין חיבור לשרת" (transient; cause not investigated); 2nd try succeeded: **41 people** (error −4), method `gemini` |
+| Trust level after the photo | **YELLOW**, trust score **5/100** (more people in the photo than check-ins, as FR-12 defines) |
+| GREEN after a manual count of 2 | **GREEN**, trust score **100**, explanation "difference 0, tolerance ±2" (seen in the Excel Summary sheet) |
+| Excel report | **Summary sheet correct** (104 in the roster, 2 scans, manual count 2, GREEN, 1 suspicious attempt). Attendance sheet: not recorded – TBD. Flags sheet: the suspicious attempt was reported in it; the rest was not recorded – TBD |
+| Other problems | None besides the one transient "אין חיבור לשרת" on the first photo count |
+| Projector after the rehearsal | Later showed "אין הרשאה / ההרצאה לא נמצאה" and the QR stopped changing. The server was **not** restarted and the lecture was still open in `attendance.db`. Server log + tunnel log: the tunnel lost its network connection for ~36 s (12:44:18–12:44:54); during the drop Cloudflare answered with an error page, and the projector shows this message for any failed answer and does not clear it afterwards. From 12:45 the projector asked for a new QR only once a minute: the browser slows timers of a hidden / background tab. The first, failed photo count is not in the server log at all, so it most likely happened during the same tunnel drop. |
 
 ---
 
@@ -78,7 +93,8 @@ Decision: Gemini 3.5 Flash Lite with thinking `high` is the default. There is **
 | Duplicate names in the roster | Two students with exactly the same name appear once, so only one of them can check in | Add a distinguishing letter in the CSV (SRS FR-4). |
 | Admin key in the Excel download link (`report.xlsx?key=...`) | Anyone who later reads that browser history can use the key of that one lecture | Accepted for the KISS demo; threat **T7** in the [SRS](SRS.md). Key is random per lecture. |
 | Students not on the roster cannot check in | A late-registered student is rejected | The lecturer must edit `roster/students.csv`. |
-| iPhone not tested | Unknown behaviour on iOS Safari | TBD |
+| iPhone tested only once | iPhone 13 Pro / Safari checked in on the university Wi-Fi; the iOS version and the normal-camera path were not recorded | Test more iPhones (TBD) |
+| Projector error after a short tunnel drop | The projector showed "אין הרשאה / ההרצאה לא נמצאה" after a ~36 s tunnel drop and kept the message; a hidden projector tab refreshes the QR only once a minute | Keep the projector tab in front (full screen); reload the projector page if the message appears |
 | Internet required | The tunnel, the CDN libraries and Gemini need internet | Backup video; manual headcount; laptop demo over `localhost`. |
 | Small frauds inside the tolerance | ±2 or ±10% is not detected | By design, to avoid false alarms from the model's error. |
 
@@ -100,4 +116,5 @@ Decision: Gemini 3.5 Flash Lite with thinking `high` is the default. There is **
 - **Features 2-5** (designed only, [SRS](SRS.md) FR-20..FR-31): student comments (FR-20..FR-22), live polls (FR-23..FR-25), ML summary of a recorded class video (FR-26..FR-28), LLM homework review and comparison (FR-29..FR-31).
 - **"Add student" button for the lecturer**, so a student who is not on the roster can be added during the lecture without editing the CSV.
 - **YOLO with a larger model** (instead of YOLOv8n), to check whether an offline counter can become accurate enough to serve as a real fallback when there is no internet.
-- Finish the open real-life tests: campus Wi-Fi, Phone 2 (Sagi), iPhone (all TBD).
+- Finish the open real-life tests: Phone 2 (Sagi), more iPhones, and the rehearsal items marked "not recorded" (campus Wi-Fi rehearsal done 2026-11-30).
+- Projector: show a network error (not "no permission") when a request fails, and clear the message after the next successful refresh.

@@ -23,11 +23,16 @@ Do this **before** the class starts. The tunnel must be up at least 10 minutes b
   python app.py
   ```
 
+  Always from `C:\projects_2026-2027\Ex-2_2026\attendance` (not from a git worktree copy): the lectures are kept in
+  `attendance\attendance.db` next to `app.py`, so an open lecture survives a restart only with the same folder.
+  **Do not restart the server during the demo; if it was restarted, open a new lecture and reopen the projector.**
+
 - [ ] Open the lecturer page **through the https URL** (`https://....trycloudflare.com/lecturer`), not `localhost`.
       If it is opened via `localhost` while `PUBLIC_BASE_URL` is empty, the page warns:
       "סטודנטים לא יוכלו להיכנס דרך localhost – פתחו דרך כתובת ה-https".
 - [ ] Test `/scan` from **one phone on the campus Wi-Fi** (page opens, name picker works, camera opens).
       Do not rely on cellular data: in our test the page did not open over cellular data.
+      (A full rehearsal on the university Wi-Fi was done on 2026-11-30 – see conclusion.md §3.2.)
 - [ ] Gemini key works: upload **one** test photo in a test lecture and get a number (expect about 7-9 s).
 - [ ] Roster loaded: the scan page finds a real name when typing part of it (`roster/students.csv` present locally).
 - [ ] Backup video of the full flow is ready on the laptop (and on a USB stick).
@@ -72,9 +77,10 @@ Do this **before** the class starts. The tunnel must be up at least 10 minutes b
 | Problem | What we do |
 |---|---|
 | No internet in class (tunnel, CDN or Gemini unreachable) | Play the recorded backup video of the full flow; then run live on the laptop over `localhost` (lecturer + projector pages) and enter the headcount manually. |
-| Gemini is slow or fails (HTTP 503 / timeout) | The lecturer page shows an error that suggests manual entry; type the number by hand (FR-11). There is no automatic switch to OpenCV/YOLO, on purpose (they undercount → false RED). |
+| Counting fails ("אין חיבור לשרת", HTTP 503 / timeout) | **If counting fails, press again; if it fails twice, enter the number manually** (FR-11). In the rehearsal the 1st try failed with "אין חיבור לשרת" and the 2nd try worked. There is no automatic switch to OpenCV/YOLO, on purpose (they undercount → false RED). |
 | A phone camera is blocked | Explain: browsers allow the camera only on HTTPS. Make sure the phone opened the `https://....trycloudflare.com` address (the join QR), not `localhost` or `http://`. |
 | RED caused by an undercount in the photo | The lecturer page shows "ייתכן שהספירה מהתמונה חסרה – מומלץ לצלם שוב מזווית שרואים את כל השורות": retake the photo from the front, at head height, with all rows in the frame and away from the projector light; or enter the number manually. |
+| Projector shows "אין הרשאה / ההרצאה לא נמצאה" or the QR stops changing | Seen once in the rehearsal after a ~36 s tunnel drop (the server and the lecture were fine). Reload the projector page (F5) and keep its tab in front, full screen: a hidden tab refreshes the QR only once a minute. If it still fails: open a new lecture and reopen the projector. |
 | A phone shows "no network connection" | It is probably on cellular data; switch it to the campus Wi-Fi. |
 | A student is not in the roster | They cannot check in; mention it as a known limitation (the lecturer edits the CSV). |
 
