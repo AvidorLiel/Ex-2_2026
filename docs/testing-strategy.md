@@ -54,9 +54,10 @@
 | `attendance/tests/test_ui_theme.py` | feature/ui-theme: theme.css + viewport on every page, colour tokens, offline font fallback, text contrast ≥ 4.5:1 (computed), lecturer navigation (course selector + tabs, old `/course` URL), welcome + empty states, hints as text, questions switch + filter tabs, errors under fields, duplicate titles blocked (same course only; closed keeps / deleted frees), title / PDF messages (server), compact course summary, table search / chips / sort, no horizontal scroll | 46 |
 | `attendance/tests/test_live_relay.py` | Threat T12 "live relay": 20 people in the photo, 23 valid scans (3 friends scanning a relayed QR at home) → RED, unit + end to end | 2 |
 | `attendance/tests/test_repo_layout.py` | chore/repo-clarity: Sagi's prototype moved together to `alternative-platform/` (docker-compose paths still resolve), README run box + CI badge + screenshots, no links to the old root paths | 4 |
-| `attendance/tests/test_accounts.py` | feature/accounts: password hash + rules, register / login / logout + cookie flags, login messages, lockout (fake clock), lecturer code, ownership (A cannot see B's course), student → lecturer endpoints 403, old key links + first-lecturer claim, enrollment + check-in with an account, guests setting, CSV roster linking, pages / redirects, student dashboard (own data only), AI labels, logout button, seed script | 19 |
+| `attendance/tests/test_accounts.py` | feature/accounts: password hash + rules, register / login / logout + cookie flags, login messages, lockout (fake clock), lecturer code, ownership (A cannot see B's course), student → lecturer endpoints 403, old key links + first-lecturer claim, enrollment + check-in with an account, guests setting, CSV roster linking, pages / redirects, student dashboard (own data only), AI labels, logout button, seed script |; logged-in students see only open assignments of their own courses / the current lecture | 20 |
+| `attendance/tests/test_homework_scope.py` | fix/homework-course-scope: after check-in only the open (not closed) assignments of the CURRENT lecture's course, course name in the answer, lecture without a course → none, the phone card is rebuilt on every check-in and ignores older answers | 3 |
 
-**Measured result** (2026-11-30, Windows, Python venv): `21 + 6 + 33 + 14 + 6 + 10 + 28 + 6 + 8 + 28 + 6 + 13 + 23 + 69 + 11 + 11 + 7 + 32 + 39 + 40 + 25 + 15 + 9 + 28 + 8 + 46 + 6 + 2 + 4 + 19 + 13 = 586 tests → 586 passed, 0 xfailed` (`python -m pytest -q`).
+**Measured result** (2026-11-30, Windows, Python venv): `21 + 6 + 33 + 14 + 6 + 10 + 28 + 6 + 8 + 28 + 6 + 13 + 23 + 69 + 11 + 11 + 7 + 32 + 39 + 40 + 25 + 15 + 9 + 28 + 8 + 46 + 6 + 2 + 4 + 20 + 13 + 3 = 590 tests → 590 passed, 0 xfailed` (`python -m pytest -q`).
 
 **Integration / browser smoke (manual script, not in pytest).** On 2026-11-30 the integrated app was checked with a smoke script (temporary DB, the fake example roster, real Gemini): **35 of 35 checks passed** – course + lecture, 2 check-ins, device reuse blocked, comment posted / rate limit 429 / other device 403 / anonymous name hidden on the projector but visible to the lecturer, poll create / second active poll 409 / 2 votes / double vote 409 / results, summary from a short transcript in 5.2 s, .md download, assignment + student page + submission + other device cannot read "mine" (403) + course isolation (403), lecture report with all 7 sheets, course report sheet, online sheet, course dashboard. Every page (lecturer, scan, sheet, projector, course, homework) was loaded in **headless Microsoft Edge** with no JavaScript console errors (the check was verified to catch a deliberate error), and all JS files + inline scripts parse in Edge. **Limitation:** the browser check loads the pages without an open lecture, so plugin cards that appear only after a lecture / check-in event were not clicked through in a browser – manual demo test TBD (§8, M22–M26).
 
@@ -139,7 +140,7 @@ Gemini and GitHub are always faked (`FakeGemini`, fake `get`/`post`), so no test
 | NFR-8 Concurrency | `test_fr_coverage.py::test_nfr8_parallel_checkins_keep_duplicate_rule` (20 threads, one device → exactly 1 accepted, 19 flagged). "104 students in 2 minutes": TBD (manual). |
 | NFR-9 Portability | Tests run on Windows (measured). macOS/Linux: TBD. |
 | NFR-10 Maintainability | `test_fr_coverage.py::test_headcount_service_is_abstract`, `test_fr_coverage.py::test_fr10_build_counter_factory_choice`; all API tests inject dependencies through `create_app(...)`; feature modules: `test_plugin_hooks.py::test_features_are_discovered_and_get_a_context`, `::test_plugins_endpoint_lists_page_scripts`. |
-| NFR-11 Testability | The whole suite (586 tests): no sleeping (fake clock), no ML model (fake counter), no Gemini / GitHub (fake HTTP functions). |
+| NFR-11 Testability | The whole suite (590 tests): no sleeping (fake clock), no ML model (fake counter), no Gemini / GitHub (fake HTTP functions). |
 | NFR-12 Demo reliability | `test_fr_coverage.py::test_nfr12_sessions_survive_restart`; manual fallback: `test_api.py::test_closed_session_and_manual_headcount`, `test_fr_coverage.py::test_fr10_failing_model_returns_502_and_saves_nothing`. OpenCV fallback: `test_fr_coverage.py::test_opencv_counter_offline`, `test_robustness.py::test_auto_falls_back_to_opencv_when_yolo_fails_to_load` (fixed bugs, §6). Backup video: TBD. |
 
 ## 5. Per-class test plan (`attendance/core`)
@@ -219,7 +220,7 @@ Gemini and GitHub are always faked (`FakeGemini`, fake `get`/`post`), so no test
 
 | AC | Check | Result |
 |---|---|---|
-| AC-1 All automated tests pass | `python -m pytest -q` | 586 passed, 0 xfailed (incl. the 27 original tests) |
+| AC-1 All automated tests pass | `python -m pytest -q` | 590 passed, 0 xfailed (incl. the 27 original tests) |
 | AC-2 1 tap (saved name) / ≤3 taps (first time) | Manual on a phone | TBD |
 | AC-3 QR older than two periods rejected | `test_core.py::test_token_valid_now_and_in_grace_window` + manual | Automated: pass. Manual: TBD |
 | AC-4 Report with Summary/Attendance/Flags, every roster student | `test_core.py::test_report_has_all_students_and_status`, `test_fr_coverage.py::test_fr14_report_filename_rtl_and_summary_fields` + open the file | Automated: pass. Manual: TBD |
@@ -261,7 +262,8 @@ Setup: `python app.py`, then `cloudflared tunnel --url http://localhost:5000`; o
 | M21 | Backup: recorded video of the flow exists | Plays on the class computer | TBD |
 | M22 | Create a course, open a lecture in it, open the course dashboard + course Excel | FR-16 | TBD |
 | M22b | New look on laptop + phone (360 px): header "קורס: ... ▾", tabs הרצאה / מטלות / הקורס, no horizontal scroll, keyboard focus visible | A1–A5, B6 | TBD |
-| M23 | Phone sends a comment (anonymous); lecturer list, "סמן כנענה", projector toggle | FR-20..FR-22 | TBD |
+| M23 | Phone sends a comment (anonymous); lecturer list, "סמן כנענה", projector toggle | FR-20..FR-22 || Pass: iPhone / Safari on the university Wi-Fi – check-in and an anonymous comment worked (30/11/2026) |
 | M24 | Open a poll; 2 phones vote; bars on lecturer + projector; close | FR-23..FR-25 | TBD |
 | M25 | Upload a short transcript in the lecturer page; .md download | FR-26..FR-28 | TBD (API path passed in the smoke script) |
 | M26 | Student submits on `/homework/<id>` from a phone; lecturer runs the review; student sees own result | FR-29..FR-31 | TBD (API path passed in the smoke script) |
+| M27 | After check-in in course A (no assignments) on a phone that checked in to course B earlier: the card says "📝 מטלות פתוחות בקורס 'A'" + "אין מטלות פתוחות בקורס הזה" (never B's list, never closed assignments) | FR-29 | TBD (bug seen on iPhone 30/11, fixed in fix/homework-course-scope) |

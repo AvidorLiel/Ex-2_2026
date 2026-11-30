@@ -184,12 +184,22 @@ def register(app, ctx):
     def open_for_lecture(sid):
         """Open assignments of this lecture's course, for a student checked in to THIS lecture
         (name + device). Lecture without a course -> empty list."""
-        if not ctx.is_checked_in(sid, request.args.get("name", ""), request.args.get("device_id", "")):
+        u = ctx.current_user() if hasattr(ctx, "current_user") else None
+        name = u.full_name if u and u.role == "student" else request.args.get("name", "")   # account = identity
+        if not ctx.is_checked_in(sid, name, request.args.get("device_id", "")):
             return ctx.err("רק מי שנרשם להרצאה הזו", 403, "not_checked_in")
         courses = getattr(ctx, "courses", None)
         cid = courses.course_of(sid) if courses else None
-        items = repo.open_assignments(cid) if cid else []
-        return jsonify({"assignments": [{"id": a.id, "title": a.title, "deadline": a.deadline} for a in items]})
+        course = courses.get(cid) if cid else None
+        if course and course.owner_id and u and u.role == "student" and not courses.is_member(course.id, u.id):
+            course = None                                   # never a course the student is not enrolled in
+        items = repo.open_assignments(cid) if course else []
+        # session_id + course name: the phone shows "...בקורס '<name>'" and ignores an answer that
+        # belongs to an older check-in. no-store: Safari must not reuse a cached list.
+        resp = jsonify({"session_id": sid, "course": course.name if course else "",
+                        "assignments": [{"id": a.id, "title": a.title, "deadline": a.deadline} for a in items]})
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
 
     @bp.get("/api/homework/<aid>/mine")
     def mine(aid):

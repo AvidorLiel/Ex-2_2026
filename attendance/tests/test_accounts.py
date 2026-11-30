@@ -277,3 +277,35 @@ def test_logout_button_on_pages():
 def test_seed_script_uses_only_invented_people():
     src = (BASE / "tools" / "seed_demo.py").read_text(encoding="utf-8")
     assert "students.csv" not in src and "demo" in src.lower() and "print(" in src
+
+
+# ---------------- fix/homework-course-scope, also with accounts ----------------
+def test_logged_in_student_sees_only_open_assignments_of_own_courses_and_current_lecture(app):
+    lec = lecturer(app)
+    a, da = course(lec, "אינפי")
+    b, db = course(lec, "מבוא")
+    other_lec = lecturer(app, "other@x.il")
+    x, dx = course(other_lec, "קורס של מישהו אחר")
+    for cid, owner, titles in ((b, lec, ("מטלה 10", "מטלה שבודקת", "מטלה סגורה")), (x, other_lec, ("זרה",))):
+        for t in titles:
+            owner.post(f"/api/courses/{cid}/assignments", json={"title": t, "criteria": "", "kind": "text",
+                       "deadline_date": "2027-01-05", "deadline_time": "10:00"})
+    closed = [i for i in lec.get(f"/api/courses/{b}/assignments").get_json()["assignments"] if i["title"] == "מטלה סגורה"][0]
+    lec.post(f"/api/courses/{b}/assignments/{closed['id']}/close", json={"closed": True})
+    s = student(app, "s@x.il", "תלמיד")
+    for d in (da, db):
+        s.post("/api/enroll", json={"code": d["join_code"]})
+    sb, hb = _lecture(lec, b)
+    sa, ha = _lecture(lec, a)
+    s.post("/api/attend", json={"qr": _qr(lec, sb, hb), "device_id": "p"})
+    assert s.post("/api/attend", json={"qr": _qr(lec, sa, ha), "device_id": "p"}).get_json()["ok"]
+    # check-in page: only the CURRENT lecture's course (the account is the identity, any name ignored)
+    d = s.get(f"/api/sessions/{sa}/homework", query_string={"name": "whatever", "device_id": "p"}).get_json()
+    assert d["assignments"] == [] and d["course"] == "אינפי"
+    d = s.get(f"/api/sessions/{sb}/homework", query_string={"device_id": "p"}).get_json()
+    assert [i["title"] for i in d["assignments"]] == ["מטלה 10", "מטלה שבודקת"]
+    # dashboard: only open assignments, only courses the student is enrolled in
+    dash = {c["name"]: c for c in s.get("/api/me/dashboard").get_json()["courses"]}
+    assert set(dash) == {"אינפי", "מבוא"}
+    assert dash["אינפי"]["assignments"] == []
+    assert [i["title"] for i in dash["מבוא"]["assignments"]] == ["מטלה 10", "מטלה שבודקת"]

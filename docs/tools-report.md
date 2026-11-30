@@ -169,7 +169,7 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 
 **How we tested it.** Test files in `attendance/tests/`: `test_core.py` (unit), `test_api.py` (integration through the Flask test client), `test_fr_coverage.py` (FR coverage), `test_robustness.py` (regressions for found bugs), `test_compare_headcount.py`, `test_gemini_latency.py`, `test_name_picker.py`, and `test_docs_traceability.py`. The docs traceability tests check that every SRS FR id appears in the testing strategy, every use case cites a real FR, every core class appears in the diagrams, and every SoW row marked "Done" points to a file that exists. Tests run offline: Gemini's HTTP call and the YOLO module are faked, and time is injected.
 
-**Real result.** `python -m pytest -q` → **586 passed** (2026-11-30, after courses + features 2–5; the new feature tests fake Gemini and GitHub).
+**Real result.** `python -m pytest -q` → **590 passed** (2026-11-30, after courses + features 2–5; the new feature tests fake Gemini and GitHub).
 
 **Decision.** Used. All tests must pass before every commit.
 
@@ -348,3 +348,4 @@ Ideas (not code) were inspired by a classmate's public project "Class-Companion"
 - **PDF homework review (Gemini, PDF sent as a file part):** two generated PDFs. A short math solution (766 bytes) → "נבדק" in 4.7 s with a correct summary (solved the linear equation and checked it). A blank page (576 bytes) → "לא ניתן לקרוא" in 3.6 s: "המסמך שהוגש ריק לחלוטין" – nothing invented. Total 11.3 s.
 - **Projector layout (headless Microsoft Edge screenshots):** 1920x1080 and 1366x768, registration open with an open poll + questions → split screen, QR fully visible (~740 px / ~540 px), panels beside it; registration closed → panels side by side in large text; no scrollbars. Before the fix the panels covered half of the QR.
 - **Excel after a real projector session:** sheet "הערות" (columns שעה / שם / אנונימי / טקסט / נענה) and sheet "סקרים" (שאלה / אפשרות / קולות / אחוז / סטטוס) contained the session's data.
+- **iPhone / Safari on the university Wi-Fi (30/11/2026):** check-in through the cloudflared https address worked, and an anonymous comment was sent and shown to the lecturer. The same test found a bug – the phone showed the open assignments of a *different* course after check-in (old check-in restored from the browser + an empty answer that did not clear the card, and closed assignments were not filtered); fixed in `fix/homework-course-scope`.

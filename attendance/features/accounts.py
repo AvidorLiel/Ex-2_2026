@@ -106,12 +106,14 @@ def register(app, ctx):
                 "present": present, "total": len(sids), "percent": round(100 * present / len(sids)) if sids else 0},
                 "assignments": [], "reviews": []}
             if hw:
+                open_ids = {a.id for a in hw.repo.open_assignments(c.id)}   # only open ones (same rule as the phone)
                 for a in hw.repo.assignments(c.id):
                     mine = next((s for s in hw.repo.submissions(a.id) if s.name == u.full_name), None)
-                    item["assignments"].append({"id": a.id, "title": a.title, "deadline": a.deadline,
-                                                "closed": a.closed, "submitted": mine is not None,
-                                                "status_text": mine.status_text if mine else ""})
-                    if mine and mine.review:
+                    if a.id in open_ids:
+                        item["assignments"].append({"id": a.id, "title": a.title, "deadline": a.deadline,
+                                                    "closed": a.closed, "submitted": mine is not None,
+                                                    "status_text": mine.status_text if mine else ""})
+                    if mine and mine.review:                 # own reviews stay visible after the deadline
                         item["reviews"].append({"assignment": a.title, "status_text": mine.status_text,
                                                 "summary": (mine.review or {}).get("summary", "")})
             out.append(item)
