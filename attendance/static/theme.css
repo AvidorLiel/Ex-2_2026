@@ -43,6 +43,21 @@ a { color: var(--primary-hover); }
 .app-header select { min-height: 44px; border-radius: 999px; border: 2px solid var(--sky); padding: 6px 14px;
                      font: inherit; font-weight: 700; color: var(--text); background: #fff; width: auto; max-width: min(60vw, 360px); }
 
+/* ---------- navigation bar (auth.js): role links, current page, user + logout, ☰ on a phone ---------- */
+a.brand { text-decoration: none; }
+.app-nav { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin-inline-start: auto; }
+.app-nav a[data-nav] { color: #fff; text-decoration: none; padding: 8px 12px; border-radius: 999px; min-height: 44px;
+                       display: inline-flex; align-items: center; font-weight: 600; }
+.app-nav a[data-nav]:hover { background: rgba(255, 255, 255, .15); }
+.app-nav a[aria-current="page"] { background: #fff; color: var(--text); }
+.nav-user { color: #fff; font-weight: 600; padding: 0 6px; }
+.nav-toggle { display: none; }
+@media (max-width: 700px) {
+  .nav-toggle { display: inline-flex; margin-inline-start: auto; min-width: 48px; }
+  .app-nav { display: none; flex-basis: 100%; flex-direction: column; align-items: stretch; padding-bottom: 8px; }
+  .app-nav.open { display: flex; }
+}
+
 /* ---------- layout ---------- */
 .wrap { max-width: 1200px; margin: 0 auto; padding: 16px 16px 60px; }
 .wrap.narrow { max-width: 720px; }

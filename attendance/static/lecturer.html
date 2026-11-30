@@ -246,6 +246,11 @@
     store.set("att_tab", name);
     if (name === "course") loadCourse();
   }
+  // the navigation bar links (/lecturer#tab=...) switch tabs without a reload
+  window.addEventListener("hashchange", () => {
+    const t = new URLSearchParams(location.hash.slice(1)).get("tab");
+    if (t) showTab(t);
+  });
   document.querySelectorAll(".tab").forEach((b) => {
     b.onclick = () => showTab(b.dataset.tab);
     b.onkeydown = (e) => {                       // arrow keys move between tabs (RTL: right = previous)

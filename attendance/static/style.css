@@ -34,6 +34,9 @@ table.data tr.absent td:nth-child(3) { color: var(--text-muted); }
    open + no panels -> big centered QR; open + panels (questions / poll) -> split screen:
    QR on the right, panels on the left; registration closed -> no QR, panels full screen. */
 body.projector { overflow: hidden; }
+.proj-home { position: fixed; top: 8px; right: 8px; z-index: 5; color: #fff; opacity: .55; text-decoration: none;
+             font-size: .95rem; padding: 6px 12px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 999px; }
+.proj-home:hover, .proj-home:focus-visible { opacity: 1; background: rgba(255, 255, 255, .15); }
 .proj-plugins { display: none; }
 body.has-panels .proj-plugins { display: flex; flex-direction: column; justify-content: center; gap: 2vh;
   position: absolute; top: 0; bottom: 0; left: 0; width: 44vw; padding: 3vh 2vw; overflow: hidden; }
