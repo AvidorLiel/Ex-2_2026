@@ -148,3 +148,9 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 .streamlit/secrets.toml
+
+# Lecturer samples (student emails in repos.csv, Zoom summary) - never commit
+attendance/sample_homework/
+attendance/sample_video/
+sample_homework/
+sample_video/
