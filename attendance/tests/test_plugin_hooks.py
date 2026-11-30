@@ -57,7 +57,7 @@ def test_report_includes_extra_sheets_from_features(client):
     assert ws["A3"].value == "'=evil()"           # user text never becomes a formula
 
 
-@pytest.mark.parametrize("page", ["lecturer", "scan", "projector"])
+@pytest.mark.parametrize("page", ["lecturer", "scan", "projector", "course"])
 def test_pages_load_the_plugin_loader(client, page):
     html = client.test_client().get(f"/{page}").get_data(as_text=True)
     assert '<script src="/static/plugins.js"></script>' in html
