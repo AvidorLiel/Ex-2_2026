@@ -243,6 +243,7 @@ ATT_ON("course", ({ cid, key }) => {
       box.appendChild(el("p", "ההגשה עוד לא נבדקה. לחצו '🔍 בדוק הגשות' כדי לבדוק.", "hint"));
     }
     const add = (label, v) => { if (v && (!Array.isArray(v) || v.length)) box.appendChild(el("p", `${label}: ${Array.isArray(v) ? v.join(" · ") : v}`)); };
+    if (r.score !== undefined && r.score !== null) add("ציון מוצע (AI) – רק למרצה", `${r.score}/100`);
     add("סיכום", r.summary); add("חוזקות", r.strengths); add("בעיות", r.issues); add("הצעות לשיפור", r.suggestions);
     add("נימוק הדירוג", s.reason); add("שגיאה", r.error);
     if (r.summary || (r.strengths || []).length) box.appendChild(el("p", "✨ נוצר על ידי AI – יש לבדוק", "hint"));
