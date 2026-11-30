@@ -4,17 +4,23 @@
 
 ## 1. Architecture at a glance
 
-One laptop runs a Flask server (Python) with one SQLite file. Phones and the projector reach it through a cloudflared HTTPS tunnel. The HTTP layer (`app.py`) is thin: it reads the request, calls the core classes in `core/`, and returns JSON or a file. All rules live in `core/`.
+One laptop runs a Flask server (Python) with one SQLite file. Phones and the projector reach it through a cloudflared HTTPS tunnel. The HTTP layer (`app.py`) is thin: it reads the request, calls the core classes in `core/`, and returns JSON or a file. All rules live in `core/`. Courses and features 2–5 are **feature modules** in `features/`: each one adds its own Flask Blueprint, its own SQLite tables and (optionally) extra Excel sheets, and its page scripts in `static/plugins/`. `app.py` loads them automatically.
 
 ```
- Student phone (scan.html) ─┐
- Projector (projector.html) ├─ HTTPS ─ cloudflared ─ Flask app.py ─┬─ TokenManager
- Lecturer (lecturer.html) ──┘                                      ├─ AttendanceRegistry ─ SQLite (attendance.db)
-                                                                   ├─ Roster ─ roster/students.csv
-                                                                   ├─ HeadcountService ─ Gemini API / YOLO / OpenCV
-                                                                   ├─ TrustEvaluator
-                                                                   ├─ AttendanceSheet (online sheet + CSV)
-                                                                   └─ ReportGenerator (openpyxl)
+ Student phone (scan.html, homework.html) ─┐
+ Projector (projector.html)                ├─ HTTPS ─ cloudflared ─ Flask app.py ─┬─ TokenManager
+ Lecturer (lecturer.html, sheet.html,      │   (pages load static/plugins.js →     ├─ AttendanceRegistry ─ SQLite (attendance.db)
+           course.html)                   ─┘    static/plugins/<feature>.<page>.js) ├─ Roster ─ roster/students.csv
+                                                                                   ├─ HeadcountService ─ Gemini API / YOLO / OpenCV
+                                                                                   ├─ TrustEvaluator
+                                                                                   ├─ AttendanceSheet (online sheet + CSV)
+                                                                                   ├─ ReportGenerator (openpyxl) ◄─ extra sheets (ctx.report_sheets)
+                                                                                   └─ features/ (register(app, ctx), own Blueprint + tables in the same SQLite file)
+                                                                                       ├─ courses.py  ─ CourseRegistry, CourseSummary
+                                                                                       ├─ comments.py ─ CommentBoard
+                                                                                       ├─ polls.py    ─ PollRepository
+                                                                                       ├─ summary.py  ─ LectureSummarizer, SummaryStore ─ core/llm.py ─ Gemini (+ Files API)
+                                                                                       └─ homework.py ─ HomeworkRepository, HomeworkReviewer ─ GitHub REST API + core/llm.py
 ```
 
 ## 2. Components
@@ -38,8 +44,22 @@ One laptop runs a Flask server (Python) with one SQLite file. Phones and the pro
 | **TrustEvaluator** | `core/trust.py` | Business rule: tolerance = max(2, ⌈10% × headcount⌉); scans − heads > tol → RED, heads − scans > tol → YELLOW, else GREEN; no headcount → UNKNOWN. Score = min/max × 100. Hebrew message. Never raises. | `evaluate(scans, headcount) -> TrustResult(level, score, scans, headcount, tolerance, message)`, `tolerance_for(headcount)` | — |
 | **AttendanceSheet** | `core/sheet.py` | The attendance table of one lecture: whole roster in order, then checked-in names not in the roster (note); counts; CSV with BOM, formula-like names neutralized. Shared by the online sheet and the Excel Attendance sheet, so both always show the same rows. No HTTP, no SQL. | `rows(roster, registrations)` → `SheetRow` list, `summary(rows)`, `to_csv(rows)` | Roster, Registration |
 | **ReportGenerator** | `core/report.py` | Excel workbook (Hebrew, RTL) in memory: סיכום (Summary), נוכחות (Attendance: whole roster present/absent + names not in roster), התראות (Flags). Status row coloured like the lecturer screen. | `build(session, registrations, flags, roster, trust) -> bytes` | openpyxl, TrustResult |
-| **SQLite** | `attendance.db` (`DB_PATH`) | Persistence: tables `sessions`, `registrations` (PK `session_id, student_name`), `flags`. Sessions survive a server restart. | SQL via AttendanceRegistry only | Python standard library |
-| **Gemini API** (external) | — | Returns the number of people in the photo (prompt asks for a single integer only). | HTTPS `POST .../models/<model>:generateContent` | Internet, free-tier key |
+| **Feature loader** | `app.py` + `features/__init__.py` | Every `features/<name>.py` with `register(app, ctx)` is imported at start-up. `ctx` gives a feature the shared objects (`registry`, `roster`, `db_path`, `admin_session`, `is_checked_in`, `err`) and two hooks: `ctx.report_sheets` (callables `sid → [(title, headers, rows)]`, added to the Excel report) and `ctx.lecture_signals` (callables `sid → text`, extra input for the lecture summary). | `register(app, ctx)`; `GET /api/plugins?page=<page>` lists `static/plugins/*.<page>.js` | Flask Blueprints |
+| **Plugin loader (browser)** | `static/plugins.js` | Loaded by every page. `ATT_LOAD_PLUGINS(page)` adds the feature scripts; pages announce their context with `ATT_EMIT("lecture" / "checkin" / "course", data)` and scripts listen with `ATT_ON` (runs at once if the event already happened); `ATT_CARD(id, title)` creates a card; `escapeHtml(s)` for XSS-safe HTML (the scripts use `textContent`). | `ATT_ON`, `ATT_EMIT`, `ATT_CARD`, `ATT_LOAD_PLUGINS`, `escapeHtml` | — |
+| **Course dashboard page** | `static/course.html` | FR-16: course lectures (with report links) + attendance summary across lectures; "סיכום קורס" Excel; hosts the homework card. Course id + key in the `#hash`. | `GET /api/courses/<cid>`, `/report.xlsx` | Flask API |
+| **Homework page** | `static/homework.html` | FR-29/31: student page `/homework/<id>`: criteria + deadline, name picker, GitHub link + note, "הבדיקה שלי" (own review + anonymized comparison). | `/api/homework/<id>/info`, `/submit`, `/mine` | Flask API |
+| **CourseRegistry** | `core/courses.py` (+ `features/courses.py`) | Repository for courses (`courses`) and the link lecture → course (`course_sessions`); random course key; constant-time key check. A lecture without a link is an old lecture and still works. | `create_course(name)`, `get(cid)`, `check_key(cid, key)`, `add_session(cid, sid)`, `session_ids(cid)`, `course_of(sid)` | SQLite |
+| **CourseSummary** | `core/courses.py` | Attendance across the lectures of a course: one row per roster student, ✔ per lecture, total, percent; Excel "סיכום קורס" (RTL). No SQL. | `headers(titles)`, `rows(names, lectures_present)`, `workbook(headers, rows)` | openpyxl |
+| **CommentBoard** | `core/comments.py` (+ `features/comments.py`, `static/plugins/comments.*.js`) | FR-20..22: comments per lecture (`comments_items`, `comments_projector`); 1–300 chars; one message per device per 10 s (injectable clock); anonymous = hidden from the class only; projector items; Excel rows; summary signal. | `add(...)` (raises `CommentError` code/status), `list`, `set_answered`, `set_projector`, `projector_items`, `report_rows`, `signal_text` | SQLite |
+| **PollRepository** | `core/polls.py` (+ `features/polls.py`, `static/plugins/polls.*.js`) | FR-23..25: polls and votes (`polls_polls`, `polls_votes` with UNIQUE per device and per name); question ≤200, 2–5 unique options ≤80; one active poll per lecture; results with percent; Excel rows; summary signal. | `create`, `close`, `active`, `vote` (raises `PollError`), `results`, `report_rows`, `signal_text` | SQLite |
+| **LectureSummarizer** | `core/lecture_summary.py` (+ `features/summary.py`, `static/plugins/summary.lecturer.js`) | FR-26..28: transcript → Gemini text prompt; recording → Gemini Files API upload → wait ACTIVE → generate → delete (always). 7 sections, "לא מופיע במקור", signals from comments/polls. HTTP functions injectable. Helpers: `classify_upload`, `decode_transcript`, `clean_vtt`, `build_prompt`, `normalize`, `to_markdown`. | `summarize_transcript(text, signals)`, `summarize_recording(data, mime, name, signals)` | `core/llm.py`, Gemini |
+| **SummaryStore** | `core/lecture_summary.py` | Stores only the summary JSON, source type, time and duration (`summary_results`). | `save(...)`, `latest(sid)` | SQLite |
+| **HomeworkRepository** | `core/homework.py` (+ `features/homework.py`, `static/plugins/homework.course.js`) | FR-29/31: assignments (`hw_assignments`) and submissions (`hw_submissions`); validation, deadline, one submission per name, replace only from the same device until reviewed; the student view (own review + anonymized comparison, thirds). | `create_assignment`, `assignments`, `submit` (raises `HomeworkError`), `submissions`, `save_review`, `set_comparison`, `student_view` | SQLite |
+| **HomeworkReviewer** | `core/homework.py` | FR-30/31: for each pending submission read README + up to 8 files from GitHub (`tools/homework_review_poc.fetch_repo`, optional `GITHUB_TOKEN`), one Gemini review (label `S1..Sn`, data guard); then one listwise ranking over scrubbed, anonymized reviews → rank, reason, common strengths, recurring mistakes. GitHub and Gemini injectable. | `review(repo, assignment)` | GitHub REST API, `core/llm.py` |
+| **LLM helper** | `core/llm.py` | One Gemini `generateContent` call shared by the summary and the homework review; same settings as the headcount (`GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_THINKING`); JSON mode; errors (`LLMError`) never contain the key. | `generate(parts, json_mode)`, `generate_json(parts)`, `gemini_settings()` | Gemini REST API |
+| **SQLite** | `attendance.db` (`DB_PATH`) | Persistence: tables `sessions`, `registrations` (PK `session_id, student_name`), `flags`; each feature adds its own tables in the same file (`courses`, `course_sessions`, `comments_*`, `polls_*`, `summary_results`, `hw_*`). Sessions survive a server restart. | SQL via the repositories only | Python standard library |
+| **Gemini API** (external) | — | Returns the number of people in the photo (prompt asks for a single integer only); writes the lecture summary and the homework reviews / ranking; the Files API holds an uploaded recording during the summary only. | HTTPS `POST .../models/<model>:generateContent`, `.../upload/v1beta/files` | Internet, free-tier key |
+| **GitHub REST API** (external) | — | Reads the README and source files of public homework repositories. | HTTPS `GET api.github.com/repos/...` | Internet; `GITHUB_TOKEN` optional (needed for private repos / higher rate limit) |
 | **cloudflared tunnel** (external tool) | — | Gives the laptop a public `https://...trycloudflare.com` address, required for the phone camera. | `cloudflared tunnel --url http://localhost:5000` | Internet |
 
 ## 3. API endpoints (from `app.py`)
@@ -62,23 +82,49 @@ One laptop runs a Flask server (Python) with one SQLite file. Phones and the pro
 | GET | `/api/sessions/<sid>/report.xlsx` | Lecturer page (link) | Download `attendance_<sid>.xlsx` | Admin key (`?key=` works for a plain link) |
 | GET | `/api/sessions/<sid>/sheet` | Online sheet page | FR-15: `{course, closed, summary{total, present, absent, scans, headcount}, trust, rows[]}` | Admin key |
 | GET | `/api/sessions/<sid>/sheet.csv` | Online sheet page (button) | Download `attendance_<sid>.csv` | Admin key (`?key=` works for a plain link) |
+| GET | `/api/plugins?page=<page>` | All pages (`plugins.js`) | List of feature scripts `static/plugins/*.<page>.js` | None |
+| GET | `/course` | Lecturer | Course dashboard page; course id and key in `#hash` | None (the page's API calls need the course key) |
+| POST | `/api/courses` | Lecturer page | FR-16: create a course `{name}` → `course_id`, `course_key` | None |
+| POST | `/api/courses/<cid>/sessions` | Lecturer page | FR-16: open a lecture in the course `{title}` → `session_id`, `admin_key` | Course key (`X-Course-Key` or `?key=`) |
+| GET | `/api/courses/<cid>` | Course page | FR-16: lectures + attendance summary across lectures | Course key |
+| GET | `/api/courses/<cid>/report.xlsx` | Course page (link) | FR-16: `course_<cid>.xlsx`, sheet "סיכום קורס" | Course key |
+| POST | `/api/comments/<sid>` | Scan page | FR-20: send a comment `{name, device_id, text, anonymous}`; 403 not checked in, 429 too fast | Check-in (name + device) |
+| GET | `/api/comments/<sid>` | Lecturer page | FR-21: all comments + projector state | Admin key |
+| POST | `/api/comments/<sid>/<id>/answered` | Lecturer page | FR-21: mark / toggle answered | Admin key |
+| GET / POST | `/api/comments/<sid>/projector` | Projector / lecturer page | FR-21: show-on-projector state and the latest 5 unanswered comments (anonymous names hidden) | Admin key |
+| POST | `/api/polls/<sid>` | Lecturer page | FR-23: open a poll `{question, options}`; 409 if one is active | Admin key |
+| POST | `/api/polls/<sid>/<poll_id>/close` | Lecturer page | FR-23: close the poll | Admin key |
+| GET | `/api/polls/<sid>/results` | Lecturer page, projector | FR-25: all polls with votes and percent | Admin key |
+| GET | `/api/polls/<sid>/active` | Scan page | FR-24: the active poll (question + options) or `null` | None |
+| POST | `/api/polls/<sid>/<poll_id>/vote` | Scan page | FR-24: vote `{name, device_id, option}`; 409 already voted / closed | Check-in (name + device) |
+| POST | `/api/summary/<sid>` | Lecturer page | FR-26/27: multipart `file` (recording ≤100 MB or transcript ≤2 MB) → summary; 502 on LLM error | Admin key |
+| GET | `/api/summary/<sid>` | Lecturer page | FR-28: the latest summary | Admin key |
+| GET | `/api/summary/<sid>.md` | Lecturer page (link) | FR-28: `summary_<sid>.md` | Admin key |
+| GET | `/homework/<aid>` | Student | FR-29: homework page | None |
+| POST / GET | `/api/courses/<cid>/assignments` | Course page | FR-29: create / list assignments | Course key |
+| GET | `/api/courses/<cid>/assignments/<aid>` | Course page | FR-31: all submissions with names, reviews, ranks | Course key (and the assignment must belong to the course) |
+| POST | `/api/courses/<cid>/assignments/<aid>/review` | Course page | FR-30/31: run the review + ranking (synchronous); 409 if already running | Course key |
+| GET | `/api/homework/<aid>/info` | Homework page | FR-29: title, criteria, deadline | None |
+| POST | `/api/homework/<aid>/submit` | Homework page | FR-29: `{name, device_id, repo_url, text}` | None (roster name; device id) |
+| GET | `/api/homework/<aid>/mine?name=..&device_id=..` | Homework page | FR-31: own review + anonymized comparison | Same device as the submission (403 otherwise) |
 
-The admin key is accepted in the `X-Admin-Key` header or the `?key=` query parameter.
+The admin key is accepted in the `X-Admin-Key` header or the `?key=` query parameter; the course key in `X-Course-Key` or `?key=`.
 
 ## 4. Configuration (`attendance/.env`, git-ignored)
 
-`SECRET_KEY` (HMAC secret; random per run if missing), `QR_PERIOD_SECONDS` (default 10), `HEADCOUNT_PROVIDER` (default `auto`), `GEMINI_API_KEY`, `GEMINI_MODEL`, `DB_PATH`, `ROSTER_PATH`, `PORT` (default 5000). Real environment variables override the file.
+`SECRET_KEY` (HMAC secret; random per run if missing), `QR_PERIOD_SECONDS` (default 10), `HEADCOUNT_PROVIDER` (default `auto`), `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_THINKING`, `GITHUB_TOKEN` (optional, homework review), `PUBLIC_BASE_URL`, `DB_PATH`, `ROSTER_PATH`, `PORT` (default 5000). Real environment variables override the file.
 
-## 5. Designed components for features 2–5
+## 5. Feature modules (features 2–5 and courses)
 
-**Status: Designed, not implemented.** They plug into the same layering: new routes in `app.py`, one new core class each, new tables behind `AttendanceRegistry`-style repositories, and the Strategy pattern for any LLM/ML provider.
+**Status: Implemented.** Each feature plugs into the same layering without editing `app.py` or the other features: one file in `features/` (HTTP only), the rules in one or two `core/` classes with their own tables, one or more page scripts in `static/plugins/`, and optional hooks (Excel sheet, summary signal). This let the features be built in parallel (one git worktree each), each mostly in its own new files, to avoid merge conflicts.
 
-| Feature | Designed component | Responsibility | Reuses | FR |
+| Feature | Module + page scripts | Core classes | Excel sheet / hooks | FR |
 |---|---|---|---|---|
-| 2 Comments | `CommentBoard` + comments table; section on scan page and lecturer page | Store short anonymous comments per session; list newest first; extra report sheet | Session id, join QR, admin key, ReportGenerator | FR-20..FR-22 |
-| 3 Polls | `PollManager` + polls/votes tables; poll panel on lecturer, projector and scan pages | One active poll per session, 2–4 options, one vote per device, live counts, results in report | Device id (as in FR-7), admin key, live polling | FR-23..FR-25 |
-| 4 Video summary | `TranscriptSummarizer` (Strategy interface, e.g. a Gemini implementation) | Transcript upload (`.vtt`/`.txt`) → structured summary → Markdown/text download; transcript not stored | Strategy + factory as in `build_counter` | FR-26..FR-28 |
-| 5 Homework review | `HomeworkReviewer` (Strategy interface) + comparison report + student result page | Review each submission against a rubric (submitted by the lecturer, or by a student for their own work); identified comparison table exported to Excel for the lecturer; each student sees only their own review + an anonymized class comparison through a private per-student link (random token, like the admin key) | Strategy pattern, openpyxl as in ReportGenerator, admin key, Roster | FR-29..FR-31 |
+| Courses | `features/courses.py`, `static/course.html` | `CourseRegistry`, `CourseSummary` | course Excel "סיכום קורס" | FR-16 |
+| 2 Comments | `features/comments.py`, `plugins/comments.{scan,lecturer,projector}.js` | `CommentBoard` | "הערות"; summary signal | FR-20..FR-22 |
+| 3 Polls | `features/polls.py`, `plugins/polls.{scan,lecturer,projector}.js` | `PollRepository` | "סקרים"; summary signal | FR-23..FR-25 |
+| 4 Lecture summary | `features/summary.py`, `plugins/summary.lecturer.js` | `LectureSummarizer`, `SummaryStore` (+ `core/llm.py`) | "סיכום הרצאה"; reads the signals | FR-26..FR-28 |
+| 5 Homework review | `features/homework.py`, `static/homework.html`, `plugins/homework.course.js` | `HomeworkRepository`, `HomeworkReviewer` (+ `core/llm.py`) | "מטלות" (lectures of the course) | FR-29..FR-31 |
 
 ## 6. Alternative architecture considered: Sagi's platform prototype (Docker/Postgres/React) – why rejected (KISS)
 
@@ -87,7 +133,7 @@ Sagi built a full-platform prototype. It is kept in the repository (`backend/`, 
 | | Platform prototype (rejected) | Attendance module (selected) |
 |---|---|---|
 | Runtime | 6 Docker services, PostgreSQL, Redis, MinIO, React frontend | Python + Flask, one SQLite file, plain HTML/JS |
-| Scope | Over-scoped: GPS location checks, Moodle sync, a QR that rotates every ~500 ms | Feature 1 end to end; features 2–5 designed in the documents |
+| Scope | Over-scoped: GPS location checks, Moodle sync, a QR that rotates every ~500 ms | Feature 1 end to end + courses + features 2–5 as small feature modules |
 | Fit to the assignment | Conflicts with KISS and with "no Moodle integration" | KISS, "design only what can be implemented", runs on any laptop |
 
 **Decision:** the KISS attendance module (see also [SoW §9](SoW.md#9-alternatives-considered)).

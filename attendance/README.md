@@ -1,8 +1,10 @@
-# Smart Verifiable Attendance (MVP)
+# Smart Verifiable Attendance (MVP) + courses + features 2–5
 
 The main feature of Ex2: students check in by scanning a **rotating QR code** from the
 board, the lecturer **photographs the class** and an ML model counts the people, and the
 system compares both numbers and produces an **Excel report** with a trust indicator.
+
+On top of it (feature modules in `features/`): **courses** (secret course key, course dashboard), **live comments**, **quick polls**, **lecture summary** (recording or transcript, Gemini) and **homework review** (public GitHub repos, LLM review + anonymized ranking).
 
 No Docker, no database server - Python + one SQLite file.
 
@@ -33,7 +35,12 @@ Use the `https://....trycloudflare.com` address it prints for everything (lectur
 |---|---|---|
 | `/lecturer` | Lecturer | open lecture, live counter, upload class photo, trust check, download Excel |
 | `/projector#sid=..&key=..` | Projector | rotating attendance QR + "join" QR + live count (opened from the lecturer page) |
-| `/scan` | Students | pick your name once, scan the board QR inside the app |
+| `/scan` | Students | pick your name once, scan the board QR inside the app; after check-in: send a comment, vote in the active poll |
+| `/sheet#sid=..&key=..` | Lecturer | live online spreadsheet of all students + CSV download |
+| `/course#cid=..&key=..` | Lecturer | course dashboard: lectures, attendance across lectures, Excel "סיכום קורס", homework assignments + review |
+| `/homework/<id>` | Students | submit a public GitHub repo; later see your own review + anonymized comparison (same phone only) |
+
+The lecturer page also has the cards "הקורס שלי" (courses), "שאלות והערות" (comments), "סקר מהיר" (polls) and "סיכום הרצאה" (summary). The Excel report has the sheets סיכום, נוכחות, התראות and, when a feature has data, הערות, סקרים, סיכום הרצאה, מטלות.
 
 ## How it prevents fake attendance
 | Threat | Answer |
@@ -72,8 +79,9 @@ If the file is empty/missing, students may type any name.
 ```bash
 python -m pytest
 ```
-250 tests: token expiry/forgery, trust thresholds, device/name duplication, Excel content,
-full API flow, admin-key protection, headcount fallbacks, and docs traceability (SRS ↔ tests ↔ diagrams).
+434 tests: token expiry/forgery, trust thresholds, device/name duplication, Excel content,
+full API flow, admin-key protection, headcount fallbacks, courses, comments, polls, lecture summary,
+homework review (Gemini and GitHub faked), and docs traceability (SRS ↔ tests ↔ diagrams).
 
 ## Structure
 ```
@@ -83,7 +91,16 @@ core/registry.py        AttendanceRegistry - sessions, check-ins, flags (SQLite)
 core/roster.py          Roster             - course student list
 core/headcount.py       HeadcountService   - YoloCounter / GeminiCounter / OpenCVFaceCounter
 core/trust.py           TrustEvaluator     - scans vs headcount
-core/report.py          ReportGenerator    - Excel (Summary / Attendance / Flags)
-static/                 lecturer.html, projector.html, scan.html
+core/report.py          ReportGenerator    - Excel (Summary / Attendance / Flags + feature sheets)
+core/sheet.py           AttendanceSheet    - online sheet + CSV
+core/courses.py         CourseRegistry, CourseSummary
+core/comments.py        CommentBoard
+core/polls.py           PollRepository
+core/lecture_summary.py LectureSummarizer, SummaryStore (Gemini Files API)
+core/homework.py        HomeworkRepository, HomeworkReviewer (GitHub + Gemini)
+core/llm.py             shared Gemini helper
+features/               courses, comments, polls, summary, homework: register(app, ctx) -> Blueprint
+static/                 lecturer.html, projector.html, scan.html, sheet.html, course.html, homework.html,
+                        plugins.js + plugins/<feature>.<page>.js
 tests/                  unit + integration tests
 ```

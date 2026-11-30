@@ -1,4 +1,4 @@
-# Smart Classroom Tools: Smart Verifiable Attendance
+# Smart Classroom Tools: Smart Verifiable Attendance + 4 teaching features
 
 Ex2, Introduction to Software Engineering (OOP / OOD), Ariel University.
 **Team:** Liel Avidor, Sagi Azuz.
@@ -18,24 +18,29 @@ Attendance shows the problem clearly: calling out names wastes class time, a pap
 - The system compares check-ins with the headcount and shows a trust level (GREEN / YELLOW / RED).
 - The lecturer sees a live **online spreadsheet** of all students (present/absent, time, trust status; refreshes every 3 s; CSV download for Google Sheets / Excel) and downloads an Excel report (Summary / Attendance / Flags).
 
-**Designed only (in the documents, not implemented)** - [SRS](docs/SRS.md) FR-20..FR-31:
-- Feature 2: student comments and suggestions, real time / offline.
-- Feature 3: on-the-spot lecturer polls.
-- Feature 4: ML summary of a recorded class video - **+ proof of concept** ([analysis](docs/feature4-video-summary-analysis.md)).
-- Feature 5: LLM review of homework, including comparison between students - **+ proof of concept** on 3 real repos ([POC](docs/feature5-homework-poc.md), `attendance/tools/homework_review_poc.py`).
+**Also implemented** (feature modules in `attendance/features/`) - [SRS](docs/SRS.md) FR-16, FR-20..FR-31:
+- **Courses:** lectures grouped in a course with a secret course key; course dashboard with attendance across lectures and the Excel "סיכום קורס".
+- **Feature 2, comments:** checked-in students send short questions (optionally anonymous to the class); live list for the lecturer, optional projector view.
+- **Feature 3, polls:** the lecturer opens a 2–5 option poll; phones vote once; live bars on the lecturer page and projector.
+- **Feature 4, lecture summary:** upload a recording (Gemini Files API, deleted afterwards) or a transcript → structured Hebrew summary, `.md` download ([earlier analysis](docs/feature4-video-summary-analysis.md)).
+- **Feature 5, homework review:** students submit a public GitHub repo; one LLM review per submission + one anonymized listwise ranking; each student sees only their own review and an anonymized comparison ([earlier POC](docs/feature5-homework-poc.md)).
+- The lecture Excel report gets extra sheets when a feature has data: הערות, סקרים, סיכום הרצאה, מטלות.
+
+**Pages:** `/lecturer` (lecturer), `/scan` (students), `/projector` (class screen), `/sheet` (online spreadsheet), `/course` (course dashboard), `/homework/<id>` (homework submission and own review).
 
 **Out of scope**
 - No integration with Moodle, Zoom, or the university's "מידע אישי" student portal.
 - No face recognition; class photos are **not stored** (processed in memory only).
 - No ID numbers (names only), no GPS, no student accounts or login.
 
-## Architecture (5 lines)
+## Architecture (6 lines)
 
 1. **Flask + SQLite**: one Python server (`attendance/app.py`, a thin HTTP layer) and one SQLite file - no Docker, no database server.
-2. **Core classes** in `attendance/core/`: `TokenManager` (HMAC QR tokens), `AttendanceRegistry` (sessions, check-ins, flags), `Roster`, `TrustEvaluator`, `ReportGenerator` (Excel).
-3. **Static pages** in `attendance/static/`: `lecturer.html`, `projector.html`, `scan.html` (plain HTML/JS, Hebrew RTL).
-4. **Headcount via the Strategy pattern**: `HeadcountService` with `GeminiCounter` (default: `gemini-3.5-flash-lite`, thinking `high`), `YoloCounter`, `OpenCVFaceCounter`, plus manual entry.
-5. **HTTPS for phones** (needed for the camera) through a `cloudflared` quick tunnel; its URL goes into `PUBLIC_BASE_URL`.
+2. **Core classes** in `attendance/core/`: `TokenManager` (HMAC QR tokens), `AttendanceRegistry` (sessions, check-ins, flags), `Roster`, `TrustEvaluator`, `ReportGenerator` (Excel); for the features `CourseRegistry`, `CommentBoard`, `PollRepository`, `LectureSummarizer`, `HomeworkRepository` / `HomeworkReviewer`, and `core/llm.py` (shared Gemini helper).
+3. **Static pages** in `attendance/static/`: `lecturer.html`, `projector.html`, `scan.html`, `sheet.html`, `course.html`, `homework.html` (plain HTML/JS, Hebrew RTL).
+4. **Feature modules (plugins)**: each `attendance/features/<name>.py` has `register(app, ctx)` (own Flask Blueprint, own SQLite tables, optional Excel sheet); its page scripts are `static/plugins/<name>.<page>.js`, loaded by `static/plugins.js`.
+5. **Headcount via the Strategy pattern**: `HeadcountService` with `GeminiCounter` (default: `gemini-3.5-flash-lite`, thinking `high`), `YoloCounter`, `OpenCVFaceCounter`, plus manual entry.
+6. **HTTPS for phones** (needed for the camera) through a `cloudflared` quick tunnel; its URL goes into `PUBLIC_BASE_URL`.
 
 Details: [components](docs/components.md) and [diagrams](docs/diagrams.md).
 
@@ -49,7 +54,7 @@ pip install -r requirements.txt
 copy .env.example .env
 ```
 
-Edit `attendance/.env`: set `SECRET_KEY` (a long random string) and `GEMINI_API_KEY` (free key from aistudio.google.com; without it, enter the headcount manually). Then:
+Edit `attendance/.env`: set `SECRET_KEY` (a long random string) and `GEMINI_API_KEY` (free key from aistudio.google.com; without it, enter the headcount manually; the summary and the homework review need it). Optional: `GITHUB_TOKEN` for private repos / a higher GitHub rate limit. Then:
 
 ```
 python app.py
@@ -72,22 +77,22 @@ Real class roster: `attendance/roster/students.csv` (one column `name`); start f
 | Document | Content |
 |---|---|
 | [SoW](docs/SoW.md) | Statement of Work: scope, deliverables, risks, alternatives |
-| [SRS](docs/SRS.md) | Requirements FR/NFR, threats and mitigations, features 2-5 designed only |
-| [Use cases](docs/use-cases.md) | UC-1..UC-7 + UC-12 implemented, UC-8..UC-11 designed only; 25 client stories |
-| [Components](docs/components.md) | Main software components |
+| [SRS](docs/SRS.md) | Requirements FR/NFR (FR-1..FR-16 attendance + courses, FR-20..FR-31 features 2-5), threats and mitigations |
+| [Use cases](docs/use-cases.md) | UC-1..UC-13, all implemented; 27 client stories |
+| [Components](docs/components.md) | Main software components, feature modules, API endpoints |
 | [Diagrams](docs/diagrams.md) | Class, sequence and deployment diagrams (Mermaid) |
 | [Testing strategy](docs/testing-strategy.md) | Per-class testing, FR → tests mapping |
 | [Headcount results](docs/headcount-results.md) | Real measurements: Gemini vs. YOLO vs. OpenCV on class photos |
-| [Feature 4 analysis](docs/feature4-video-summary-analysis.md) | Zoom summary vs. lecturer needs; Gemini restructuring POC (designed FR-26..FR-28) |
+| [Feature 4 analysis](docs/feature4-video-summary-analysis.md) | Zoom summary vs. lecturer needs; Gemini restructuring POC (now implemented: FR-26..FR-28) |
 | [Tools report](docs/tools-report.md) | Tools tested in real life |
 | [Demo script](docs/demo-script.md) | 10-minute class demo, checklist, backup plan |
 | [Conclusion](docs/conclusion.md) | Results vs. requirements, limitations, lessons, future work |
-| [Feature 5 POC](docs/feature5-homework-poc.md) | LLM homework review proof of concept on 3 real repos (designed FR-29..FR-31) |
+| [Feature 5 POC](docs/feature5-homework-poc.md) | LLM homework review proof of concept on 3 real repos (now implemented: FR-29..FR-31) |
 | [Attendance module README](attendance/README.md) | How to run the module, pages, trust rule |
 
 ## Tests
 
-250 automated pytest tests (unit, API integration, robustness, docs traceability, README links):
+434 automated pytest tests (unit, API integration, robustness, features 2-5, docs traceability, README links):
 
 ```
 cd attendance
@@ -108,3 +113,8 @@ These folders are **Sagi's platform prototype** (Docker, Postgres, React): an al
 
 - The real class roster (`attendance/roster/students.csv`), the secrets file (`attendance/.env`) and class photos (`attendance/sample_photos/`) are **git-ignored** and never committed. Only a fake `students.example.csv` is in the repository.
 - Class photos are processed in memory and never saved; only the number of people is stored.
+- Lecture recordings are kept in memory, uploaded to Gemini only for the summary and deleted there afterwards; only the summary is stored. Homework prompts contain no student names or repo URLs.
+
+## Credits
+
+Ideas (not code) were inspired by a classmate's public project "Class-Companion", used with permission.
