@@ -1,0 +1,3 @@
+# Optional - only for recording the tutorial video (tools/record_tutorial.py); not needed to run the app.
+playwright>=1.40
+imageio-ffmpeg>=0.4

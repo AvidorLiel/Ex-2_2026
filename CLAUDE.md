@@ -119,7 +119,9 @@
 - [x] fix/reopen-registration (FR-17) + feature/ui-theme (theme.css, course selector + 3 tabs, assignments UX,
       tables, 651 tests) pushed as branches – merge into main waits for Liel's "מאשרת"
 - [x] main: ui-theme + reopen merged; chore/repo-clarity merged (alternative-platform/, CI, screenshots)
-- [ ] feature/accounts (FR-32..FR-40, 651 tests) pushed as a branch – merge only if Liel checked it before 23:30
+- [x] feature/accounts merged into main (61e082d, 651 tests, 2026-11-30): accounts + roles, lecturer isolation,
+      per-course roster + account<->name links, lockout, nav bar. Course join = typing the 6-char code only (no join QR;
+      the only QR is the attendance QR on the projector). Demo data: `python tools/reset_demo.py` (backup + seed).
 - [ ] Manual browser/phone demo test of the plugin cards (comments, poll, summary, homework) = TBD
 
 ## How to start a new session
