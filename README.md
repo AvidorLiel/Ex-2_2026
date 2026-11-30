@@ -48,14 +48,19 @@ python -m venv .venv
 pip install -r requirements.txt
 copy .env.example .env
 ```
+
 Edit `attendance/.env`: set `SECRET_KEY` (a long random string) and `GEMINI_API_KEY` (free key from aistudio.google.com; without it, enter the headcount manually). Then:
+
 ```
 python app.py
 ```
+
 Open http://localhost:5000/lecturer on the laptop. For phones, in a second terminal (install once with `winget install --id Cloudflare.cloudflared`):
+
 ```
 cloudflared tunnel --url http://localhost:5000
 ```
+
 Copy the printed `https://....trycloudflare.com` address into `PUBLIC_BASE_URL` in `attendance/.env`, restart `python app.py`, and open the lecturer page through that https address.
 
 Real class roster: `attendance/roster/students.csv` (one column `name`); start from [`students.example.csv`](attendance/roster/students.example.csv). More: [attendance/README.md](attendance/README.md).
@@ -81,6 +86,7 @@ Real class roster: `attendance/roster/students.csv` (one column `name`); start f
 ## Tests
 
 201 automated pytest tests (unit, API integration, robustness, docs traceability, README links):
+
 ```
 cd attendance
 .venv\Scripts\activate

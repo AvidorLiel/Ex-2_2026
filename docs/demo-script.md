@@ -15,12 +15,14 @@ Do this **before** the class starts. The tunnel must be up at least 10 minutes b
       (a quick tunnel gets a **new URL every time** - never reuse yesterday's URL).
 - [ ] Copy the printed `https://....trycloudflare.com` URL into `PUBLIC_BASE_URL=` in `attendance/.env`
       (the projector then puts this URL in the "join" QR and prints it on screen).
-- [ ] Terminal 2: start the server:
-      ```
-      cd attendance
-      .venv\Scripts\activate
-      python app.py
-      ```
+- [ ] Terminal 2: start the server (one command per line):
+
+  ```
+  cd attendance
+  .venv\Scripts\activate
+  python app.py
+  ```
+
 - [ ] Open the lecturer page **through the https URL** (`https://....trycloudflare.com/lecturer`), not `localhost`.
       If it is opened via `localhost` while `PUBLIC_BASE_URL` is empty, the page warns:
       "סטודנטים לא יוכלו להיכנס דרך localhost – פתחו דרך כתובת ה-https".
