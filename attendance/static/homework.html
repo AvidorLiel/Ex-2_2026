@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>הגשת מטלה</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/name_match.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <h1>📝 <span id="title">הגשת מטלה</span></h1>
+  <p class="sub">מועד אחרון: <b id="deadline"></b></p>
+  <div class="card">
+    <h2>מה בודקים</h2>
+    <p id="criteria" style="white-space:pre-wrap"></p>
+  </div>
+
+  <div class="card hidden" id="rememberedCard">
+    <p class="remembered">את/ה <b id="rememberedName"></b>?
+      <button id="changeBtn" class="secondary" type="button">החלף</button></p>
+  </div>
+  <div class="card" id="searchCard">
+    <label for="name">השם שלי</label>
+    <input id="name" type="text" placeholder="הקלד/י חלק מהשם הפרטי או משם המשפחה..."
+           autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div id="picks" class="picks" role="listbox" aria-label="שמות מתאימים"></div>
+    <p class="muted" id="pickHint"></p>
+  </div>
+
+  <div class="card" id="formCard">
+    <label for="repo">קישור למאגר GitHub ציבורי</label>
+    <input id="repo" type="text" dir="ltr" placeholder="https://github.com/user/repo" autocomplete="off">
+    <label for="text" style="margin-top:12px">הערה קצרה (לא חובה)</label>
+    <textarea id="text" maxlength="1000" rows="3" style="width:100%;box-sizing:border-box"></textarea>
+    <button id="submitBtn" class="big" style="margin-top:12px" disabled>📤 הגש</button>
+  </div>
+  <div id="msg" class="msg"></div>
+
+  <div class="card hidden" id="mineCard">
+    <h2>הבדיקה שלי</h2>
+    <p id="mineStatus" class="muted"></p>
+    <div id="mineBody"></div>
+    <button id="refreshBtn" class="secondary" type="button">רענן</button>
+  </div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const aid = location.pathname.split("/").filter(Boolean).pop();
+  const store = {
+    get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+  };
+  // Same device id as the check-in page (scan.html): a random id of this browser, nothing personal.
+  function deviceId() {
+    let id = store.get("att_device_id");
+    if (!id) {
+      id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+           : "d-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+      store.set("att_device_id", id);
+    }
+    return id;
+  }
+  function show(text, ok) { const m = $("msg"); m.textContent = text; m.className = "msg " + (ok ? "ok" : "bad"); }
+  function el(tag, text) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; return e; }
+
+  // ---------------- name picker (same rules as scan.html) ----------------
+  let roster = [], selected = null;
+  function currentName() { return roster.length ? selected : $("name").value.trim(); }
+  function updateButton() {
+    const n = currentName();
+    $("submitBtn").disabled = !n || (!roster.length && n.length < 2) || !$("repo").value.trim();
+  }
+  function showSearch() {
+    selected = null;
+    $("rememberedCard").classList.add("hidden");
+    $("searchCard").classList.remove("hidden");
+    $("name").value = "";
+    renderPicks(); updateButton();
+  }
+  function showRemembered(name) {
+    selected = name;
+    $("rememberedName").textContent = name;
+    $("rememberedCard").classList.remove("hidden");
+    $("searchCard").classList.add("hidden");
+    updateButton(); loadMine();
+  }
+  function choose(name) {
+    selected = name;
+    $("name").value = name;
+    store.set("att_name", name);
+    $("picks").replaceChildren();
+    $("pickHint").textContent = "✔ נבחר.";
+    updateButton(); loadMine();
+  }
+  function renderPicks() {
+    const box = $("picks");
+    box.replaceChildren();
+    $("pickHint").textContent = "";
+    if (!roster.length) return;
+    if (!$("name").value.trim()) { $("pickHint").textContent = "הקלד/י חלק מהשם ואז לחצ/י על השם שלך ברשימה."; return; }
+    const { names, more } = NameMatch.matchNames(roster, $("name").value);
+    if (!names.length) { $("pickHint").textContent = "לא נמצא שם כזה. בדקו את האיות או פנו למרצה"; return; }
+    for (const n of names) {
+      const b = el("button", n);           // textContent: names are never parsed as HTML
+      b.type = "button"; b.className = "pick"; b.onclick = () => choose(n);
+      box.appendChild(b);
+    }
+    if (more) $("pickHint").textContent = "המשיכו להקליד כדי לצמצם";
+  }
+  $("name").addEventListener("input", () => { selected = null; renderPicks(); updateButton(); });
+  $("repo").addEventListener("input", updateButton);
+  $("changeBtn").onclick = showSearch;
+
+  // ---------------- my review (only this device sees it) ----------------
+  function list(title, items) {
+    if (!items || !items.length) return null;
+    const wrap = el("div"); wrap.appendChild(el("b", title));
+    const ul = el("ul"); items.forEach((x) => ul.appendChild(el("li", x))); wrap.appendChild(ul);
+    return wrap;
+  }
+  async function loadMine() {
+    const n = currentName();
+    if (!n) return;
+    const r = await fetch(`/api/homework/${aid}/mine?name=${encodeURIComponent(n)}&device_id=${encodeURIComponent(deviceId())}`);
+    if (!r.ok) { $("mineCard").classList.add("hidden"); return; }
+    const d = await r.json();
+    $("mineCard").classList.remove("hidden");
+    $("mineStatus").textContent = `מצב: ${d.status_text} (הוגש ${d.submitted_at.replace("T", " ")})`;
+    const body = [];
+    if (d.review) {
+      body.push(el("p", d.review.summary || ""));
+      body.push(list("חוזקות", d.review.strengths), list("בעיות", d.review.issues), list("הצעות לשיפור", d.review.suggestions));
+    }
+    const c = d.comparison;
+    if (c.rank) {
+      body.push(el("h2", "השוואה לכיתה (אנונימית)"));
+      body.push(el("p", `המיקום שלך: ${c.rank_text} (${c.band})`));
+      if (d.reason) body.push(el("p", d.reason));
+      body.push(el("p", "התפלגות: " + Object.entries(c.distribution).map(([k, v]) => `${k}: ${v}`).join(" · ")));
+      body.push(list("חוזקות נפוצות בכיתה", c.common_strengths), list("טעויות חוזרות בכיתה", c.recurring_mistakes));
+    }
+    $("mineBody").replaceChildren(...body.filter(Boolean));
+  }
+  $("refreshBtn").onclick = loadMine;
+
+  $("submitBtn").onclick = async () => {
+    $("submitBtn").disabled = true;
+    try {
+      const r = await fetch(`/api/homework/${aid}/submit`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: currentName(), device_id: deviceId(), repo_url: $("repo").value.trim(),
+                               text: $("text").value.trim() }),
+      });
+      const d = await r.json();
+      show(d.ok ? d.message : d.error, d.ok);
+      if (d.ok) loadMine();
+    } catch { show("אין חיבור לשרת. נסו שוב.", false); }
+    updateButton();
+  };
+
+  fetch(`/api/homework/${aid}/info`).then((r) => r.ok ? r.json() : Promise.reject()).then((d) => {
+    $("title").textContent = d.title;
+    $("criteria").textContent = d.criteria;
+    $("deadline").textContent = d.deadline.replace("T", " ");
+  }).catch(() => { show("המטלה לא נמצאה.", false); $("formCard").classList.add("hidden"); });
+
+  fetch("/api/roster").then((r) => r.json()).then((d) => {
+    roster = d.names || [];
+    const saved = store.get("att_name");
+    if (roster.length && saved && roster.includes(saved)) showRemembered(saved);
+    else if (!roster.length && saved) { $("name").value = saved; updateButton(); loadMine(); }
+    else showSearch();
+  }).catch(() => { roster = []; updateButton(); });
+</script>
+</body>
+</html>
