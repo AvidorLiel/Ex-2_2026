@@ -59,6 +59,40 @@
     field.classList.toggle("invalid", !!msg);
     if (msg && field.focus) field.focus();
   };
+  // After login / sign-up go back only to an INTERNAL path: "/x" - never "//host" or "/\host"
+  // (browsers read both as another site = open redirect), never "https:" / "javascript:".
+  global.ATT_SAFE_NEXT = function (value) {
+    return /^\/(?![\/\\])[^\s]*$/.test(value || "") ? value : "/";
+  };
+  // 👁️ show / hide button next to a password field (login + register).
+  global.ATT_PASSWORD_TOGGLE = function (input) {
+    const wrap = document.createElement("span");
+    wrap.className = "pw-wrap";
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "tertiary pw-eye";
+    b.textContent = "👁️";
+    b.setAttribute("aria-label", "הצג סיסמה");
+    b.setAttribute("aria-pressed", "false");
+    b.onclick = () => {
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      b.setAttribute("aria-pressed", show ? "true" : "false");
+      b.setAttribute("aria-label", show ? "הסתר סיסמה" : "הצג סיסמה");
+    };
+    wrap.appendChild(b);
+    // "Caps Lock פועל" warning while typing in the password field
+    const caps = document.createElement("p");
+    caps.className = "form-hint caps-warn hidden";
+    caps.textContent = "⇪ Caps Lock פועל";
+    wrap.insertAdjacentElement("afterend", caps);
+    const check = (e) => { if (e.getModifierState) caps.classList.toggle("hidden", !e.getModifierState("CapsLock")); };
+    input.addEventListener("keydown", check);
+    input.addEventListener("keyup", check);
+    input.addEventListener("blur", () => caps.classList.add("hidden"));
+  };
   // A card inside #pluginArea (or the element with id `area`) for a feature (created once).
   global.ATT_CARD = function (id, title, area) {
     let el = document.getElementById(id);

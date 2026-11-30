@@ -43,6 +43,21 @@ a { color: var(--primary-hover); }
 .app-header select { min-height: 44px; border-radius: 999px; border: 2px solid var(--sky); padding: 6px 14px;
                      font: inherit; font-weight: 700; color: var(--text); background: #fff; width: auto; max-width: min(60vw, 360px); }
 
+/* ---------- navigation bar (auth.js): role links, current page, user + logout, ☰ on a phone ---------- */
+a.brand { text-decoration: none; }
+.app-nav { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin-inline-start: auto; }
+.app-nav a[data-nav] { color: #fff; text-decoration: none; padding: 8px 12px; border-radius: 999px; min-height: 44px;
+                       display: inline-flex; align-items: center; font-weight: 600; }
+.app-nav a[data-nav]:hover { background: rgba(255, 255, 255, .15); }
+.app-nav a[aria-current="page"] { background: #fff; color: var(--text); }
+.nav-user { color: #fff; font-weight: 600; padding: 0 6px; }
+.nav-toggle { display: none; }
+@media (max-width: 700px) {
+  .nav-toggle { display: inline-flex; margin-inline-start: auto; min-width: 48px; }
+  .app-nav { display: none; flex-basis: 100%; flex-direction: column; align-items: stretch; padding-bottom: 8px; }
+  .app-nav.open { display: flex; }
+}
+
 /* ---------- layout ---------- */
 .wrap { max-width: 1200px; margin: 0 auto; padding: 16px 16px 60px; }
 .wrap.narrow { max-width: 720px; }
@@ -99,6 +114,13 @@ input[type=file] { width: 100%; min-height: 48px; padding: 10px; border: 1.5px d
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary);
                                             box-shadow: 0 0 0 4px rgba(43, 125, 233, .25); }
 input.invalid, textarea.invalid, select.invalid { border-color: var(--danger); }
+.pw-wrap { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pw-wrap input { flex: 1 1 0; min-width: 0; order: 0; }
+.pw-wrap .pw-eye { order: 1; margin: 0; padding: 8px 14px; min-width: 52px; }
+.pw-wrap .field-error { order: 2; flex-basis: 100%; }
+.rules { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .95rem; }
+.rules li { color: var(--text-muted); }
+.rules li.ok { color: var(--success-text); font-weight: 700; }
 .field-error { color: var(--danger-text); font-weight: 600; font-size: .95rem; margin: 4px 0 0; }
 .field-error:empty { display: none; }
 .form-hint { color: var(--text-muted); font-size: .9rem; margin: 4px 0 0; }

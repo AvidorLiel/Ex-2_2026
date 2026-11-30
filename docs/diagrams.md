@@ -266,8 +266,23 @@ classDiagram
         +created_at str
     }
     class CourseRegistry {
-        +create_course(name) Course
+        +create_course(name, owner_id) Course
         +check_key(cid, key) Course
+        +set_owner(cid, user_id)
+        +by_join_code(code) Course
+        +enroll(cid, user_id)
+        +is_member(cid, user_id) bool
+        +set_roster(cid, rows_name_email)
+        +roster_rows(cid) list
+        +unclaimed_names(cid) list
+        +claim(cid, user_id, name) str
+        +link(cid, user_id, name) str
+        +auto_link_by_email(cid, user_id, email) str
+        +linked_name(cid, user_id) str
+        +unlink(cid, name)
+        +add_pending(cid, user_id)
+        +add_flag(cid, kind, detail)
+        +migrate_global_roster(names)
         +add_session(cid, sid)
         +session_ids(cid) list
         +course_of(sid) str
@@ -289,7 +304,42 @@ classDiagram
     class LLMError {
         <<core/llm.py Gemini helper error>>
     }
+    class User {
+        <<dataclass>>
+        +id str
+        +full_name str
+        +email str
+        +role str
+    }
+    class UserRepository {
+        +create(full_name, email, password, role) User
+        +check(email, password) User
+        +get(uid) User
+        +by_email(email) User
+    }
+    class LoginThrottle {
+        <<SQLite table login_failures>>
+        +fail(email)
+        +blocked_for(email) int
+        +reset(email)
+    }
+    class RosterLink {
+        <<table course_roster>>
+        +course_id str
+        +name str
+        +email str
+        +user_id str
+    }
+    class AccountError {
+        +code str
+        +field str
+    }
     CourseRegistry ..> Course : creates
+    UserRepository ..> User : creates
+    CourseRegistry --> RosterLink : one name - at most one account
+    RosterLink ..> User : user_id
+    UserRepository ..> AccountError : raises
+    FeatureContext --> UserRepository : users
     FeatureContext --> CourseRegistry : courses
     CourseSummary ..> Course : summary of
 ```
@@ -822,6 +872,64 @@ sequenceDiagram
 ```
 
 ---
+
+## 3g. Sequence diagram - login with lockout (FR-32, FR-33)
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant P as login.html
+    participant A as features/accounts.py
+    participant T as LoginThrottle
+    participant R as UserRepository
+    U->>P: email + password
+    P->>A: POST /api/auth/login
+    A->>T: blocked_for(email, ip)
+    alt 5 failures in the last 60 s
+        A-->>P: 429 "נסו שוב בעוד N שניות"
+    else not blocked
+        A->>R: check(email, password)
+        alt unknown email
+            R-->>A: AccountError no_account
+            A-->>P: 404 "אין חשבון עם המייל הזה. להירשם?" (+ button to /register)
+        else wrong password
+            R-->>A: AccountError wrong_password
+            A->>T: fail(email, ip)
+            A-->>P: 401 "סיסמה שגויה" (under the field)
+        else ok
+            R-->>A: User
+            A->>T: reset(email, ip)
+            A-->>P: 200 + signed session cookie (HttpOnly, SameSite=Lax)
+        end
+    end
+```
+
+## 3h. Sequence diagram - enrollment and check-in with the account (FR-36, FR-37)
+
+```mermaid
+sequenceDiagram
+    actor S as Student (logged in)
+    participant D as student.html / scan.html
+    participant C as features/courses.py
+    participant CR as CourseRegistry
+    participant App as app.py /api/attend
+    participant Reg as AttendanceRegistry
+    S->>D: types the join code (or opens /join?code=...)
+    D->>C: POST /api/enroll {code}
+    C->>CR: by_join_code(code) → enroll(cid, user)
+    C-->>D: "הצטרפתם לקורס"
+    S->>D: scans the rotating QR in class
+    D->>App: POST /api/attend {qr, device_id}
+    App->>C: checkin_name(session) (hook)
+    C->>CR: is_member(course, user)
+    alt not enrolled
+        C-->>D: 403 "אינך רשום/ה לקורס הזה. הזינו קוד הצטרפות"
+    else enrolled
+        C-->>App: account full name
+        App->>Reg: register(sid, name, device)
+        App-->>D: "נרשמת בהצלחה"
+    end
+```
 
 ## 4. Deployment diagram - lecture-hall setup
 

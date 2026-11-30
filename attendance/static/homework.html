@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="/static/theme.css">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/name_match.js"></script>
+  <script src="/static/plugins.js"></script>
+  <script src="/static/auth.js"></script>
 </head>
 <body>
 <header class="app-header"><div class="inner"><span class="brand">נוכחות חכמה</span><span class="page-name">הגשת מטלה</span></div></header>
@@ -20,9 +22,19 @@
     <p id="criteria" style="white-space:pre-wrap"></p>
   </div>
 
+  <!-- owned course, not logged in: log in / sign up first, then back here (next=) -->
+  <div class="card hidden" id="loginBox">
+    <p>כדי להגיש מטלה צריך להתחבר. אין לך חשבון? ההרשמה לוקחת דקה.</p>
+    <a id="loginBtn" class="btn">התחברות</a>
+    <a id="registerBtn" class="btn tertiary">הרשמה</a>
+  </div>
+
   <div class="card hidden" id="rememberedCard">
     <p class="remembered">את/ה <b id="rememberedName"></b>?
       <button id="changeBtn" class="secondary" type="button">החלף</button></p>
+  </div>
+  <div class="card hidden" id="accountCard">
+    <p class="remembered">מגישים כ-<b id="accountName"></b></p>
   </div>
   <div class="card" id="searchCard">
     <label for="name">השם שלי</label>
@@ -79,12 +91,28 @@
     }
     return id;
   }
+  function needLogin() {
+    const here = encodeURIComponent(location.pathname);
+    $("loginBtn").href = `/login?next=${here}`;
+    $("registerBtn").href = `/register?next=${here}`;
+    $("loginBox").classList.remove("hidden");
+    ["formCard", "searchCard", "rememberedCard", "accountCard"].forEach((id) => $(id) && $(id).classList.add("hidden"));
+  }
   function show(text, ok) { const m = $("msg"); m.textContent = text; m.className = "msg " + (ok ? "ok" : "bad"); }
   function el(tag, text) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; return e; }
 
   // ---------------- name picker (same rules as scan.html) ----------------
-  let roster = [], selected = null;
-  function currentName() { return roster.length ? selected : $("name").value.trim(); }
+  let roster = [], selected = null, account = null;
+  function currentName() { return account ? account.full_name : roster.length ? selected : $("name").value.trim(); }
+  ATT_ME.then((u) => {               // logged-in student: the account is the identity (no name picker)
+    if (!u || u.role !== "student") return;
+    account = u;
+    $("accountName").textContent = u.full_name;
+    $("accountCard").classList.remove("hidden");
+    $("searchCard").classList.add("hidden");
+    $("rememberedCard").classList.add("hidden");
+    updateButton(); loadMine();
+  });
   function updateButton() {
     const n = currentName();
     const ready = kind === "pdf" ? pdfOk
@@ -186,6 +214,7 @@
     if (d.review) {
       body.push(el("p", d.review.summary || ""));
       body.push(list("חוזקות", d.review.strengths), list("בעיות", d.review.issues), list("הצעות לשיפור", d.review.suggestions));
+      const ai = el("p", "✨ נוצר על ידי AI – יש לבדוק"); ai.className = "hint"; body.push(ai);
     }
     // Never the exact rank: only "השליש העליון / האמצעי / התחתון של הכיתה", from 5 reviewed submissions.
     const c = d.comparison || {};
@@ -218,6 +247,7 @@
       }
       const r = await fetch(`/api/homework/${aid}/submit`, opts);
       const d = await r.json();
+      if (d.code === "login_required") { needLogin(); return; }
       if (!d.ok && d.field === "file") { pdfError(d.error); $("msg").className = "msg"; }   // under the file field
       else show(d.ok ? d.message : d.error, d.ok);
       if (d.ok) loadMine();
@@ -230,13 +260,15 @@
     $("criteria").textContent = d.criteria;
     $("deadline").textContent = d.deadline.replace("T", " ").slice(0, 16);
     kind = d.kind || "github";
+    if (d.requires_login) ATT_ME.then((u) => { if (!u) needLogin(); });
     $({ github: "repoBox", pdf: "pdfBox", text: "textBox" }[kind] || "repoBox").classList.remove("hidden");
     if (d.closed) { $("submitBtn").textContent = "המטלה נסגרה"; $("submitBtn").disabled = true; }
     updateButton();
   }).catch(() => { show("המטלה לא נמצאה.", false); $("formCard").classList.add("hidden"); });
 
-  fetch("/api/roster").then((r) => r.json()).then((d) => {
+  fetch(`/api/roster?aid=${encodeURIComponent(aid)}`).then((r) => r.json()).then((d) => {   // this course's roster
     roster = d.names || [];
+    if (account) return;
     const saved = store.get("att_name");
     if (roster.length && saved && roster.includes(saved)) showRemembered(saved);
     else if (!roster.length && saved) { $("name").value = saved; updateButton(); loadMine(); }

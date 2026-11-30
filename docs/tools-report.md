@@ -148,7 +148,7 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 
 | Item | Result |
 |---|---|
-| Projector "join" QR shows the `https://` address | **Confirmed**: `https://formed-photo-pharmacy-everyone.trycloudflare.com/scan`, not localhost |
+| Projector "join" QR shows the `https://` address | **Confirmed**: `https://<tunnel>.trycloudflare.com/scan`, not localhost |
 | Samsung Galaxy S23 Ultra / Chrome: check-in | **Succeeded** (one of the 2 scans); its later attempt to register a second name was blocked |
 | iPhone 13 Pro / Safari (iOS version not recorded) | Check-in **succeeded** (the second of the 2 scans), so the name picker and the camera worked. Opening the page via the normal camera + join QR: not recorded – TBD |
 | Device reuse (same phone, second name) | **Blocked**; **1 suspicious attempt** shown on the lecturer page ("1 ניסיונות רישום חשודים") and counted in the Excel Summary sheet (1). Flags sheet: not checked – TBD |
@@ -169,7 +169,7 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 
 **How we tested it.** Test files in `attendance/tests/`: `test_core.py` (unit), `test_api.py` (integration through the Flask test client), `test_fr_coverage.py` (FR coverage), `test_robustness.py` (regressions for found bugs), `test_compare_headcount.py`, `test_gemini_latency.py`, `test_name_picker.py`, and `test_docs_traceability.py`. The docs traceability tests check that every SRS FR id appears in the testing strategy, every use case cites a real FR, every core class appears in the diagrams, and every SoW row marked "Done" points to a file that exists. Tests run offline: Gemini's HTTP call and the YOLO module are faked, and time is injected.
 
-**Real result.** `python -m pytest -q` → **557 passed** (2026-11-30, after courses + features 2–5; the new feature tests fake Gemini and GitHub).
+**Real result.** `python -m pytest -q` → **651 passed** (2026-11-30, after courses + features 2–5; the new feature tests fake Gemini and GitHub).
 
 **Decision.** Used. All tests must pass before every commit.
 
@@ -204,7 +204,7 @@ Full rehearsal on the **university Wi-Fi** (2026-11-30), laptop + phones on the 
 
 **Fix (branch `fix/public-url`).** A new setting `PUBLIC_BASE_URL` in `attendance/.env` (example in `.env.example`). A small endpoint `GET /api/config` returns it. The projector uses it for the join QR and the printed URL when it is set, else `location.origin`. The lecturer page shows the warning "סטודנטים לא יוכלו להיכנס דרך localhost – פתחו דרך כתובת ה-https" when it is opened through localhost and `PUBLIC_BASE_URL` is empty.
 
-**Real result.** Phone retest after the fix (university Wi-Fi rehearsal): the join QR showed `https://formed-photo-pharmacy-everyone.trycloudflare.com/scan`, not localhost – **confirmed**.
+**Real result.** Phone retest after the fix (university Wi-Fi rehearsal): the join QR showed `https://<tunnel>.trycloudflare.com/scan`, not localhost – **confirmed**.
 
 ## 12. Rejected alternative: Sagi's Docker/Postgres/Redis/React prototype (KISS)
 

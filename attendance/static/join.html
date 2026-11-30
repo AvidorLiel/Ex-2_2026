@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>נוכחות חכמה - הצטרפות לקורס</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="/static/theme.css">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/plugins.js"></script>
+  <script src="/static/auth.js"></script>
+  <script src="/static/name_match.js"></script>
+</head>
+<body>
+<header class="app-header"><div class="inner"><span class="brand">נוכחות חכמה</span><span class="page-name">הצטרפות לקורס</span></div></header>
+<!-- The course join link (/join?code=...) opens THIS page (never the attendance scan page). -->
+<div class="wrap narrow" id="joinPage">
+  <div class="card">
+    <h1>➕ הצטרפות לקורס</h1>
+    <p class="hint">את ההצטרפות עושים פעם אחת. אחר כך, בכל שיעור, סורקים את קוד הנוכחות שעל הלוח.</p>
+    <label for="code">קוד הצטרפות (6 תווים)</label>
+    <input id="code" type="text" dir="ltr" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <button id="joinBtn" class="big" type="button">הצטרפות</button>
+  </div>
+  <div class="card hidden" id="loginBox">
+    <p>כדי להצטרף לקורס צריך להתחבר. אין לך חשבון? ההרשמה לוקחת דקה.</p>
+    <a id="loginBtn" class="btn">התחברות</a>
+    <a id="registerBtn" class="btn tertiary">הרשמה</a>
+  </div>
+  <div class="card hidden" id="resultBox">
+    <p id="resultText" class="msg ok"></p>
+    <div id="pickBox" class="hidden">
+      <h2>בחרו את שמכם ברשימת הקורס</h2>
+      <input id="pickSearch" type="text" placeholder="הקלידו חלק מהשם" aria-label="חיפוש השם שלי">
+      <div id="picks" class="picks"></div>
+      <button id="notListed" class="tertiary" type="button">השם שלי לא ברשימה</button>
+    </div>
+    <a class="btn secondary" href="/">🏠 לדף הקורסים שלי</a>
+  </div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const q = new URLSearchParams(location.search);
+  $("code").value = (q.get("code") || "").toUpperCase();
+  let course = null;
+
+  function needLogin() {
+    // back to this same page (with the code) after login / sign-up - internal path only
+    const here = encodeURIComponent(location.pathname + location.search);
+    $("loginBtn").href = `/login?next=${here}`;
+    $("registerBtn").href = `/register?next=${here}`;
+    $("loginBox").classList.remove("hidden");
+  }
+  function result(text, ok = true) {
+    $("resultBox").classList.remove("hidden");
+    $("resultText").className = "msg " + (ok ? "ok" : "warn");
+    $("resultText").textContent = text;
+  }
+  function showPicker(names) {
+    $("pickBox").classList.remove("hidden");
+    const draw = () => {
+      const typed = $("pickSearch").value.trim();
+      const list = typed ? NameMatch.matchNames(names, typed).names : names.slice(0, 8);
+      $("picks").replaceChildren(...list.map((n) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "pick"; b.textContent = n;
+        b.onclick = async () => {
+          const d = await (await fetch(`/api/courses/${course.id}/claim`, { method: "POST",
+            headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: n }) })).json();
+          if (!d.ok) return ATT_FIELD_ERROR($("pickSearch"), d.error);
+          $("pickBox").classList.add("hidden");
+          result(`🔗 הצטרפת לקורס '${course.name}' בשם: ${d.linked_name}`);
+        };
+        return b;
+      }));
+    };
+    $("pickSearch").oninput = draw;
+    draw();
+  }
+  $("notListed").onclick = async () => {
+    await fetch(`/api/courses/${course.id}/pending`, { method: "POST" });
+    $("pickBox").classList.add("hidden");
+    result("⏳ הבקשה נשלחה למרצה. אחרי האישור תופיעו ברשימת הקורס.");
+  };
+
+  async function join() {
+    const code = $("code").value.trim();
+    if (code.length !== 6) return ATT_FIELD_ERROR($("code"), "קוד ההצטרפות הוא 6 תווים");
+    const r = await fetch("/api/enroll", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }) });
+    const d = await r.json();
+    if (d.code === "login_required") return needLogin();
+    if (!d.ok) return ATT_FIELD_ERROR($("code"), d.error);
+    course = d.course;
+    if (d.already && d.linked_name) {
+      result(`כבר רשום/ה לקורס '${course.name}'. עוברים לדף הקורסים שלך...`);
+      setTimeout(() => { location.href = "/"; }, 2000);
+      return;
+    }
+    if (d.linked_name) return result(`🔗 הצטרפת לקורס '${course.name}' בשם: ${d.linked_name}`);
+    if (d.pending) return result(`כבר רשום/ה לקורס '${course.name}'. ⏳ ממתין לאישור המרצה.`, false);
+    result(d.already ? `כבר רשום/ה לקורס '${course.name}' – עוד לא בחרת את שמך.` : `הצטרפת לקורס '${course.name}'.`, !d.already);
+    showPicker(d.names || []);
+  }
+  $("joinBtn").onclick = join;
+  ATT_ME.then((u) => {
+    if (!u) return needLogin();
+    if (u.role !== "student") return result("רק סטודנטים מצטרפים לקורס עם קוד. מרצים יוצרים קורס בדף המרצה.", false);
+    if ($("code").value) join();                    // opened with ?code=: join at once
+  });
+</script>
+</body>
+</html>

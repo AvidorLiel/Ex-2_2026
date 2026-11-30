@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>נוכחות חכמה - הרשמה</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="/static/theme.css">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/plugins.js"></script>
+  <script src="/static/auth.js"></script>
+</head>
+<body>
+<header class="app-header"><div class="inner"><span class="brand">נוכחות חכמה</span><span class="page-name">הרשמה</span></div></header>
+<div class="wrap narrow">
+  <div class="card">
+    <h1>הרשמה</h1>
+    <label for="full_name">שם מלא (כמו ברשימת הקורס)</label>
+    <input id="full_name" type="text" maxlength="80" autocomplete="name">
+    <label for="email">מייל</label>
+    <input id="email" type="text" dir="ltr" autocomplete="username" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <label for="password">סיסמה</label>
+    <input id="password" type="password" autocomplete="new-password" maxlength="200" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <label for="password_confirm">אימות סיסמה</label>
+    <input id="password_confirm" type="password" autocomplete="new-password" maxlength="200" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <!-- live checklist: ticks while typing (same rules as the server, core/accounts.py) -->
+    <ul id="pwRules" class="rules" aria-live="polite">
+      <li data-rule="len">לפחות 8 תווים</li><li data-rule="letter">אות</li>
+      <li data-rule="digit">ספרה</li><li data-rule="match">הסיסמאות תואמות</li>
+    </ul>
+    <p id="pwLive" class="field-error" role="alert"></p>
+    <label for="role">אני</label>
+    <select id="role"><option value="student">סטודנט/ית</option><option value="lecturer">מרצה</option></select>
+    <div id="codeBox" class="hidden">
+      <label for="lecturer_code">קוד מרצה</label>
+      <input id="lecturer_code" type="text" dir="ltr" autocomplete="off">
+      <p class="hint">את קוד המרצה מקבלים ממנהל המערכת.</p>
+    </div>
+    <button id="regBtn" class="big" type="button">יצירת חשבון</button>
+    <p class="hint">כבר יש לכם חשבון? <a id="loginLink" href="/login">להתחברות</a></p>
+  </div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const q = new URLSearchParams(location.search);
+  const next = ATT_SAFE_NEXT(q.get("next"));     // internal paths only (no open redirect)
+  $("loginLink").href = "/login?next=" + encodeURIComponent(next);
+  $("email").value = q.get("email") || "";
+  // ---- password rules: the same as the server (core/accounts.py password_error) ----
+  const COMMON = new Set(("12345678 123456789 1234567890 11111111 00000000 87654321 password password1 " +
+    "password123 passw0rd qwerty123 qwertyui qwerty12 1q2w3e4r abcd1234 abc12345 a1b2c3d4 iloveyou iloveyou1 " +
+    "admin123 welcome1 letmein1 sunshine1 princess1 football1 monkey123 dragon123 baseball1 trustno1 zaq12wsx " +
+    "qazwsx123 asdf1234 1qaz2wsx superman1 master123 shalom123 israel123 12341234 11223344").split(" "));
+  const hasLetter = (p) => /\p{L}/u.test(p), hasDigit = (p) => /\d/.test(p);
+  function pwError(p, email) {
+    if (p.length < 8) return "הסיסמה קצרה מדי – לפחות 8 תווים";
+    if (p.length > 128) return "הסיסמה ארוכה מדי – עד 128 תווים";
+    if (!hasLetter(p)) return "הסיסמה צריכה לכלול לפחות אות אחת";
+    if (!hasDigit(p)) return "הסיסמה צריכה לכלול לפחות ספרה אחת";
+    if (COMMON.has(p.toLowerCase())) return "הסיסמה הזו נפוצה מדי. בחרו סיסמה אחרת.";
+    const local = (email || "").trim().toLowerCase().split("@")[0];
+    if (local.length >= 3 && p.toLowerCase().includes(local)) return "הסיסמה לא יכולה להכיל את כתובת המייל";
+    return null;
+  }
+  function tick() {
+    const p = $("password").value, c = $("password_confirm").value;
+    const ok = { len: p.length >= 8 && p.length <= 128, letter: hasLetter(p), digit: hasDigit(p), match: !!p && p === c };
+    document.querySelectorAll("#pwRules li").forEach((li) => {
+      const on = ok[li.dataset.rule];
+      li.classList.toggle("ok", on);
+      li.textContent = (on ? "✓ " : "○ ") + li.textContent.replace(/^[✓○] /, "");
+    });
+    // live red message for the rules a checklist cannot show (common / contains the email / too long)
+    const e = p.length >= 8 ? pwError(p, $("email").value) : null;
+    $("pwLive").textContent = e && !/אות אחת|ספרה אחת/.test(e) ? e : "";
+  }
+  ["password", "password_confirm", "email"].forEach((id) => $(id).addEventListener("input", tick));
+  tick();
+  ATT_PASSWORD_TOGGLE($("password"));
+  ATT_PASSWORD_TOGGLE($("password_confirm"));
+  $("role").onchange = () => $("codeBox").classList.toggle("hidden", $("role").value !== "lecturer");
+  $("regBtn").onclick = async () => {
+    const body = { full_name: $("full_name").value.trim(), email: $("email").value.trim(),
+                   password: $("password").value, role: $("role").value, lecturer_code: $("lecturer_code").value };
+    if (body.full_name.length < 2) return ATT_FIELD_ERROR($("full_name"), "יש להזין שם מלא");
+    if (!body.email.includes("@")) return ATT_FIELD_ERROR($("email"), "כתובת המייל לא תקינה");
+    const pe = pwError(body.password, body.email);
+    if (pe) return ATT_FIELD_ERROR($("password"), pe);
+    if ($("password_confirm").value !== body.password) return ATT_FIELD_ERROR($("password_confirm"), "הסיסמאות לא תואמות");
+    body.password_confirm = $("password_confirm").value;
+    const r = await fetch("/api/auth/register", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body) });
+    const d = await r.json();
+    if (d.ok) { location.href = d.user.role === "lecturer" ? "/lecturer" : next; return; }
+    ATT_FIELD_ERROR($(d.field || "email"), d.error);
+  };
+</script>
+</body>
+</html>

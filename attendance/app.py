@@ -16,6 +16,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from flask import Flask, jsonify, redirect, request, send_file, send_from_directory
+from flask.sessions import SecureCookieSessionInterface
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from core.headcount import build_counter
 from core.registry import AttendanceRegistry, RegistrationError
@@ -50,6 +52,17 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
     load_dotenv(BASE / ".env")
     app = Flask(__name__, static_folder=None)
     app.config["MAX_CONTENT_LENGTH"] = 15 * 1024 * 1024  # 15 MB photos
+    # Login session (feature/accounts): a signed cookie (SECRET_KEY), not readable by page scripts
+    # (HttpOnly), not sent by other sites' forms (SameSite=Lax), and Secure when the page is https
+    # (cloudflared sends X-Forwarded-Proto: https -> ProxyFix makes request.scheme "https").
+    app.secret_key = secret or os.getenv("SECRET_KEY") or os.urandom(16).hex()
+    app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1)
+
+    class _Sessions(SecureCookieSessionInterface):
+        def get_cookie_secure(self, app_):
+            return request.scheme == "https"
+    app.session_interface = _Sessions()
 
     # Composition root: the core objects are created once here and shared by the routes.
     registry = AttendanceRegistry(db_path or os.getenv("DB_PATH", str(BASE / "attendance.db")))
@@ -94,10 +107,29 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
         # Constant-time compare (no timing hints about the key); bytes so any text is safe.
         if not s or not hmac.compare_digest(key.encode("utf-8"), s.admin_key.encode("utf-8")):
             return None
+        # FR-42: a lecture of an owned course refuses a logged-in user who is not the owner, even
+        # with the key (the projector computer, not logged in, keeps working with the key).
+        if not ctx.lecture_access_ok(s):
+            return None
         return s
 
     ctx.admin_session, ctx.err = admin_session, err
     ctx.is_checked_in = registry.is_checked_in
+    # Hooks the feature modules may replace (feature/accounts + courses): the roster of one
+    # lecture, who is checking in, and the home page. Defaults = the original behaviour.
+    ctx.roster_for = lambda sid: roster
+    ctx.lecture_access_ok = lambda session: True
+
+    def default_checkin_name(session, data):
+        """(name, None) or (None, error response) for /api/attend."""
+        name = (data.get("student_name") or "").strip()
+        if not name:
+            return None, err("חסר שם סטודנט.", code="missing_fields")
+        if not ctx.roster_for(session.id).contains(name):
+            return None, err("השם לא נמצא ברשימת הקורס.", code="unknown_student")
+        return name, None
+    ctx.checkin_name = default_checkin_name
+    ctx.home = lambda: redirect("/lecturer")
 
     @app.errorhandler(413)
     def too_large(_e):
@@ -107,7 +139,7 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
     # ---------------- pages ----------------
     @app.get("/")
     def home():
-        return redirect("/lecturer")
+        return ctx.home()
 
     @app.get("/lecturer")
     def lecturer_page():
@@ -132,7 +164,15 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
     # ---------------- public API ----------------
     @app.get("/api/roster")
     def api_roster():
-        """Names for the student's name picker (public: names only, no IDs)."""
+        """Names for the student's name picker (public: names only, no IDs). ?sid=<lecture> or
+        ?aid=<assignment> -> that course's OWN roster; nothing -> the global file (lectures without a course)."""
+        sid, aid = request.args.get("sid"), request.args.get("aid")
+        if sid and registry.get_session(sid):
+            return jsonify({"names": ctx.roster_for(sid).names})
+        hw = getattr(ctx, "homework", None)
+        a = hw.repo.get_assignment(aid) if aid and hw else None
+        if a and hasattr(ctx, "roster_of_course"):
+            return jsonify({"names": ctx.roster_of_course(ctx.courses.get(a.course_id)).names})
         return jsonify({"names": roster.names})
 
     @app.get("/api/plugins")
@@ -159,11 +199,10 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
         """
         data = request.get_json(silent=True) or {}
         parsed = TokenManager.parse_payload(data.get("qr", ""))
-        name = (data.get("student_name") or "").strip()
         device = (data.get("device_id") or "").strip()
         if not parsed:
-            return err("זה לא קוד נוכחות של המערכת.", code="bad_qr")
-        if not name or not device:
+            return err("זה לא קוד נוכחות. כדי להצטרף לקורס, הזינו את קוד הקורס בדף הבית.", code="bad_qr")
+        if not device:
             return err("חסר שם סטודנט.", code="missing_fields")
         sid, token = parsed
         session = registry.get_session(sid)
@@ -173,8 +212,9 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
             return err("הרישום להרצאה הזו נסגר.", code="closed")
         if not tokens.is_valid(sid, token):
             return err("הקוד התחלף - סרקו שוב את הקוד שעל הלוח.", code="expired")
-        if not roster.contains(name):
-            return err("השם לא נמצא ברשימת הקורס.", code="unknown_student")
+        name, problem = ctx.checkin_name(session, data)    # the account, or the name picker
+        if problem:
+            return problem
         try:
             registry.register(sid, name, device)
         except RegistrationError as e:
@@ -212,7 +252,7 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
         t = trust.evaluate(len(regs), s.headcount)
         return jsonify({
             "course": s.course, "closed": s.closed, "scans": len(regs),
-            "roster_size": len(roster.names), "headcount": s.headcount,
+            "roster_size": len(ctx.roster_for(sid).names), "headcount": s.headcount,
             "headcount_method": s.headcount_method,
             "trust": {"level": t.level, "score": t.score, "tolerance": t.tolerance, "message": t.message,
                       "hint": t.hint},
@@ -275,7 +315,7 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
         if not s:
             return err("unauthorized", 403, "forbidden")
         regs = registry.registrations(sid)
-        rows = sheets.rows(roster, regs)
+        rows = sheets.rows(ctx.roster_for(sid), regs)
         t = trust.evaluate(len(regs), s.headcount)
         return jsonify({
             "course": s.course, "closed": s.closed,
@@ -291,7 +331,7 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
         s = admin_session(sid)
         if not s:
             return err("unauthorized", 403, "forbidden")
-        data = sheets.to_csv(sheets.rows(roster, registry.registrations(sid)))
+        data = sheets.to_csv(sheets.rows(ctx.roster_for(sid), registry.registrations(sid)))
         return send_file(io.BytesIO(data), as_attachment=True, download_name=f"attendance_{s.id}.csv",
                          mimetype="text/csv")
 
@@ -303,7 +343,7 @@ def create_app(db_path=None, roster_path=None, secret=None, counter=None, period
             return err("unauthorized", 403, "forbidden")
         regs = registry.registrations(sid)
         extra = [sheet for hook in ctx.report_sheets for sheet in hook(sid)]
-        data = reports.build(s, regs, registry.flags(sid), roster, trust.evaluate(len(regs), s.headcount),
+        data = reports.build(s, regs, registry.flags(sid), ctx.roster_for(sid), trust.evaluate(len(regs), s.headcount),
                              extra_sheets=extra, events=registry.events(sid))
         return send_file(io.BytesIO(data), as_attachment=True,
                          download_name=f"attendance_{s.id}.xlsx",

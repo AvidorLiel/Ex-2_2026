@@ -11,17 +11,24 @@
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="/static/name_match.js"></script>
   <script src="/static/plugins.js"></script>
+  <script src="/static/auth.js"></script>
 </head>
 <body>
 <header class="app-header"><div class="inner"><span class="brand">נוכחות חכמה</span><span class="page-name">רישום נוכחות</span></div></header>
 <div class="wrap narrow">
   <h1>📱 רישום נוכחות</h1>
-  <p class="sub">בחר/י את שמך פעם אחת, ואז סרוק/י את הקוד שעל הלוח.</p>
+  <!-- guest: pick the name; logged-in + linked student: the account is the identity -->
+  <p class="sub" id="scanSub">בחר/י את שמך פעם אחת, ואז סרוק/י את הקוד שעל הלוח.</p>
 
   <!-- Remembered name (shown instead of the search when a saved name is in the roster) -->
   <div class="card hidden" id="rememberedCard">
     <p class="remembered">את/ה <b id="rememberedName"></b>?
       <button id="changeBtn" class="secondary" type="button">החלף</button></p>
+  </div>
+
+  <!-- Logged-in student (feature/accounts): the account is the identity, no name picker -->
+  <div class="card hidden" id="accountCard">
+    <p class="remembered">נרשמים כ-<b id="accountName"></b></p>
   </div>
 
   <!-- Name search: type part of the first or last name, then TAP your name.
@@ -68,8 +75,21 @@
   // free typing can never be submitted (except with an empty roster file - see below).
   let roster = [];
   let selected = null;
+  let account = null;                  // logged-in student account (then no name picker)
+  ATT_ME.then((u) => {
+    if (!u || u.role !== "student") return;
+    account = u;
+    selected = u.full_name;
+    $("accountName").textContent = u.full_name;
+    $("scanSub").textContent = `נרשמים כ-${u.full_name}. סרוק/י את הקוד שעל הלוח.`;
+    $("accountCard").classList.remove("hidden");
+    $("searchCard").classList.add("hidden");
+    $("rememberedCard").classList.add("hidden");
+    $("scanBtn").disabled = false;
+  });
 
   function updateScanButton() {
+    if (account) { $("scanBtn").disabled = false; return; }
     const typed = $("name").value.trim();
     // Empty roster file = no list to pick from: free text, at least 2 characters.
     $("scanBtn").disabled = roster.length ? !selected : typed.length < 2;
@@ -134,8 +154,11 @@
   });
   $("changeBtn").onclick = showSearch;
 
-  fetch("/api/roster").then(r => r.json()).then(d => {
+  // ?s=<lecture> (from the projector's join QR): the name picker shows that course's own roster
+  const lectureParam = new URLSearchParams(location.search).get("s");
+  fetch("/api/roster" + (lectureParam ? `?sid=${encodeURIComponent(lectureParam)}` : "")).then(r => r.json()).then(d => {
     roster = d.names || [];
+    if (account) return;
     const saved = store.get("att_name");
     if (roster.length && saved && roster.includes(saved)) showRemembered(saved);
     else if (!roster.length && saved) { $("name").value = saved; updateScanButton(); }
@@ -143,6 +166,7 @@
   }).catch(() => { roster = []; updateScanButton(); });
 
   function currentName() {
+    if (account) return account.full_name;
     return roster.length ? selected : $("name").value.trim();
   }
 
@@ -179,6 +203,14 @@
         const ci = { sid: String(text).split(":")[1], name: currentName(), device_id: deviceId(), at: Date.now() };
         store.set("att_checkin", JSON.stringify(ci));
         ATT_EMIT("checkin", ci);
+      }
+      if (d.code === "not_enrolled" || d.code === "login_required") {   // accounts: what to do next
+        const a = document.createElement("a");
+        a.className = "btn secondary";
+        a.href = d.code === "not_enrolled" ? "/" : "/login?next=/scan";
+        a.textContent = d.code === "not_enrolled" ? "להזנת קוד הצטרפות" : "להתחברות";
+        $("msg").appendChild(document.createElement("br"));
+        $("msg").appendChild(a);
       }
       if (d.code === "unknown_student") {   // saved name no longer in the roster
         try { localStorage.removeItem("att_name"); } catch {}

@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/static/theme.css">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/plugins.js"></script>
+  <script src="/static/auth.js"></script>
   <style>
     .dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-inline-end: 4px;
            background: #B8C7D9; vertical-align: middle; }
@@ -17,6 +18,8 @@
     .pct-mid { color: var(--warning-text); font-weight: 700; }
     .pct-bad { color: var(--danger-text); font-weight: 700; }
     .steps { font-size: 1.15rem; font-weight: 700; color: var(--text); }
+    .join-code { font-size: 2.4rem; font-weight: 700; letter-spacing: .3em; color: var(--primary-hover);
+                 background: var(--sky-tint); border-radius: 12px; padding: 8px 16px; display: inline-block; margin: 6px 0; }
   </style>
 </head>
 <body>
@@ -42,6 +45,14 @@
   <!-- Shown only when this page is opened via localhost and PUBLIC_BASE_URL is empty:
        the projector's join QR would then point phones to "localhost". -->
   <div id="localWarn" class="msg bad" style="display:none">סטודנטים לא יוכלו להיכנס דרך localhost – פתחו דרך כתובת ה-https</div>
+
+  <!-- logged-in lecturer (accounts): who sees which course - information, not a button -->
+  <p id="ownInfo" class="hint hidden">מוצגים כאן רק הקורסים שבבעלותך. מרצים אחרים לא רואים אותם. קורס שנוצר לפני מערכת החשבונות עובר לבעלות המרצה הראשון שפותח אותו בקישור הכניסה שלו.</p>
+  <div id="noOwnCourses" class="card hidden">
+    <h2>עדיין אין לך קורסים</h2>
+    <p class="hint">כדי ליצור קורס חדש לחצו "➕ קורס חדש" למעלה.</p>
+    <p class="hint">יש לכם קורס ישן מלפני מערכת החשבונות? פתחו את קישור הכניסה שלו (🔗 קישור כניסה לקורס) כשאתם מחוברים, והוא יצורף לחשבון שלכם.</p>
+  </div>
 
   <!-- first visit, no course yet -->
   <div id="welcome" class="card hidden">
@@ -81,7 +92,7 @@
         <h2 id="courseTitle"></h2>
         <p class="muted"><span id="lectureCourse"></span> · מזהה הרצאה: <b id="sid"></b></p>
         <div class="row">
-          <a id="projLink" class="btn" target="_blank">🖥️ פתח מסך מקרן</a>
+          <a id="projLink" class="btn" target="_blank" title="QR נוכחות (בכל שיעור)">🖥️ פתח מסך מקרן – QR נוכחות (בכל שיעור)</a>
           <button id="closeBtn" class="secondary">⏹ סגור רישום</button>
           <a id="sheetLink" class="btn tertiary" target="_blank">📊 גיליון אונליין</a>
           <a id="reportLink" class="btn tertiary">⬇️ דוח אקסל של ההרצאה</a>
@@ -152,6 +163,20 @@
             <button id="courseLinkBtn" class="secondary" type="button">🔗 קישור כניסה לקורס</button>
             <input id="courseLinkText" type="text" readonly dir="ltr" aria-label="קישור כניסה לקורס">
           </div>
+          <!-- accounts: students join the course by TYPING this code (no QR - the only QR is attendance) -->
+          <div id="joinBox" class="hidden">
+            <h3>📌 קוד הצטרפות לקורס (פעם אחת)</h3>
+            <p class="hint">הסטודנטים מזינים את הקוד פעם אחת בדף הבית שלהם ("➕ הצטרפות לקורס"). זה לא קוד הנוכחות – את "QR נוכחות (בכל שיעור)" מציגים במסך המקרן.</p>
+            <p id="joinCode" class="join-code" dir="ltr"></p>
+            <button id="joinCopy" class="secondary" type="button">📋 העתק קוד</button>
+            <label class="switch"><button id="guestsSwitch" type="button" role="switch" aria-checked="false"></button>
+              <span>לאפשר רישום בלי חשבון (בחירת שם)</span></label>
+            <label for="rosterFile">ייבוא רשימת הקורס (CSV) – לא חובה</label>
+            <p class="hint">עמודה <b>name</b> (חובה) ועמודה <b>email</b> (רשות): סטודנט שנרשם עם אותו מייל מקושר לשמו אוטומטית. בלי רשימה – הרשימה נבנית מהסטודנטים שמצטרפים.</p>
+            <input id="rosterFile" type="file" accept=".csv,text/csv">
+            <button id="rosterBtn" class="tertiary" type="button">ייבוא רשימה</button>
+            <p id="rosterMsg" class="hint hidden"></p>
+          </div>
           <a id="xlsx" class="btn">⬇️ הורד אקסל "סיכום קורס"</a>
           <a id="courseDashLink" class="btn tertiary" target="_blank">↗️ פתח בחלון נפרד</a>
         </div>
@@ -161,6 +186,17 @@
           <table class="data"><thead><tr><th>תאריך</th><th>הרצאה</th><th>נרשמו</th><th>מצב</th><th>דוח</th></tr></thead>
             <tbody id="lectures"></tbody></table>
         </div>
+      </div>
+      <!-- the course's own roster and the account links (items 7-8) -->
+      <div class="card" id="rosterCard" style="margin-top:16px">
+        <h2>👥 רשימת הקורס <span id="rosterCount" class="badge"></span></h2>
+        <div id="pendingBox" class="hidden">
+          <h3>ממתינים לאישור ("השם שלי לא ברשימה")</h3>
+          <div id="pendingList"></div>
+        </div>
+        <div id="rosterFlags"></div>
+        <p id="rosterEmpty" class="hint hidden">עדיין אין שמות ברשימה. ייבאו CSV, או שתפו את קוד ההצטרפות – כל סטודנט שמצטרף נוסף לרשימה.</p>
+        <table class="data"><thead><tr><th>שם</th><th>סטטוס</th><th></th></tr></thead><tbody id="rosterBody"></tbody></table>
       </div>
       <div class="card" style="margin-top:16px">
         <h2>סיכום קורס – נוכחות לאורך ההרצאות</h2>
@@ -223,6 +259,11 @@
     store.set("att_tab", name);
     if (name === "course") loadCourse();
   }
+  // the navigation bar links (/lecturer#tab=...) switch tabs without a reload
+  window.addEventListener("hashchange", () => {
+    const t = new URLSearchParams(location.hash.slice(1)).get("tab");
+    if (t) showTab(t);
+  });
   document.querySelectorAll(".tab").forEach((b) => {
     b.onclick = () => showTab(b.dataset.tab);
     b.onkeydown = (e) => {                       // arrow keys move between tabs (RTL: right = previous)
@@ -272,9 +313,15 @@
   // ---------------- courses ----------------
   // att_courses = [{id, name, key}] on this device; the course key is the course's secret.
   let courses = store.get("att_courses") || [];
+  // accountMode: a logged-in lecturer sees ONLY the courses the server says they own (FR-42);
+  // the courses saved in this browser (old key links) are kept untouched for the not-logged-in view.
+  let accountMode = false;
+  const saveCourses = () => { if (!accountMode) saveCourses(); };
   const courseH = (c) => ({ "Content-Type": "application/json", "X-Course-Key": c.key });
   function currentCourse() { return courses.find((c) => c.id === $("courseSelect").value) || null; }
+  let coursesReady = false;              // set by the first renderCourses (after /api/me)
   function renderCourses(selectId) {
+    coursesReady = true;
     const sel = $("courseSelect");
     while (sel.options.length > 1) sel.remove(1);
     for (const c of courses) {
@@ -297,7 +344,8 @@
       location.reload();
       return;
     }
-    $("welcome").classList.toggle("hidden", courses.length > 0 || !!S);
+    $("welcome").classList.toggle("hidden", accountMode || courses.length > 0 || !!S);
+    $("noOwnCourses").classList.toggle("hidden", !accountMode || courses.length > 0);
     if (!S && c) {
       $("startMsg").textContent = `פתחו הרצאה חדשה בקורס '${c.name}'`;
       $("startMsg").classList.remove("hidden");
@@ -336,9 +384,10 @@
     history.replaceState(null, "", location.pathname);      // the key does not stay in the address bar
     const r = await fetch(`/api/courses/${encodeURIComponent(id)}`, { headers: { "X-Course-Key": key } });
     if (!r.ok) { $("courseCard").classList.remove("hidden"); ATT_FIELD_ERROR($("joinCourseId"), "קישור הכניסה לקורס לא תקין"); return; }
+    if (accountMode) { history.replaceState(null, "", location.pathname); return loadMyCourses(id); }   // now owned
     const c = { id, key, name: (await r.json()).name };
     courses = courses.filter((x) => x.id !== id).concat([c]);
-    store.set("att_courses", courses);
+    saveCourses();
     renderCourses(id);
   }
   $("newCourseBtn").onclick = async () => {
@@ -349,7 +398,7 @@
     const d = await r.json();
     if (!d.ok) return ATT_FIELD_ERROR($("newCourseName"), d.error);
     courses.push({ id: d.course_id, name: d.name, key: d.course_key });
-    store.set("att_courses", courses);
+    saveCourses();
     $("newCourseName").value = "";
     $("courseCard").classList.add("hidden");
     renderCourses(d.course_id);
@@ -362,7 +411,7 @@
     if (!r.ok) return ATT_FIELD_ERROR($("joinCourseKey"), "מזהה או מפתח קורס שגויים");
     c.name = (await r.json()).name;
     courses = courses.filter((x) => x.id !== c.id).concat([c]);
-    store.set("att_courses", courses);
+    saveCourses();
     $("courseCard").classList.add("hidden");
     renderCourses(c.id);
   };
@@ -385,6 +434,8 @@
     const r = await fetch(`/api/courses/${c.id}`, { headers: { "X-Course-Key": c.key } });
     if (!r.ok) { $("courseInfo").textContent = "אין הרשאה / הקורס לא נמצא"; return; }
     const d = await r.json();
+    showJoin(d);
+    loadRoster();
     $("noLectures").classList.toggle("hidden", d.lectures.length > 0);
     const L = ["תאריך", "הרצאה", "נרשמו", "מצב", "דוח"];
     $("lectures").replaceChildren(...d.lectures.map((l) => {
@@ -444,15 +495,97 @@
   });
   setInterval(() => { if (!$("tab-course").classList.contains("hidden")) loadCourse(); }, 10000);
 
+  // ---------------- the course roster: "🔗 מקושר" / "טרם הצטרף", unlink, waiting students, flags ----------------
+  async function loadRoster() {
+    const c = currentCourse();
+    if (!c) return;
+    const r = await fetch(`/api/courses/${c.id}/roster`, { headers: { "X-Course-Key": c.key } });
+    if (!r.ok) { $("rosterCard").classList.add("hidden"); return; }
+    $("rosterCard").classList.remove("hidden");
+    const d = await r.json();
+    $("rosterCount").textContent = `${d.joined} מתוך ${d.total} הצטרפו`;
+    $("rosterEmpty").classList.toggle("hidden", d.total > 0);
+    const post = (path, body) => fetch(`/api/courses/${c.id}${path}`, { method: "POST", headers: courseH(c),
+      body: JSON.stringify(body || {}) }).then(loadRoster);
+    $("rosterBody").replaceChildren(...d.names.map((n) => {
+      let btn = "";
+      if (n.linked) {
+        btn = document.createElement("button");
+        btn.type = "button"; btn.className = "tertiary"; btn.textContent = "ביטול קישור";
+        btn.onclick = () => { if (confirm(`לבטל את הקישור של '${n.name}' לחשבון? הסטודנט יצטרך לבחור את שמו מחדש.`)) post("/roster/unlink", { name: n.name }); };
+      }
+      return cellRow([n.name, n.linked ? "🔗 מקושר" : "טרם הצטרף", btn], ["שם", "סטטוס", ""]);
+    }));
+    $("pendingBox").classList.toggle("hidden", !d.pending.length);
+    $("pendingList").replaceChildren(...d.pending.map((p) => {
+      const row = document.createElement("div");
+      row.className = "row";
+      const who = document.createElement("span");
+      who.textContent = p.full_name;
+      const ok = document.createElement("button"); ok.type = "button"; ok.className = "secondary"; ok.textContent = "אישור והוספה לרשימה";
+      ok.onclick = () => post(`/pending/${encodeURIComponent(p.user_id)}/approve`);
+      const no = document.createElement("button"); no.type = "button"; no.className = "danger"; no.textContent = "דחייה";
+      no.onclick = () => { if (confirm(`לדחות את הבקשה של '${p.full_name}'?`)) post(`/pending/${encodeURIComponent(p.user_id)}/reject`); };
+      row.append(who, ok, no);
+      return row;
+    }));
+    $("rosterFlags").replaceChildren(...d.flags.slice(-5).map((f) => {
+      const p = document.createElement("p");
+      p.className = "warn-text";
+      p.textContent = `🚩 ${f.created_at.slice(11, 16)} · ${f.detail}`;
+      return p;
+    }));
+  }
+
+  // ---------------- accounts: join code (typed by students), guests switch, roster import ----------------
+  function showJoin(d) {
+    $("joinBox").classList.toggle("hidden", !d.owned);
+    if (!d.owned) return;
+    $("joinCode").textContent = d.join_code;
+    $("guestsSwitch").setAttribute("aria-checked", d.allow_guests ? "true" : "false");
+  }
+  $("joinCopy").onclick = () => ATT_COPY($("joinCopy"), $("joinCode").textContent);
+  $("guestsSwitch").onclick = async () => {
+    const c = currentCourse();
+    const on = $("guestsSwitch").getAttribute("aria-checked") !== "true";
+    await fetch(`/api/courses/${c.id}/settings`, { method: "POST", headers: courseH(c), body: JSON.stringify({ allow_guests: on }) });
+    loadCourse();
+  };
+  $("rosterBtn").onclick = async () => {
+    const c = currentCourse(), f = $("rosterFile").files[0];
+    if (!f) return ATT_FIELD_ERROR($("rosterFile"), "בחרו קובץ CSV");
+    const fd = new FormData(); fd.append("file", f);
+    const d = await (await fetch(`/api/courses/${c.id}/roster`, { method: "POST", headers: { "X-Course-Key": c.key }, body: fd })).json();
+    if (!d.ok) return ATT_FIELD_ERROR($("rosterFile"), d.error);
+    $("rosterMsg").textContent = `יובאו ${d.count} שמות. סטודנט שנרשם עם אותו שם מקושר לשורה שלו.`;
+    $("rosterMsg").classList.remove("hidden");
+    loadCourse();
+  };
+  // A logged-in lecturer sees the courses of the account (on every device); a student goes home.
+  async function loadMyCourses(selectId) {
+    const d = await (await fetch("/api/my/courses")).json();
+    courses = (d.courses || []).map((c) => ({ id: c.id, name: c.name, key: c.key }));
+    $("ownInfo").classList.remove("hidden");
+    const keep = selectId || $("courseSelect").value || preferredCourse;
+    renderCourses(courses.some((c) => c.id === keep) ? keep : (courses[0] && courses[0].id) || "");
+  }
+  // The course list is drawn only AFTER we know who is logged in, so a logged-in lecturer never sees
+  // (and never "switches" to) a course of the browser list first - that would close the open lecture.
+  const preferredCourse = store.get("att_course_id") || (S && S.courseId) || "";
+  ATT_ME.then(async (u) => {
+    if (u && u.role === "student") { location.href = "/"; return; }
+    if (u) { accountMode = true; await loadMyCourses(S && S.courseId); }
+    else renderCourses();
+    openCourseFromLink();
+  });
+
   // Student/lecturer links use the public https address when set (PUBLIC_BASE_URL).
   let publicBase = location.origin;
-  renderCourses();
   fetch("/api/config").then((r) => r.json()).then((c) => {
     publicBase = c.public_base_url || location.origin;
-    showCourse();
+    if (coursesReady) showCourse();
   }).catch(() => {});
   showTab(location.pathname === "/course" ? "course" : (store.get("att_tab") || "lecture"));
-  openCourseFromLink();
 
   $("openBtn").onclick = async () => {
     const c = currentCourse();

@@ -16,9 +16,27 @@ def register(app, ctx):
     bp = Blueprint("homework", __name__)
 
     def course_or_none(cid):
-        courses = getattr(ctx, "courses", None)
-        key = request.headers.get("X-Course-Key") or request.args.get("key") or ""
-        return courses.check_key(cid, key) if courses else None
+        # Same rule as every course endpoint (owner / old key; never a student): features/courses.py
+        return ctx.course_access(cid) if hasattr(ctx, "course_access") else None
+
+    def student_identity(a):
+        """(name or None, error or None): a logged-in student submits as the account (no name
+        picker) and must be enrolled in an owned course; without an account the old flow."""
+        u = ctx.current_user() if hasattr(ctx, "current_user") else None
+        c = ctx.courses.get(a.course_id) if hasattr(ctx, "courses") else None
+        if u and u.role == "student":
+            if c and c.owner_id and not ctx.courses.is_member(c.id, u.id):
+                return None, ctx.err("אינך רשום/ה לקורס הזה. הזינו קוד הצטרפות", 403, "not_enrolled")
+            if c and c.owner_id:                    # the name the account is linked to in this course
+                linked = ctx.courses.linked_name(c.id, u.id)
+                if not linked:
+                    return None, ctx.err("עוד לא בחרת את שמך ברשימת הקורס. היכנסו ל'הקורסים שלי' ובחרו את שמכם.",
+                                         403, "no_roster_name")
+                return linked, None
+            return u.full_name, None
+        if c and c.owner_id and not c.allow_guests:
+            return None, ctx.err("יש להתחבר לחשבון הסטודנט כדי להגיש.", 401, "login_required")
+        return None, None
 
     def lecturer_assignment(cid, aid):
         """(course, assignment) if the key is right and the assignment belongs to this course."""
@@ -131,8 +149,12 @@ def register(app, ctx):
         a = repo.get_assignment(aid)
         if not a:
             return ctx.err("המטלה לא נמצאה", 404, "no_assignment")
+        c = ctx.courses.get(a.course_id) if hasattr(ctx, "courses") else None
+        u = ctx.current_user() if hasattr(ctx, "current_user") else None
         return jsonify({"title": a.title, "criteria": a.criteria, "deadline": a.deadline, "kind": a.kind,
-                        "closed": a.closed})
+                        "closed": a.closed,
+                        # an owned course without guests: the page asks to log in (or sign up) first
+                        "requires_login": bool(c and c.owner_id and not c.allow_guests and not u)})
 
     @bp.post("/api/homework/<aid>/submit")
     def submit(aid):
@@ -147,9 +169,16 @@ def register(app, ctx):
         else:
             d = request.get_json(silent=True) or {}
         name = (d.get("name") or "").strip()
-        if not repo.get_assignment(aid):
+        a0 = repo.get_assignment(aid)
+        if not a0:
             return ctx.err("המטלה לא נמצאה", 404, "no_assignment")
-        if name and ctx.roster.names and not ctx.roster.contains(name):
+        account, problem = student_identity(a0)
+        if problem:
+            return problem
+        roster = ctx.roster_of_course(ctx.courses.get(a0.course_id)) if hasattr(ctx, "roster_of_course") else ctx.roster
+        if account:
+            name = account
+        elif name and roster.names and not roster.contains(name):
             return ctx.err("השם לא נמצא ברשימת הקורס.", 400, "unknown_student")
         try:
             s = repo.submit(aid, name, d.get("device_id"), d.get("repo_url"), d.get("text"), pdf_bytes=pdf,
@@ -165,11 +194,18 @@ def register(app, ctx):
     def open_for_lecture(sid):
         """Open assignments of this lecture's course, for a student checked in to THIS lecture
         (name + device). Lecture without a course -> empty list."""
-        if not ctx.is_checked_in(sid, request.args.get("name", ""), request.args.get("device_id", "")):
+        u = ctx.current_user() if hasattr(ctx, "current_user") else None
+        name = request.args.get("name", "")
+        if u and u.role == "student":                       # account = identity (its linked roster name)
+            cid0 = ctx.courses.course_of(sid) if hasattr(ctx, "courses") else None
+            name = (ctx.courses.linked_name(cid0, u.id) if cid0 else None) or u.full_name
+        if not ctx.is_checked_in(sid, name, request.args.get("device_id", "")):
             return ctx.err("רק מי שנרשם להרצאה הזו", 403, "not_checked_in")
         courses = getattr(ctx, "courses", None)
         cid = courses.course_of(sid) if courses else None
         course = courses.get(cid) if cid else None
+        if course and course.owner_id and u and u.role == "student" and not courses.is_member(course.id, u.id):
+            course = None                                   # never a course the student is not enrolled in
         items = repo.open_assignments(cid) if course else []
         # session_id + course name: the phone shows "...בקורס '<name>'" and ignores an answer that
         # belongs to an older check-in. no-store: Safari must not reuse a cached list.
@@ -182,10 +218,11 @@ def register(app, ctx):
     def mine(aid):
         """Only the device that submitted sees the review: own review + anonymized comparison."""
         a = repo.get_assignment(aid)
-        s = repo.get_submission(aid, (request.args.get("name") or "").strip()) if a else None
+        account, _ = student_identity(a) if a else (None, None)
+        s = repo.get_submission(aid, account or (request.args.get("name") or "").strip()) if a else None
         if not s:
             return ctx.err("לא נמצאה הגשה", 404, "not_found")
-        if s.device_id != (request.args.get("device_id") or "").strip():
+        if not account and s.device_id != (request.args.get("device_id") or "").strip():   # account = any device
             return forbidden()
         return jsonify({"ok": True, **repo.student_view(a, s, repo.submissions(aid))})
 
@@ -199,7 +236,8 @@ def register(app, ctx):
         rows = []
         for a in assignments:
             subs = {s.name: s for s in repo.submissions(a.id)}
-            names = list(ctx.roster.names) + [n for n in subs if n not in ctx.roster.names]
+            roster = ctx.roster_of_course(ctx.courses.get(cid)) if hasattr(ctx, "roster_of_course") else ctx.roster
+            names = list(roster.names) + [n for n in subs if n not in roster.names]
             for n in names:
                 s = subs.get(n)
                 rows.append([a.title, n, "כן" if s else "לא", (s.rank if s and s.rank else ""),

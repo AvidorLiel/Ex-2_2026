@@ -32,6 +32,7 @@
     function show(d) {
       out.replaceChildren();
       if (!d || !d.summary) { md.classList.add("hidden"); return; }
+      out.appendChild(el("p", "✨ נוצר על ידי AI – יש לבדוק", "hint"));   // AI content is always labelled
       SECTIONS.forEach(([key, title]) => {
         out.appendChild(el("h3", title));
         const ul = el("ul");

@@ -17,6 +17,9 @@ UC-1..UC-7 describe Feature 1 (attendance) as it is implemented in `attendance/`
 | UC-7 | Download the Excel report | Lecturer | Implemented | FR-8, FR-12, FR-14 |
 | UC-12 | View the online spreadsheet | Lecturer | Implemented | FR-12, FR-15 |
 | UC-13 | Manage a course | Lecturer | Implemented | FR-16 |
+| UC-14 | Register, log in, log out | Student, Lecturer | Implemented (branch feature/accounts) | FR-32..FR-34, FR-38 |
+| UC-15 | Join a course and check in with the account | Student, Lecturer | Implemented (branch feature/accounts) | FR-35..FR-37 |
+| UC-16 | Join a course and link to a roster name | Student, Lecturer | Implemented (branch feature/accounts) | FR-45, FR-46 |
 | UC-8 | Send a comment or suggestion | Student, Lecturer | Implemented | FR-20..FR-22 |
 | UC-9 | Run an on-the-spot poll | Lecturer, Student | Implemented | FR-23..FR-25 |
 | UC-10 | Summarize a recorded class | Lecturer | Implemented | FR-26..FR-28 |
@@ -185,6 +188,44 @@ Secondary actors: **Headcount model** (Gemini API / local YOLO / local OpenCV), 
   - **A4 No course selected ("— ללא קורס —"):** the lecture is opened as before with `POST /api/sessions` (FR-1).
 - **Postconditions:** The course and the lecture → course link are stored in SQLite (`courses`, `course_sessions`).
 - **Related FR:** FR-16 (and FR-1, FR-14).
+
+---
+
+## UC-14 Register, log in, log out
+
+- **Actor:** Student or lecturer. **Preconditions:** the server runs; for a lecturer account `LECTURER_CODE` is set in `.env`.
+- **Main flow:**
+  1. The user opens `/` and is sent to `/login`; with no account they open `/register`.
+  2. They type full name, email, password (≥ 8) and role; a lecturer also types the lecturer code.
+  3. `POST /api/auth/register` creates the account (hashed password) and logs in; a student lands on "הקורסים שלי", a lecturer on the lecturer page.
+  4. Later: `/login` → email + password → `POST /api/auth/login`; "התנתקות" in the header → `POST /api/auth/logout`.
+- **Alternative flows:** A1 unknown email → "אין חשבון עם המייל הזה. להירשם?" + button to `/register` with the email filled in. A2 wrong password → "סיסמה שגויה"; after 5 failures → wait 60 s. A3 wrong lecturer code → "קוד מרצה שגוי"; no code on the server → lecturer sign-up closed.
+- **Related FR:** FR-32, FR-33, FR-34, FR-38.
+
+## UC-15 Join a course and check in with the account
+
+- **Actors:** Lecturer, student. **Preconditions:** both logged in; the lecturer owns the course.
+- **Main flow:**
+  1. In the tab "📊 הקורס" the lecturer shows "הצטרפות לקורס": the 6-character join code, large, with "📋 העתק קוד" (no QR – the only QR is the attendance QR).
+  2. The student types the code on "הקורסים שלי" (or opens a `/join?code=...` link) → `POST /api/enroll` → the course appears in "הקורסים שלי".
+  3. In class the student opens "📷 לסריקת הקוד" and scans the rotating QR; no name picker – `POST /api/attend` takes the name from the account.
+  4. Homework is submitted the same way, and the student sees only their own reviews and attendance %.
+- **Alternative flows:** A1 not enrolled → "אינך רשום/ה לקורס הזה. הזינו קוד הצטרפות" + a button to the join box. A2 not logged in → "יש להתחבר..." unless the lecturer allowed guests (then the old name picker). A3 another lecturer's course → HTTP 403. A4 an old course link with a key → still works; the first logged-in lecturer becomes the owner.
+- **Related FR:** FR-35, FR-36, FR-37.
+
+---
+
+## UC-16 Join a course and link to a roster name
+
+- **Actors:** Student (logged in), lecturer (course owner). **Preconditions:** the course exists; optionally the lecturer imported a CSV roster (`name`, optional `email`).
+- **Main flow:**
+  1. The student types the join code on "הקורסים שלי" (or opens a `/join?code=...` link) → `POST /api/enroll`.
+  2. The system links automatically when it can: an imported row with the same email, or – in a course without an imported roster – the account name is added to the roster.
+  3. Otherwise the student sees "בחרו את שמכם ברשימת הקורס" with the *unclaimed* names (search with the same normalisation as the name picker) and taps their name → `POST /api/courses/<cid>/claim`.
+  4. From now on the student checks in, submits homework, comments and votes under the linked name; the Excel shows it.
+  5. The lecturer's course tab shows every name as "🔗 מקושר" / "טרם הצטרף" and "X מתוך Y הצטרפו".
+- **Alternative flows:** A1 the name is already linked → "השם הזה כבר מקושר לחשבון אחר..." and a 🚩 flag for the lecturer. A2 "השם שלי לא ברשימה" → waiting list; the lecturer approves (a name is created and linked) or rejects. A3 a wrong link → the lecturer presses "ביטול קישור" (confirmation) and the student picks again. A4 another lecturer tries to unlink / approve → 403.
+- **Related FR:** FR-45, FR-46 (and FR-36, FR-37).
 
 ---
 
@@ -455,6 +496,14 @@ The earlier POC is kept in docs/feature5-homework-poc.md.
 - Given "סגור מטלה", then students cannot submit any more; "מחק מטלה" asks for confirmation and removes the submissions and uploaded files.
 - Links: UC-11; FR-29. Status: Implemented.
 
+**CS-30 One login instead of secret links.** As a lecturer, I want to log in and see only my courses on every device, so that I do not have to keep secret course links.
+- Given two lecturer accounts, when lecturer B opens lecturer A's course, then the server answers 403.
+- Links: UC-14, UC-15; FR-32, FR-35. Status: Implemented (branch feature/accounts).
+
+**CS-31 Check in without picking my name.** As a student, I want to join the course once with a code and then check in without choosing my name, so that nobody can check in as me.
+- Given I am enrolled and logged in, when I scan the rotating QR, then I am checked in under my account name; given I am not enrolled, then I am told to enter the join code.
+- Links: UC-15; FR-36, FR-37. Status: Implemented (branch feature/accounts).
+
 ### Story traceability
 
 | Story | Role | Use case | FR | Status |
@@ -488,3 +537,5 @@ The earlier POC is kept in docs/feature5-homework-poc.md.
 | CS-27 | Lecturer | UC-13 | FR-16 | Implemented |
 | CS-28 | Student | UC-11 | FR-29, FR-30 | Implemented |
 | CS-29 | Lecturer | UC-11 | FR-29 | Implemented |
+| CS-30 | Lecturer | UC-14, UC-15 | FR-32, FR-35 | Implemented (feature/accounts) |
+| CS-31 | Student | UC-15 | FR-36, FR-37 | Implemented (feature/accounts) |

@@ -77,6 +77,7 @@ def test_course_isolation_between_lecturers(client):
 
 def test_course_report_has_course_summary_sheet(client):
     cid, ckey = _course(client)
+    _import_roster(client, cid, ckey, ["דנה כהן", "יוסי לוי"])
     client.post(f"/api/courses/{cid}/sessions", headers={"X-Course-Key": ckey}, json={"title": "ה1"})
     r = client.get(f"/api/courses/{cid}/report.xlsx?key={ckey}")
     assert r.status_code == 200 and f"course_{cid}.xlsx" in r.headers["Content-Disposition"]
@@ -101,3 +102,12 @@ def test_pages(client):
         assert s in lec, s
     course_page = client.get("/course").get_data(as_text=True)
     assert "סיכום קורס" in course_page and '"X-Course-Key"' in course_page and "textContent" in course_page
+
+
+def _import_roster(client, cid, key, names):
+    """Items 7-8: a course uses ITS OWN roster (CSV import), no longer the global file."""
+    import io as _io
+    csv = ("name\n" + "\n".join(names) + "\n").encode("utf-8")
+    r = client.post(f"/api/courses/{cid}/roster", headers={"X-Course-Key": key},
+                    data={"file": (_io.BytesIO(csv), "r.csv")}, content_type="multipart/form-data")
+    assert r.get_json()["ok"]

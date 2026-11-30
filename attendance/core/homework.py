@@ -155,6 +155,14 @@ def deadline_error(date_str, time_str, now=None):
     return None
 
 
+def _score(v):
+    """The AI's suggested score 0-100 (an int) or None. Shown to the LECTURER only."""
+    try:
+        return max(0, min(100, int(round(float(v)))))
+    except (TypeError, ValueError):
+        return None
+
+
 def validate_pdf(data: bytes, filename: str = "") -> None:
     """A real, non-empty PDF up to 10 MB (file signature %PDF- and the %%EOF end marker).
     The message names the problem: no file / an image / a Word document / another type / too big /
@@ -392,8 +400,8 @@ def build_review_prompt(label, criteria, content, student_text="") -> str:
         "assignment. Review it against the lecturer's criteria:", criteria or DEFAULT_CRITERIA, "",
         GUARD,
         "Only judge what is in the files; if something cannot be judged from them, say so. Write in Hebrew.",
-        'Answer ONLY with JSON: {"strengths": ["..."], "issues": ["..."], "suggestions": ["2-4 concrete '
-        'improvements"], "summary": "<2 sentences>"}', "", "<<<DATA",
+        'Answer ONLY with JSON: {"score": <0-100>, "strengths": ["..."], "issues": ["..."], "suggestions": '
+        '["2-4 concrete improvements"], "summary": "<2 sentences>"}', "", "<<<DATA",
     ]
     if student_text:
         parts += ["=== STUDENT NOTE ===", student_text]
@@ -413,8 +421,8 @@ def build_document_review_prompt(label, criteria, kind, student_text="") -> str:
         GUARD,
         "Read formulas and handwriting carefully. If the document or parts of it cannot be read, set "
         '"readable" to false and say so in the summary. NEVER INVENT content that you cannot read. Write in Hebrew.',
-        'Answer ONLY with JSON: {"readable": true, "strengths": ["..."], "issues": ["..."], "suggestions": '
-        '["2-4 concrete improvements"], "summary": "<2 sentences>"}',
+        'Answer ONLY with JSON: {"readable": true, "score": <0-100>, "strengths": ["..."], "issues": ["..."], '
+        '"suggestions": ["2-4 concrete improvements"], "summary": "<2 sentences>"}',
     ]
     if kind == "text":
         parts += ["", "<<<DATA", student_text, "DATA>>>"]
@@ -468,6 +476,7 @@ class HomeworkReviewer:
                                           "data": base64.b64encode(f.read()).decode("ascii")}}]
         rv = self._llm(build_document_review_prompt(label, a.criteria, a.kind, _scrub(s.text, names)), extra)
         review = {k: rv.get(k) or ([] if k != "summary" else "") for k in ("strengths", "issues", "suggestions", "summary")}
+        review["score"] = _score(rv.get("score"))
         return review, rv.get("readable", True) is not False
 
     def review(self, repo: HomeworkRepository, a: Assignment) -> list:
@@ -498,6 +507,7 @@ class HomeworkReviewer:
                                                        _scrub(s.text, [*names, owner, name])))
                     s.review = {k: rv.get(k) or ([] if k != "summary" else "")
                                 for k in ("strengths", "issues", "suggestions", "summary")}
+                    s.review["score"] = _score(rv.get("score"))       # lecturer only (student_view drops it)
                     s.review["files_reviewed"] = len(content.files) + (1 if content.readme else 0)
                     s.status = "reviewed"
                 except LLMError as e:

@@ -12,6 +12,8 @@
   <script src="/static/plugins.js"></script>
 </head>
 <body class="projector">
+<!-- full-screen projector: no bar, but always a way back to the lecturer page -->
+<a id="projHome" class="proj-home" href="/lecturer" title="חזרה למסך המרצה" aria-label="חזרה למסך המרצה">🏠 חזרה למסך המרצה</a>
 <div class="proj">
   <div class="side">
     <div>1. פתחו את אפליקציית הנוכחות</div>
@@ -21,7 +23,7 @@
     <div class="count" id="count">0</div>
   </div>
   <div class="main">
-    <div class="title">2. סרקו את הקוד <b>מתוך האפליקציה</b></div>
+    <div class="title">2. סרקו את הקוד <b>מתוך האפליקציה</b> · QR נוכחות (בכל שיעור)</div>
     <div id="qr"></div>
     <div class="bar"><div id="bar" style="width:100%"></div></div>
     <div id="status" style="margin-top:14px;font-size:1.3vw"></div>
@@ -38,7 +40,7 @@
   // It uses PUBLIC_BASE_URL from the server when set (the https tunnel address), because a
   // projector opened via http://localhost would otherwise send phones to "localhost".
   function showJoin(base) {
-    const joinUrl = base.replace(/\/+$/, "") + "/scan";
+    const joinUrl = base.replace(/\/+$/, "") + "/scan?s=" + encodeURIComponent(sid);   // this lecture's course roster
     document.getElementById("url").textContent = joinUrl;
     new QRCode(document.getElementById("join"), { text: joinUrl, width: 180, height: 180 });
   }
