@@ -96,9 +96,9 @@ This document follows the scope in the [SoW](SoW.md) §2:
 **Feature 5: LLM homework review**
 | ID | Requirement |
 |---|---|
-| FR-29 | The lecturer provides a list of submissions (repository URLs or uploaded files) and a short rubric. |
+| FR-29 | The lecturer provides a list of submissions (repository URLs or uploaded files) and a short rubric. A student can also submit their own repository URL or files for a review against the lecturer's rubric (the student picks their name from the roster, as in check-in). |
 | FR-30 | For each submission, the system produces an LLM review against the rubric: strengths, issues, suggestions. |
-| FR-31 | The system produces a comparison table across submissions (rubric scores side by side, similar solutions highlighted). The lecturer can export it as an Excel file. Reviews are shown only to the lecturer. |
+| FR-31 | The system produces a comparison across submissions (rubric scores side by side, similar solutions highlighted). Visibility: the **lecturer** sees all reviews and the identified comparison table and can export it as an Excel file; each **student** sees only their **own** review plus an **anonymized class comparison** (rubric score distribution, common strengths, recurring mistakes, where their work stands) with no other student's name, review or code. |
 
 ---
 

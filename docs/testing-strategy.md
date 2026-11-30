@@ -90,7 +90,7 @@ File prefixes: `test_core.py`, `test_api.py`, `test_fr_coverage.py` are all in `
 | FR-28 | designed only — no automated test (not implemented) |
 | FR-29 | designed only — no automated test (not implemented) |
 | FR-30 | designed only — no automated test (not implemented) |
-| FR-31 | designed only — no automated test (not implemented) |
+| FR-31 | designed only — no automated test (not implemented). Planned: a student's result contains only their own review; the anonymized comparison contains no other student's name, review or code; the identified comparison needs the admin key |
 
 Planned approach if implemented: the same pattern as Feature 1. Unit tests per new core class, Flask test-client tests per endpoint, and a fake summarizer / reviewer Strategy instead of a real LLM (like `FakeCounter`).
 

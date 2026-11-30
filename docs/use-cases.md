@@ -203,11 +203,11 @@ These use cases are **Designed, not implemented**. They reuse the session id, th
 ## UC-11 Review homework with an LLM
 
 **Status: Designed, not implemented.**
-- **Actor:** Lecturer. Secondary: LLM reviewer.
-- **Preconditions:** The lecturer has a list of submissions (repository URLs or files) and a short rubric.
-- **Main flow:** 1. The lecturer provides submissions and the rubric. 2. For each submission the system produces a review: strengths, issues, suggestions. 3. The system produces a comparison table across submissions (rubric scores side by side, similar solutions highlighted). 4. The lecturer exports it as Excel.
+- **Actors:** Lecturer, Student. Secondary: LLM reviewer.
+- **Preconditions:** The lecturer has a short rubric and a list of submissions (repository URLs or files); or a student submits their own repository / files.
+- **Main flow:** 1. The lecturer provides submissions and the rubric. 2. For each submission the system produces a review: strengths, issues, suggestions. 3. The system produces a comparison table across submissions (rubric scores side by side, similar solutions highlighted). 4. The lecturer sees all reviews and the identified comparison and exports it as Excel. 5. Each student opens their own private result: their own review plus an anonymized class comparison (score distribution, common strengths, recurring mistakes) with no other student's name, review or code.
 - **Alternative flows:** A submission cannot be read → marked as failed in the table; the others continue.
-- **Postconditions:** Reviews are visible to the lecturer only.
+- **Postconditions:** The lecturer sees all reviews (identified); a student sees only their own review and the anonymized comparison.
 - **Related FR:** FR-29, FR-30, FR-31.
 
 ---
@@ -365,10 +365,21 @@ A proof of concept exists: see docs/feature5-homework-poc.md.
 **CS-23 Compare submissions.** As a lecturer, I want a comparison table across all submissions, so that I can grade consistently and notice similar solutions.
 - Given the reviews, then the system produces a table with the rubric scores side by side and similar solutions highlighted.
 - Given the table, when I export it, then I get an Excel file.
-- Given the reviews, then they are shown only to the lecturer.
+- Given the reviews, then the identified comparison (names, every review) is shown only to the lecturer.
 - Links: UC-11; FR-31. Status: Designed only.
 
-Note: feature 5 has no student story. FR-31 says the reviews are shown only to the lecturer, so in this design the student does not receive the LLM review directly; the lecturer decides what feedback to pass on.
+#### Student stories
+
+**CS-24 Get a deep review of my own homework.** As a student, I want an LLM review of my own homework against the lecturer's rubric, so that I can improve my work before or after the deadline.
+- Given the lecturer's rubric, when I submit my own repository URL or files (picking my name from the roster), then I get a review with strengths, issues and suggestions for my submission.
+- Given my review, then only I and the lecturer can see it; other students cannot.
+- Given a repository that cannot be read (e.g. private), then I get a clear error and can upload the files instead.
+- Links: UC-11; FR-29, FR-30, FR-31. Status: Designed only.
+
+**CS-25 See how my work compares to the class.** As a student, I want an anonymized comparison with the other submissions, so that I know where my work stands and which mistakes are common.
+- Given the class comparison, then I see the rubric score distribution, common strengths and recurring mistakes, and where my own submission stands.
+- Given the comparison, then it contains no other student's name, review or code.
+- Links: UC-11; FR-31. Status: Designed only.
 
 ### Story traceability
 
@@ -397,3 +408,5 @@ Note: feature 5 has no student story. FR-31 says the reviews are shown only to t
 | CS-21 | Lecturer | UC-10 | FR-28 | Designed only |
 | CS-22 | Lecturer | UC-11 | FR-29, FR-30 | Designed only |
 | CS-23 | Lecturer | UC-11 | FR-31 | Designed only |
+| CS-24 | Student | UC-11 | FR-29, FR-30, FR-31 | Designed only |
+| CS-25 | Student | UC-11 | FR-31 | Designed only |

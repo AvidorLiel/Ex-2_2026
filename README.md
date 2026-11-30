@@ -73,7 +73,7 @@ Real class roster: `attendance/roster/students.csv` (one column `name`); start f
 |---|---|
 | [SoW](docs/SoW.md) | Statement of Work: scope, deliverables, risks, alternatives |
 | [SRS](docs/SRS.md) | Requirements FR/NFR, threats and mitigations, features 2-5 designed only |
-| [Use cases](docs/use-cases.md) | UC-1..UC-7 + UC-12 implemented, UC-8..UC-11 designed only; 23 client stories |
+| [Use cases](docs/use-cases.md) | UC-1..UC-7 + UC-12 implemented, UC-8..UC-11 designed only; 25 client stories |
 | [Components](docs/components.md) | Main software components |
 | [Diagrams](docs/diagrams.md) | Class, sequence and deployment diagrams (Mermaid) |
 | [Testing strategy](docs/testing-strategy.md) | Per-class testing, FR → tests mapping |

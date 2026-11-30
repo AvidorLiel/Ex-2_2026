@@ -22,7 +22,7 @@
 
 **Quality problems of the automatic Zoom summary (errors of the AI summarizer, not of the class):**
 - **Inconsistent numbering:** one section lists five tasks with different numbers (e.g. "Task 4" = reviewing student submissions, "Task 5" = autonomous car), while the rest calls the car project Task 4.
-- **Name and gender errors:** the lecturer's name is spelled three different ways, and the Hebrew switches between male and female verb forms for the same person.
+- **Some inaccuracies:** like any automatic summary, it contains some inaccuracies, so it cannot be used without checking.
 - **Machine-translation artefacts**, e.g. "פתרון פשוט וקושי" ("a simple and hard solution") where "simple" was clearly meant.
 - Generic phrases repeat in almost every section (the lecturer "emphasized the importance of simplicity").
 

@@ -18,7 +18,7 @@ The 12 items mirror the deliverables table in the [SoW](SoW.md) §3.
 | 3 | Tools report (tested in real life) | [tools-report.md](tools-report.md) | Done |
 | 4 | SoW | [SoW.md](SoW.md) | Done |
 | 5 | SRS | [SRS.md](SRS.md) | Done |
-| 6 | Main use cases (client stories) | [use-cases.md](use-cases.md) (UC-1..UC-12 + 23 client stories) | Done |
+| 6 | Main use cases (client stories) | [use-cases.md](use-cases.md) (UC-1..UC-12 + 25 client stories) | Done |
 | 7 | Main software components | [components.md](components.md) | Done |
 | 8 | Class diagrams and sequence diagrams | [diagrams.md](diagrams.md) | Done |
 | 9 | Testing strategy (per class) | [testing-strategy.md](testing-strategy.md) + `attendance/tests/` | Done |
