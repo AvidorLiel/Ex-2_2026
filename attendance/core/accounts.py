@@ -28,7 +28,31 @@ CREATE TABLE IF NOT EXISTS users (
 );
 """
 ROLES = ("student", "lecturer")
-MIN_PASSWORD = 8
+MIN_PASSWORD, MAX_PASSWORD = 8, 128
+# Very common passwords (threat T16 "weak passwords"); compared case-insensitively.
+COMMON_PASSWORDS = frozenset("""12345678 123456789 1234567890 11111111 00000000 87654321 password password1
+password123 passw0rd qwerty123 qwertyui qwerty12 1q2w3e4r abcd1234 abc12345 a1b2c3d4 iloveyou iloveyou1
+admin123 welcome1 letmein1 sunshine1 princess1 football1 monkey123 dragon123 baseball1 trustno1 zaq12wsx
+qazwsx123 asdf1234 1qaz2wsx superman1 master123 shalom123 israel123 12341234 11223344""".split())
+
+
+def password_error(password, email="") -> "str | None":
+    """The first broken password rule as a Hebrew message, or None. Same rules live in register.html."""
+    pw = password or ""
+    if len(pw) < MIN_PASSWORD:
+        return f"הסיסמה קצרה מדי – לפחות {MIN_PASSWORD} תווים"
+    if len(pw) > MAX_PASSWORD:
+        return f"הסיסמה ארוכה מדי – עד {MAX_PASSWORD} תווים"
+    if not any(ch.isalpha() for ch in pw):
+        return "הסיסמה צריכה לכלול לפחות אות אחת"
+    if not any(ch.isdigit() for ch in pw):
+        return "הסיסמה צריכה לכלול לפחות ספרה אחת"
+    if pw.lower() in COMMON_PASSWORDS:
+        return "הסיסמה הזו נפוצה מדי. בחרו סיסמה אחרת."
+    local = normalize_email(email).split("@")[0]
+    if len(local) >= 3 and local in pw.lower():
+        return "הסיסמה לא יכולה להכיל את כתובת המייל"
+    return None
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MAX_ATTEMPTS, BLOCK_SECONDS = 5, 60
 
@@ -76,8 +100,9 @@ class UserRepository:
             raise AccountError("bad_name", "יש להזין שם מלא (2–80 תווים)", "full_name")
         if not EMAIL_RE.match(email) or len(email) > 120:
             raise AccountError("bad_email", "כתובת המייל לא תקינה", "email")
-        if len(password or "") < MIN_PASSWORD:
-            raise AccountError("short_password", f"הסיסמה קצרה מדי – לפחות {MIN_PASSWORD} תווים", "password")
+        problem = password_error(password, email)
+        if problem:
+            raise AccountError("weak_password", problem, "password")
         if role not in ROLES:
             raise AccountError("bad_role", "יש לבחור סטודנט/ית או מרצה", "role")
         if self.by_email(email):

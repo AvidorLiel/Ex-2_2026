@@ -60,15 +60,15 @@ def course(c, name="קורס א"):
 # ---------------- 3.1 users ----------------
 def test_password_is_hashed_and_rules(tmp_path):
     repo = UserRepository(str(tmp_path / "u.db"))
-    u = repo.create("נועה כהן", "Noa@X.il", "abcdefgh", "student")
+    u = repo.create("נועה כהן", "Noa@X.il", "abcdefg1", "student")
     row = repo._conn.execute("SELECT password_hash FROM users").fetchone()[0]
-    assert "abcdefgh" not in row and row.startswith(("scrypt:", "pbkdf2:"))
-    assert u.email == "noa@x.il" and repo.check("noa@x.il", "abcdefgh").id == u.id
+    assert "abcdefg1" not in row and row.startswith(("scrypt:", "pbkdf2:"))
+    assert u.email == "noa@x.il" and repo.check("noa@x.il", "abcdefg1").id == u.id
     with pytest.raises(AccountError) as e:
         repo.create("x y", "a@b.il", "short", "student")
     assert e.value.field == "password"
     with pytest.raises(AccountError) as e:
-        repo.create("נועה", "noa@x.il", "abcdefgh", "student")
+        repo.create("נועה", "noa@x.il", "abcdefg1", "student")
     assert e.value.code == "email_taken" and e.value.field == "email"
 
 

@@ -45,6 +45,7 @@
     reg.classList.toggle("hidden", d.code !== "no_account");
     reg.href = `/register?email=${encodeURIComponent(email)}&next=${encodeURIComponent(next)}`;
   }
+  ATT_PASSWORD_TOGGLE($("password"));
   $("loginBtn").onclick = login;
   $("password").onkeydown = (e) => { if (e.key === "Enter") login(); };
 </script>

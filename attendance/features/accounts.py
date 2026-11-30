@@ -56,6 +56,8 @@ def register(app, ctx):
                                        "role", 403)
                 if not hmac.compare_digest((d.get("lecturer_code") or "").strip().encode(), code.encode()):
                     raise AccountError("bad_lecturer_code", "קוד מרצה שגוי", "lecturer_code", 403)
+            if "password_confirm" in d and d.get("password_confirm") != d.get("password"):
+                raise AccountError("password_mismatch", "הסיסמאות לא תואמות", "password_confirm")
             u = users.create(d.get("full_name"), d.get("email"), d.get("password"), role)
         except AccountError as e:
             return fail(e)

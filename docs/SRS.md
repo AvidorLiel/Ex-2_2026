@@ -125,6 +125,7 @@ Concepts (role-based dashboards, RBAC, honest empty / error states, a demo envir
 | FR-38 | **Role dashboards.** `/` after login: student → "הקורסים שלי" (attendance % per course, open assignments + deadlines, own reviews, join box); lecturer → the lecturer page with the tabs (FR-16); not logged in → `/login`. |
 | FR-39 | **AI label.** Every AI-generated text (lecture summary, homework review) is shown with "✨ נוצר על ידי AI – יש לבדוק". |
 | FR-40 | **Demo environment.** `tools/seed_demo.py` creates a synthetic lecturer, 15 synthetic students (invented names), one course with lectures, a poll and an assignment, and prints the demo logins. Real students are never used. |
+| FR-41 | **Password rules** (server and live in `/register`): 8–128 characters, at least one letter and one digit; not one of a built-in list of very common passwords ("הסיסמה הזו נפוצה מדי. בחרו סיסמה אחרת."); must not contain the email's local part ("הסיסמה לא יכולה להכיל את כתובת המייל"); "אימות סיסמה" must match ("הסיסמאות לא תואמות"). A live checklist under the field ticks "✓ לפחות 8 תווים", "✓ אות", "✓ ספרה", "✓ הסיסמאות תואמות"; a 👁️ button shows / hides the password (login + register). Messages in red under the field. The demo password `demo1234` passes. |
 
 ## 4. Non-functional requirements
 
@@ -140,7 +141,7 @@ Concepts (role-based dashboards, RBAC, honest empty / error states, a demo envir
 | **NFR-8** | Concurrency | The server runs threaded, and all database writes go through one lock, so simultaneous check-ins cannot break the duplicate rules. Target: a full class of 104 students checks in within 2 minutes. Measured: TBD. |
 | **NFR-9** | Portability | Python 3 + `pip install -r requirements.txt`. One SQLite file, no database server, no Docker. Runs on Windows, macOS and Linux. YOLO is an optional extra install. |
 | **NFR-10** | Maintainability | Thin HTTP layer (`app.py`) over core classes, each with a single responsibility. Strategy + Factory for headcount, so a provider can be added without changing other code. Dependencies are injected through `create_app(...)`. Courses and features 2–5 are **feature modules** (`features/<name>.py` with `register(app, ctx)`: own Blueprint, own tables, optional Excel sheets; page scripts `static/plugins/<name>.<page>.js`), so a feature is added without editing `app.py` or the other features. |
-| **NFR-11** | Testability | 590 automated pytest tests (unit + API integration + docs traceability) must pass before every commit. Time, the headcount model, Gemini and GitHub are injectable, so tests need no sleeping, no ML model and no internet. |
+| **NFR-11** | Testability | 601 automated pytest tests (unit + API integration + docs traceability) must pass before every commit. Time, the headcount model, Gemini and GitHub are injectable, so tests need no sleeping, no ML model and no internet. |
 | **NFR-12** | Demo reliability | Fallbacks need no internet or API key: manual headcount and OpenCV. Sessions survive a server restart because they are in SQLite, and the lecturer page restores the open lecture from browser storage. A recorded backup video of the flow is part of the demo plan (TBD). |
 
 ---
@@ -164,6 +165,7 @@ Concepts (role-based dashboards, RBAC, honest empty / error states, a demo envir
 | T13 | **Password guessing** against a student or lecturer account | Passwords ≥ 8 chars, stored as salted hashes; 5 failures per email+IP → 60 s block | FR-32, FR-33 | Different messages for unknown email / wrong password (asked by the client) reveal whether an email has an account |
 | T14 | **Role escalation:** a student calls lecturer endpoints or signs up as a lecturer | Role checked on the server on every course / assignment endpoint (403); lecturer sign-up needs `LECTURER_CODE` (constant-time compare) | FR-34, FR-35 | Anyone who learns the lecturer code can create a lecturer account (they still see only their own courses) |
 | T15 | **Session theft** (stolen login cookie) | Signed cookie (SECRET_KEY), HttpOnly (no page script can read it), SameSite=Lax, Secure over https; new session on login; logout clears it | FR-32 | A cookie copied from an unlocked device works until logout; no server-side session list / expiry yet |
+| T16 | **Weak passwords** (e.g. `12345678`, the email name) make guessing easy even with the lockout | Rules of FR-41 on the server (the form only helps); common-password list; email local part rejected | FR-41, FR-33 | The built-in list is small (~40 entries), not a full breached-password database |
 
 ---
 

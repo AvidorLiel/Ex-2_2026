@@ -59,6 +59,26 @@
     field.classList.toggle("invalid", !!msg);
     if (msg && field.focus) field.focus();
   };
+  // 👁️ show / hide button next to a password field (login + register).
+  global.ATT_PASSWORD_TOGGLE = function (input) {
+    const wrap = document.createElement("span");
+    wrap.className = "pw-wrap";
+    input.parentNode.insertBefore(wrap, input);
+    wrap.appendChild(input);
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "tertiary pw-eye";
+    b.textContent = "👁️";
+    b.setAttribute("aria-label", "הצג סיסמה");
+    b.setAttribute("aria-pressed", "false");
+    b.onclick = () => {
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      b.setAttribute("aria-pressed", show ? "true" : "false");
+      b.setAttribute("aria-label", show ? "הסתר סיסמה" : "הצג סיסמה");
+    };
+    wrap.appendChild(b);
+  };
   // A card inside #pluginArea (or the element with id `area`) for a feature (created once).
   global.ATT_CARD = function (id, title, area) {
     let el = document.getElementById(id);
