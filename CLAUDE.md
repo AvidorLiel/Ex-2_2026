@@ -51,7 +51,7 @@
     scans > heads + tol → RED, heads > scans + tol → YELLOW, else GREEN.
   - `core/report.py` ReportGenerator — Excel (Hebrew, RTL): Summary / Attendance / Flags.
   - `app.py` Flask routes; `static/` lecturer.html, projector.html, scan.html.
-  - `tests/` — 117 pytest tests (must stay green).
+  - `tests/` — 201 pytest tests (must stay green).
 - Phones need HTTPS for the camera → use cloudflared everywhere (not ngrok):
   `winget install --id Cloudflare.cloudflared`, then `cloudflared tunnel --url http://localhost:5000`.
 
@@ -82,12 +82,14 @@
 
 ## Status checklist (update this list as work is done)
 - [x] `attendance/` exists in the repo, venv created, `pip install -r requirements.txt`
-- [x] `python -m pytest` in `attendance/` → 27 passed (now 117 after wave 1 + fix/robustness)
+- [x] `python -m pytest` in `attendance/` → 27 passed (now 201 after wave 2, merged 2026-11-30)
 - [x] Server runs: `python app.py` → http://localhost:5000
 - [x] Real roster placed in `attendance/roster/students.csv` (104 names) + git-ignored
       (fake sample list committed as `roster/students.example.csv`)
-- [ ] `GEMINI_API_KEY` set in `attendance/.env`; photo count works (or manual fallback)
-- [ ] Phone test through cloudflared HTTPS (scan works on Android + iPhone)
+- [x] `GEMINI_API_KEY` set in `attendance/.env`; photo count works (gemini-3.5-flash-lite +
+      thinking high, 7–9 s via the endpoint; docs/headcount-results.md)
+- [ ] Phone test through cloudflared HTTPS: Android S23 Ultra/Chrome on home Wi-Fi OK;
+      cellular failed; iPhone, Sagi's phone, campus Wi-Fi, join-QR retest = TBD
 - [x] docs/SoW.md
 - [x] docs/SRS.md (numbered FR/NFR, threats & mitigations, features 2–5 "designed only")
 - [x] Sagi's prototype merged into main (chore/sync-sagi), .gitignore = union of both
@@ -98,12 +100,14 @@
       check-in, photo headcount + report; deployment) — rendering not yet checked visually
 - [x] docs/testing-strategy.md (map each FR → tests in attendance/tests);
       tests now 103 passed + 2 xfailed (known OpenCV 5.x bug) — fix in branch fix/robustness
-- [ ] docs/tools-report.md (html5-qrcode, qrcode.js, Flask, SQLite, openpyxl,
+- [x] docs/tools-report.md (html5-qrcode, qrcode.js, Flask, SQLite, openpyxl,
       Gemini vs YOLO vs OpenCV, cloudflared — real results filled in by Liel, never invented)
-- [ ] docs/demo-script.md (10 minutes + backup plan: recorded video)
-- [ ] docs/conclusion.md
-- [ ] Root README.md rewritten (problem, scope, how to run, links to docs)
-- [ ] Final commit + push (with Liel's OK) + submission
+- [x] docs/demo-script.md (10 minutes + backup plan: recorded video)
+- [x] docs/conclusion.md
+- [x] docs/headcount-results.md; fix/public-url (PUBLIC_BASE_URL) + fix/red-retake-hint merged
+- [x] Root README.md rewritten (problem, scope, how to run, links to docs)
+- [x] Final merge + push of main (2026-11-30, with Liel's OK)
+- [ ] Submission via the course form (Liel) → then mark SoW row 2 Done
 
 ## How to start a new session
 1. Check the real state (files, `git status`, run the tests) and update the checklist above.
